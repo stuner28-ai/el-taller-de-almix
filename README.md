@@ -62,10 +62,11 @@ sh build.sh
 
 ## Sincronización en la nube (opcional)
 
-1. Crea un proyecto gratuito en [supabase.com](https://supabase.com).
-2. En **SQL Editor**, pega el SQL que copia el botón *Ajustes → Copiar SQL de instalación* y ejecútalo.
-3. En *Ajustes → Configurar*, pega la URL del proyecto y la clave pública (*anon key*) y usa el mismo código secreto
-   en todos tus dispositivos.
+Ya viene configurada con el proyecto Supabase del taller. En *Ajustes → ☁ Configurar*, guarda y elige
+**Subir**. Copia el **código secreto** que aparece y pégalo igual en tus otros dispositivos (ahí eliges **Bajar**).
+
+Para usar otro proyecto Supabase: ejecuta en su *SQL Editor* el SQL que copia *Ajustes → Copiar SQL de instalación*
+y cambia la URL y la clave pública en el mismo diálogo.
 
 Los datos solo se leen o escriben con ese código secreto (funciones `almix_get` / `almix_put`); la tabla no es accesible directamente.
 

@@ -122,6 +122,8 @@ create or replace function almix_get(p_code text) returns table(data jsonb, upda
 create or replace function almix_put(p_code text, p_data jsonb) returns timestamptz language plpgsql security definer set search_path = public as $$ declare t timestamptz := now(); begin if length(p_code) < 24 then raise exception 'codigo corto'; end if; insert into almix_sync(code, data, updated_at) values (p_code, p_data, t) on conflict (code) do update set data = excluded.data, updated_at = t; return t; end $$;
 revoke all on function almix_get(text), almix_put(text, jsonb) from public;
 grant execute on function almix_get(text), almix_put(text, jsonb) to anon;`;
+/* Proyecto de Supabase del taller (clave pública: solo permite llamar a almix_get/almix_put con el código secreto) */
+const SYNC_DEFAULT = { url: 'https://rzdqytiepiaekhidtocq.supabase.co', key: 'sb_publishable_zoQRM3614BfHSau7S8aWjw_7X1Z5apf' };
 const sync = () => store.get('sync') || {};
 async function syncCall(fn, body) {
   const s = sync(); if (!s.url || !s.key || !s.code) throw new Error('Configura la sincronización en Ajustes');
@@ -140,9 +142,9 @@ async function syncDown(quiet) {
 let syncT = 0; const _saveList = saveList; saveList = function (k, v) { const ok = _saveList(k, v); if (ok && sync().auto && !CUSTOMER) { clearTimeout(syncT); syncT = setTimeout(() => syncUp(true), 4000); } return ok; };
 $('#bSync').addEventListener('click', async () => {
   const s = sync(); const r = await formDialog('Sincronización en la nube', [
-    { k: 'url', label: 'URL del proyecto Supabase', v: s.url || '', t: 'text' }, { k: 'key', label: 'Clave pública (anon key)', v: s.key || '' },
-    { k: 'code', label: 'Código secreto del taller (el mismo en todos tus dispositivos)', v: s.code || (uid() + uid() + uid()).slice(0, 30) },
-    { k: 'auto', label: 'Subir automáticamente al guardar y bajar al abrir', t: 'sel', opts: [['si', 'Sí'], ['no', 'No']], v: s.auto ? 'si' : 'no' },
+    { k: 'url', label: 'URL del proyecto Supabase (ya configurado)', v: s.url || SYNC_DEFAULT.url, t: 'text' }, { k: 'key', label: 'Clave pública (ya configurada)', v: s.key || SYNC_DEFAULT.key },
+    { k: 'code', label: 'Código secreto del taller: guárdalo y pégalo igual en tus otros dispositivos', v: s.code || (uid() + uid() + uid()).slice(0, 30) },
+    { k: 'auto', label: 'Subir automáticamente al guardar y bajar al abrir', t: 'sel', opts: [['si', 'Sí'], ['no', 'No']], v: s.auto === false ? 'no' : 'si' },
   ]); if (!r) return;
   if (r.code.length < 24) return toast('El código debe tener al menos 24 caracteres', true);
   store.set('sync', { ...s, url: r.url.trim(), key: r.key.trim(), code: r.code.trim(), auto: r.auto === 'si' });
