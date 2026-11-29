@@ -43,6 +43,7 @@ $('#setLogo').addEventListener('change', async e => { const f = e.target.files[0
 const ESTADOS = [['pendiente', 'Pendiente', '#e9a23b'], ['imprimiendo', 'Imprimiendo', '#3a86ff'], ['listo', 'Listo para entregar', '#2a9d8f'], ['entregado', 'Entregado', '#6c757d'], ['cancelado', 'Cancelado', '#e63946']];
 const ORDER_FIELDS = [
   { k: 'cliente', label: 'Cliente', req: true }, { k: 'contacto', label: 'WhatsApp / teléfono', half: true }, { k: 'entrega', label: 'Fecha de entrega', t: 'date', half: true },
+  { k: 'direccion', label: 'Dirección de envío (opcional)' }, { k: 'localidad', label: 'Localidad / código postal', half: true },
   { k: 'producto', label: 'Producto', req: true }, { k: 'cant', label: 'Cantidad', t: 'num', v: 1, half: true }, { k: 'precio', label: 'Precio total', t: 'num', half: true },
   { k: 'sena', label: 'Seña / pagado', t: 'num', v: 0, half: true }, { k: 'estado', label: 'Estado', t: 'sel', opts: ESTADOS.map(e => [e[0], e[1]]), v: 'pendiente', half: true },
   { k: 'notas', label: 'Notas (colores, medidas…)', t: 'area' },
@@ -59,7 +60,7 @@ function renderOrders() {
   rows.sort((a, b) => (a.entrega || '9999').localeCompare(b.entrega || '9999'));
   $('#orders').innerHTML = `
   <div class="hero"><div><h1>Pedidos</h1><p>Todo se guarda en este navegador. Exporta a Excel para tener respaldo.</p></div>
-  <div style="display:flex;gap:8px"><button class="btn ghost" id="oCsv">⬇ Exportar Excel (CSV)</button><button class="btn acc" id="oNew">＋ Nuevo pedido</button></div></div>
+  <div style="display:flex;gap:8px"><button class="btn ghost" id="oThx">💌 Tarjetas</button><button class="btn ghost" id="oCsv">⬇ Exportar Excel (CSV)</button><button class="btn acc" id="oNew">＋ Nuevo pedido</button></div></div>
   <div class="cards4">
     <div class="stat"><small>Pedidos activos</small><b>${act.length}</b></div>
     <div class="stat"><small>Por cobrar</small><b>${money(porCobrar)}</b></div>
@@ -75,7 +76,7 @@ function renderOrders() {
     <td>${esc(o.producto)}${o.notas ? `<br><small style="color:var(--muted)">${esc(o.notas)}</small>` : ''}</td>
     <td>${o.cant || 1}</td><td style="white-space:nowrap">${money(o.precio)}</td><td style="white-space:nowrap">${money(o.precio - (o.sena || 0))}</td>
     <td><select data-st="${o.id}" style="border-color:${e[2]};color:${e[2]}">${ESTADOS.map(x => `<option value="${x[0]}"${x[0] === o.estado ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></td>
-    <td style="white-space:nowrap">${o.contacto ? `<a class="ibtn" title="Escribir por WhatsApp" target="_blank" href="https://wa.me/${o.contacto.replace(/\D/g, '')}?text=${encodeURIComponent(`Hola ${o.cliente}! Te escribo de ${Settings.brand} por tu pedido: ${o.producto}.`)}">💬</a>` : ''}<button class="ibtn" data-ed="${o.id}" title="Editar">✏️</button><button class="ibtn" data-del="${o.id}" title="Borrar">🗑</button></td></tr>`; }).join('')}
+    <td style="white-space:nowrap">${o.contacto ? `<a class="ibtn" title="Escribir por WhatsApp" target="_blank" href="https://wa.me/${o.contacto.replace(/\D/g, '')}?text=${encodeURIComponent(`Hola ${o.cliente}! Te escribo de ${Settings.brand} por tu pedido: ${o.producto}.`)}">💬</a>` : ''}<button class="ibtn" data-lbl="${o.id}" title="Etiqueta de envío">🏷</button><button class="ibtn" data-thx="${o.id}" title="Tarjeta de agradecimiento">💌</button><button class="ibtn" data-ed="${o.id}" title="Editar">✏️</button><button class="ibtn" data-del="${o.id}" title="Borrar">🗑</button></td></tr>`; }).join('')}
   </table></div>` : `<div class="box" style="text-align:center;color:var(--muted)">No hay pedidos ${ofilter === 'todos' ? '' : 'en esta vista'}. Crea uno con “Nuevo pedido” o desde el Cotizador.</div>`}`;
   const save = l => { saveList('orders', l); renderOrders(); };
   $('#oNew').onclick = async () => { const o = await formDialog('Nuevo pedido', ORDER_FIELDS, { entrega: '' }); if (o) save([...list, { ...o, id: uid(), creado: today() }]); };
@@ -84,6 +85,9 @@ function renderOrders() {
     const csv = '﻿' + cols.join(';') + '\n' + list.map(o => cols.map(c => `"${String(o[c] ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
     download(new Blob([csv], { type: 'text/csv' }), `pedidos_${slug(Settings.brand)}_${today()}.csv`);
   };
+  $('#oThx').onclick = () => printThanks(null);
+  $('#orders').querySelectorAll('[data-lbl]').forEach(b => b.onclick = () => printLabel(list.find(x => x.id === b.dataset.lbl)));
+  $('#orders').querySelectorAll('[data-thx]').forEach(b => b.onclick = () => printThanks(list.find(x => x.id === b.dataset.thx)));
   $('#orders').querySelectorAll('[data-of]').forEach(b => b.onclick = () => { ofilter = b.dataset.of; renderOrders(); });
   $('#oq').oninput = e => { oquery = e.target.value; clearTimeout(renderOrders._t); renderOrders._t = setTimeout(() => { renderOrders(); const q = $('#oq'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }, 250); };
   $('#orders').querySelectorAll('[data-st]').forEach(s => s.onchange = () => { const o = list.find(x => x.id === s.dataset.st); o.estado = s.value; if (s.value === 'entregado') o.entregado = today(); save(list); });

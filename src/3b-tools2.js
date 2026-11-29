@@ -474,6 +474,8 @@ tool({
   params: [
     P.area('nombres', 'Nombres (uno por línea)', 'Sofía\nMateo\nValentina\nLucas\nEmma\nBenjamín'),
     P.font('font', 'Tipografía', 'Fredoka'), P.num('tam', 'Tamaño de letra (mm)', 12, 4, 40, 0.5),
+    P.sel('adorno', 'Adorno', 'ninguno', ORN_OPTS), P.seg('adPos', 'Posición del adorno', 'derecha', ORN_POS, { if: p => p.adorno !== 'ninguno' }),
+    P.num('adTam', 'Tamaño del adorno (× letra)', 1.1, 0.5, 2.5, 0.05, { if: p => p.adorno !== 'ninguno' }),
     P.num('borde', 'Borde (mm)', 2.2, 0.8, 8, 0.1), P.num('gbase', 'Grosor base (mm)', 3, 1, 8, 0.2), P.num('rel', 'Relieve (mm)', 1.2, 0.2, 5, 0.1),
     P.seg('argolla', 'Argolla', 'izquierda', [['izquierda', 'Izquierda'], ['arriba', 'Arriba'], ['ninguna', 'Sin argolla']]),
     P.num('agujero', 'Diámetro agujero (mm)', 4.5, 2, 12, 0.1, { if: p => p.argolla !== 'ninguna' }),

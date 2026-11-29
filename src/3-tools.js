@@ -31,6 +31,36 @@ function imageMasks(img, wmm, pxmm, mode, thr, padmm, mirror = false) {
   return { sil: S, dark: D, w, h };
 }
 /* Contenido 2D (texto o imagen) en un lienzo con margen. Devuelve campos */
+/* ---------- ADORNOS (se dibujan en blanco dentro de un cuadro de lado s) ---------- */
+const ORNAMENTS = {
+  corazon: ['Corazón', (x, c, y, s) => { heartPath(x, c, y + s * 0.05, s * 1.05); x.fill(); }],
+  estrella: ['Estrella', (x, c, y, s) => { starPath(x, c, y + s * 0.04, s * 0.52, s * 0.22); x.fill(); }],
+  corona: ['Corona', (x, c, y, s) => { x.beginPath(); x.moveTo(c - s * 0.48, y + s * 0.32); x.lineTo(c - s * 0.48, y - s * 0.22); x.lineTo(c - s * 0.24, y + s * 0.02); x.lineTo(c, y - s * 0.36); x.lineTo(c + s * 0.24, y + s * 0.02); x.lineTo(c + s * 0.48, y - s * 0.22); x.lineTo(c + s * 0.48, y + s * 0.32); x.closePath(); x.fill(); for (const dx of [-0.48, 0, 0.48]) { x.beginPath(); x.arc(c + dx * s, y + (dx ? -0.27 : -0.41) * s, s * 0.07, 0, 7); x.fill(); } }],
+  huella: ['Huellita', (x, c, y, s) => { x.beginPath(); x.ellipse(c, y + s * 0.16, s * 0.24, s * 0.2, 0, 0, 7); x.fill(); for (const [dx, dy, a] of [[-0.3, -0.06, -0.4], [-0.11, -0.3, -0.1], [0.11, -0.3, 0.1], [0.3, -0.06, 0.4]]) { x.beginPath(); x.ellipse(c + dx * s, y + dy * s, s * 0.09, s * 0.12, a, 0, 7); x.fill(); } }],
+  hueso: ['Hueso', (x, c, y, s) => { x.fillRect(c - s * 0.32, y - s * 0.09, s * 0.64, s * 0.18); for (const dx of [-0.36, 0.36]) for (const dy of [-0.11, 0.11]) { x.beginPath(); x.arc(c + dx * s, y + dy * s, s * 0.13, 0, 7); x.fill(); } }],
+  gato: ['Gato', (x, c, y, s) => { x.beginPath(); x.ellipse(c, y + s * 0.08, s * 0.4, s * 0.32, 0, 0, 7); x.fill(); x.beginPath(); x.moveTo(c - s * 0.4, y - s * 0.02); x.lineTo(c - s * 0.34, y - s * 0.46); x.lineTo(c - s * 0.08, y - s * 0.2); x.moveTo(c + s * 0.4, y - s * 0.02); x.lineTo(c + s * 0.34, y - s * 0.46); x.lineTo(c + s * 0.08, y - s * 0.2); x.fill(); }],
+  flor: ['Flor', (x, c, y, s) => { for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5 - Math.PI / 2; x.beginPath(); x.arc(c + Math.cos(a) * s * 0.24, y + Math.sin(a) * s * 0.24, s * 0.2, 0, 7); x.fill(); } x.save(); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(c, y, s * 0.1, 0, 7); x.fill(); x.restore(); }],
+  mariposa: ['Mariposa', (x, c, y, s) => { for (const sx of [-1, 1]) { x.beginPath(); x.ellipse(c + sx * s * 0.22, y - s * 0.12, s * 0.22, s * 0.26, sx * 0.5, 0, 7); x.fill(); x.beginPath(); x.ellipse(c + sx * s * 0.18, y + s * 0.2, s * 0.15, s * 0.18, -sx * 0.4, 0, 7); x.fill(); } x.beginPath(); x.ellipse(c, y + s * 0.02, s * 0.05, s * 0.36, 0, 0, 7); x.fill(); }],
+  luna: ['Luna', (x, c, y, s) => { x.beginPath(); x.arc(c, y, s * 0.45, 0, 7); x.fill(); x.save(); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(c + s * 0.2, y - s * 0.12, s * 0.38, 0, 7); x.fill(); x.restore(); }],
+  sol: ['Sol', (x, c, y, s) => { x.beginPath(); x.arc(c, y, s * 0.24, 0, 7); x.fill(); x.lineWidth = s * 0.08; x.lineCap = 'round'; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; x.beginPath(); x.moveTo(c + Math.cos(a) * s * 0.33, y + Math.sin(a) * s * 0.33); x.lineTo(c + Math.cos(a) * s * 0.47, y + Math.sin(a) * s * 0.47); x.stroke(); } }],
+  rayo: ['Rayo', (x, c, y, s) => { x.beginPath(); [[0.1, -0.5], [-0.3, 0.06], [-0.02, 0.06], [-0.12, 0.5], [0.3, -0.08], [0.02, -0.08]].forEach(([a, b], i) => i ? x.lineTo(c + a * s, y + b * s) : x.moveTo(c + a * s, y + b * s)); x.closePath(); x.fill(); }],
+  nota: ['Nota musical', (x, c, y, s) => { x.beginPath(); x.ellipse(c - s * 0.12, y + s * 0.3, s * 0.17, s * 0.13, -0.4, 0, 7); x.fill(); x.fillRect(c + s * 0.02, y - s * 0.44, s * 0.08, s * 0.76); x.beginPath(); x.moveTo(c + s * 0.1, y - s * 0.44); x.quadraticCurveTo(c + s * 0.36, y - s * 0.3, c + s * 0.3, y - s * 0.06); x.quadraticCurveTo(c + s * 0.26, y - s * 0.24, c + s * 0.1, y - s * 0.24); x.fill(); }],
+  arcoiris: ['Arcoíris', (x, c, y, s) => { x.lineWidth = s * 0.09; for (const r of [0.44, 0.31, 0.18]) { x.beginPath(); x.arc(c, y + s * 0.22, s * r, Math.PI, 0); x.stroke(); } }],
+  diamante: ['Diamante', (x, c, y, s) => { x.beginPath(); x.moveTo(c - s * 0.42, y - s * 0.14); x.lineTo(c - s * 0.22, y - s * 0.36); x.lineTo(c + s * 0.22, y - s * 0.36); x.lineTo(c + s * 0.42, y - s * 0.14); x.lineTo(c, y + s * 0.42); x.closePath(); x.fill(); }],
+  pelota: ['Pelota', (x, c, y, s) => { x.beginPath(); x.arc(c, y, s * 0.45, 0, 7); x.fill(); x.save(); x.globalCompositeOperation = 'destination-out'; x.lineWidth = s * 0.06; x.beginPath(); x.arc(c, y, s * 0.45, 0, 7); x.moveTo(c - s * 0.45, y); x.quadraticCurveTo(c, y - s * 0.2, c + s * 0.45, y); x.moveTo(c, y - s * 0.45); x.quadraticCurveTo(c + s * 0.2, y, c, y + s * 0.45); x.stroke(); x.restore(); }],
+};
+const ORN_OPTS = [['ninguno', 'Sin adorno'], ...Object.entries(ORNAMENTS).map(([k, v]) => [k, v[0]])];
+const ORN_POS = [['izquierda', 'Izquierda'], ['derecha', 'Derecha'], ['ambos', 'Ambos lados'], ['arriba', 'Arriba']];
+/* Dibuja el adorno junto a la tinta ya dibujada en el lienzo */
+function drawOrnament(ctx, kind, pos, s, mirror = false) {
+  if (!kind || kind === 'ninguno' || !ORNAMENTS[kind]) return;
+  const { width: w, height: h } = ctx.canvas, bb = R.bbox(R.field(ctx), w, h); if (!bb) return;
+  const g = s * 0.18, fn = ORNAMENTS[kind][1]; ctx.save(); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff';
+  const put = (cx, cy) => { ctx.setTransform(mirror ? -1 : 1, 0, 0, 1, mirror ? 2 * cx : 0, 0); fn(ctx, cx, cy, s); };
+  if (pos === 'arriba') put(bb.cx, bb.y0 - g - s / 2);
+  else { if (pos !== 'derecha') put(bb.x0 - g - s / 2, bb.cy); if (pos !== 'izquierda') put(bb.x1 + g + s / 2, bb.cy); }
+  ctx.restore();
+}
 async function content2D(p, padmm, { mirror = false, fill = false } = {}) {
   if (p.fuente === 'imagen') {
     if (!p.img) throw new Error('Sube una imagen');
@@ -41,11 +71,13 @@ async function content2D(p, padmm, { mirror = false, fill = false } = {}) {
   }
   await ensureFont(p.font);
   const m = measureText(p.texto, p.font, 100);
-  const Wmm = m.w / 100 * p.tam + 2 * padmm + p.tam * 0.6, Hmm = m.h / 100 * p.tam + 2 * padmm + p.tam * 0.6;
+  const orn = p.adorno && p.adorno !== 'ninguno', os = p.tam * (p.adTam || 1.1), side = orn && p.adPos !== 'arriba' ? os * 1.3 * (p.adPos === 'ambos' ? 2 : 1) : 0, up = orn && p.adPos === 'arriba' ? os * 1.3 : 0;
+  const Wmm = m.w / 100 * p.tam + 2 * padmm + p.tam * 0.6 + side * 2, Hmm = m.h / 100 * p.tam + 2 * padmm + p.tam * 0.6 + up * 2;
   const pxmm = clamp(Math.sqrt(3e6 / (Wmm * Hmm)), 4, 12);
   const w = Math.ceil(Wmm * pxmm), h = Math.ceil(Hmm * pxmm);
   const [c, x] = R.canvas(w, h); if (mirror) x.setTransform(-1, 0, 0, 1, w, 0);
   drawText(x, p.texto, p.font, p.tam * pxmm, w / 2, h / 2);
+  if (orn) drawOrnament(x, p.adorno, mirror ? ({ izquierda: 'derecha', derecha: 'izquierda' }[p.adPos] || p.adPos) : p.adPos, os * pxmm, mirror);
   const main = R.field(x); let mainBin = R.bin(main);
   if (fill) { mainBin = R.fillHoles(mainBin, w, h); }
   return { pxmm, w, h, main: fill ? R.union(main, R.fromBin(mainBin, w, h, 0.8)) : main, detail: main, mainBin };
@@ -55,6 +87,9 @@ const srcParams = (defText, defFont, defSize, defW, sample = 'icon') => [
   P.area('texto', 'Texto', defText, { if: p => p.fuente === 'texto' }),
   P.font('font', 'Tipografía', defFont, { if: p => p.fuente === 'texto' }),
   P.num('tam', 'Tamaño de letra (mm)', defSize, 4, 120, 0.5, { if: p => p.fuente === 'texto' }),
+  P.sel('adorno', 'Adorno', 'ninguno', ORN_OPTS, { if: p => p.fuente === 'texto' }),
+  P.seg('adPos', 'Posición del adorno', 'izquierda', ORN_POS, { if: p => p.fuente === 'texto' && p.adorno !== 'ninguno' }),
+  P.num('adTam', 'Tamaño del adorno (× letra)', 1.1, 0.5, 2.5, 0.05, { if: p => p.fuente === 'texto' && p.adorno !== 'ninguno' }),
   P.img('img', 'Imagen', sample, { if: p => p.fuente === 'imagen' }),
   P.sel('silueta', 'Cómo recortar la imagen', 'oscuro', SIL_OPTS, { if: p => p.fuente === 'imagen' }),
   P.num('umbral', 'Umbral', 0.5, 0.05, 0.95, 0.01, { if: p => p.fuente === 'imagen' }),
@@ -205,6 +240,9 @@ tool({
     P.area('texto', 'Texto', 'Jessica'),
     P.font('font', 'Tipografía', 'Pacifico'),
     P.num('tam', 'Tamaño de letra (mm)', 40, 8, 150, 1),
+    P.sel('adorno', 'Adorno', 'ninguno', ORN_OPTS),
+    P.seg('adPos', 'Posición del adorno', 'derecha', ORN_POS, { if: p => p.adorno !== 'ninguno' }),
+    P.num('adTam', 'Tamaño del adorno (× letra)', 0.9, 0.4, 2.5, 0.05, { if: p => p.adorno !== 'ninguno' }),
     P.text('ini', 'Inicial (vacío = primera letra)', '', { if: p => p.modo === 'inicial' }),
     P.font('fontI', 'Tipografía de la inicial', 'Fredoka', { if: p => p.modo === 'inicial' }),
     P.num('tamI', 'Tamaño de la inicial (mm)', 120, 30, 250, 1, { if: p => p.modo === 'inicial' }),
@@ -225,10 +263,11 @@ tool({
     const ch = ini ? (p.ini.trim() || Array.from(p.texto.trim())[0].toUpperCase()) : '';
     const mN = measureText(p.texto, p.font, 100), nW = mN.w / 100 * p.tam, nH = mN.h / 100 * p.tam;
     let iW = 0, iH = 0; if (ini) { const mI = measureText(ch, p.fontI, 100); iW = mI.w / 100 * p.tamI; iH = mI.h / 100 * p.tamI; }
-    const pad = (p.base === 'ninguna' ? 0 : p.margen) + 6 + p.tam * 0.35;
+    const pad = (p.base === 'ninguna' ? 0 : p.margen) + 6 + p.tam * 0.35 + (p.adorno !== 'ninguno' ? p.tam * p.adTam * 1.3 : 0);
     const Wmm = Math.max(nW, iW) + 2 * pad, Hmm = Math.max(nH, iH) + nH * 0.6 + 2 * pad;
     const pxmm = clamp(Math.sqrt(4e6 / (Wmm * Hmm)), 3, 10), w = Math.ceil(Wmm * pxmm), h = Math.ceil(Hmm * pxmm);
     const [cn, xn] = R.canvas(w, h); drawText(xn, p.texto, p.font, p.tam * pxmm, w / 2, h / 2 + (ini ? iH * 0.22 * pxmm : 0));
+    if (p.adorno !== 'ninguno') drawOrnament(xn, p.adorno, p.adPos, p.tam * p.adTam * pxmm);
     const fN = R.field(xn); let fI = null;
     if (ini) { const [ci, xi] = R.canvas(w, h); drawText(xi, ch, p.fontI, p.tamI * pxmm, w / 2, h / 2 - nH * 0.1 * pxmm); fI = R.field(xi); }
     const U = ini ? R.union(fN, fI) : fN;

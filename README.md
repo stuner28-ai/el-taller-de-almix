@@ -22,6 +22,10 @@ Todo funciona en el navegador: no necesita servidor ni cuentas.
 - **Estimación en vivo** de precio, gramos, tiempo, cambios de color y purga según la impresora elegida.
 - **Mis diseños**, deshacer/rehacer (Ctrl+Z / Ctrl+Y) y restablecer.
 - **Copia de seguridad**: exporta e importa pedidos, catálogo, filamentos, diseños y ajustes en un archivo.
+- **Adornos** (corazón, estrella, corona, huellita, gato, flor, luna, rayo, nota y más) para llaveros, sellos,
+  cortadores, letreros y llaveros en lote.
+- **Fotos de producto** para Instagram o el catálogo: fondos, ángulos, formatos 1:1, 4:5 y 9:16, precio y marca de agua.
+- **Etiquetas de envío** (10 × 15 cm) y **tarjetas de agradecimiento** (A6 o 4 por A4) con logo y QR.
 - **App instalable** (PWA) en computadora y celular; las herramientas sin mapas funcionan sin conexión.
 
 ## Cómo usarla

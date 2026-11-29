@@ -195,7 +195,7 @@ $('#btn3mf').addEventListener('click', () => {
 $('#btnStl').addEventListener('click', () => { if (!S.parts.length) return toast('No hay modelo para descargar', true); download(new Blob([stlBuffer(S.parts.map(p => p.geo))], { type: 'model/stl' }), fname() + '.stl'); toast('STL descargado ✔'); });
 $('#btnZip').addEventListener('click', () => { const files = {}; if (S.out.zip) for (const [k, g] of Object.entries(S.out.zip)) files[k] = new Uint8Array(stlBuffer([g])); else S.parts.forEach((p, i) => files[`${String(i + 1).padStart(2, '0')}_${slug(p.name)}.stl`] = new Uint8Array(stlBuffer([p.geo]))); download(new Blob([zipSync(files, { level: 6 })], { type: 'application/zip' }), fname() + '_piezas.zip'); toast('ZIP con piezas descargado ✔'); });
 $('#btnFit').addEventListener('click', () => Viewer.fit());
-$('#btnShot').addEventListener('click', () => { const a = document.createElement('a'); a.href = Viewer.shot(); a.download = fname() + '.png'; a.click(); });
+$('#btnShot').addEventListener('click', () => openPhoto());
 $('#btnQuote').addEventListener('click', () => { const e = estimate(); if (e) { const q = Object.assign(quoteDefaults(), store.get('quote') || {}), pp = printProfile(); q.grams = Math.max(1, Math.round(e.grams)); q.hours = Math.floor(e.hours); q.mins = Math.round((e.hours % 1) * 60); q.watts = pp.watts; q.name = S.tool.name; store.set('quote', q); } location.hash = '#/quote'; });
 
 /* ---------- Ajustes ---------- */
