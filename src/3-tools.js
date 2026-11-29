@@ -424,7 +424,10 @@ tool({
     if (p.marcador) {
       const M = await content2D(p, p.pared + p.pestana + 3, { mirror: true, fill: true }), Sm = p.fuente === 'texto' ? R.dilate(M.mainBin, M.w, M.h, 1.2 * M.pxmm) : M.main;
       const o = new Uint8Array(M.w * M.h); for (let k = 0; k < o.length; k++) o[k] = Sm[k] > 0.5 ? 0 : 1; const dd = R.edt(o, M.w, M.h), er = (mm) => { const f = new Float32Array(M.w * M.h); for (let k = 0; k < f.length; k++) f[k] = clamp(dd[k] - mm * M.pxmm + 0.5, 0, 1); return f; };
-      const baseM = er(p.pared + 0.6), lines = R.inter(M.detail, er(p.pared + 1.4)), off = w / pxmm + 10;
+      const db = R.bin(M.detail), di = new Uint8Array(db.length); for (let k = 0; k < db.length; k++) di[k] = db[k] ? 0 : 1;
+      const dOut = R.edt(db, M.w, M.h), dIn = R.edt(di, M.w, M.h), lw = 0.5 * M.pxmm, edge = new Float32Array(db.length);
+      for (let k = 0; k < edge.length; k++) edge[k] = clamp(lw - (db[k] ? dIn[k] : dOut[k]) + 0.5, 0, 1);
+      const baseM = er(p.pared + 0.6), lines = R.inter(edge, er(p.pared + 1.4)), off = w / pxmm + 10;
       const g1 = R.geo(baseM, M.w, M.h, M.pxmm, 0, 3), g2 = R.geo(lines, M.w, M.h, M.pxmm, 2.99, p.marcAlto); for (const g of [g1, g2]) g && g.translate(off, 0, 0);
       parts.push(part('Marcador: base', g1, '#f4d58d'), part('Marcador: líneas (en espejo)', g2, '#f4d58d'));
     }

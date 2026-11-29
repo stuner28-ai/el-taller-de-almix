@@ -56,7 +56,7 @@ function renderParams() {
   const t = S.tool, st = S.state, box = $('#params'); let html = '', sec = null; const shown = new Set();
   t.params.forEach((f, i) => {
     if (f.if && !f.if(st)) return;
-    if (f.t === 'hdr') { sec = f.label; const c = isColl(t.id, f.label); html += `<div class="hdr sec" data-sec="${f.label}" style="cursor:pointer;user-select:none">${c ? '▸' : '▾'} ${f.label}</div>`; return; }
+    if (f.t === 'hdr') { sec = f.label; const c = isColl(t.id, f.label); html += `<div class="hdr sec" data-sec="${f.label}" style="cursor:pointer;user-select:none"><span>${c ? '▸' : '▾'}</span> <span>${f.label}</span></div>`; return; }
     if (sec && isColl(t.id, sec)) return; shown.add(i);
     const id = 'f' + i;
     if (f.t === 'hdr') { html += `<div class="hdr">${f.label}</div>`; return; }

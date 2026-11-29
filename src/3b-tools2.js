@@ -554,7 +554,8 @@ tool({
         else if (p.diseno === 'mitades') x.fillRect(X + Wp / 2, 0, w, h);
         else x.fillRect(0, Y + Hp * 0.42, w, rw * 1.4);
       });
-      parts.push(part('Diseño', R.geo(R.sub(R.inter(sf, shirt), trim || new Float32Array(w * h)), w, h, pxmm, z0 + p.gbase - 0.01, 0.41), p.c5));
+      const halo = R.dilate(R.bin(txt), w, h, 1.3 * pxmm);
+      parts.push(part('Diseño', R.geo(R.sub(R.sub(R.inter(sf, shirt), trim || new Float32Array(w * h)), halo), w, h, pxmm, z0 + p.gbase - 0.01, 0.41), p.c5));
     }
     parts.unshift(part('Camiseta', R.geo(shirt, w, h, pxmm, z0 - 0.01, p.gbase + 0.01), p.c1));
     parts.push(part('Nombre y número', R.geo(R.inter(txt, shirt), w, h, pxmm, z0 + p.gbase - 0.01, p.rel + 0.01), p.c2));
