@@ -172,7 +172,7 @@ function updateHud(sz) {
   if (many && !multi) extra = pauseGuide(parts) + extra;
   $('#btnZip').classList.toggle('hidden', parts.length < 2 && !S.out.zip);
   $('#extra').classList.toggle('hidden', !extra); $('#extra').innerHTML = extra; $('#btnSvg').classList.toggle('hidden', !S.out.svg);
-  applyRealColors(); updateEstimate(); renderLoadedSwatches(); renderChecks(sz); applyClip();
+  applyRealColors(); updateEstimate(); renderLoadedSwatches(); renderChecks(sz); applyClip(); renderCfgPill();
 }
 const fname = (extra = '') => `${slug(Settings.brand)}_${S.tool.id}${extra ? '_' + slug(extra) : ''}_${new Date().toISOString().slice(0, 10)}`;
 $('#parts').addEventListener('click', e => { const a = e.target.closest('[data-dl]'); if (!a) return; const p = S.parts[+a.dataset.dl]; download(new Blob([stlBuffer([p.geo])], { type: 'model/stl' }), fname(p.name) + '.stl'); });
@@ -207,11 +207,11 @@ function fillPrinterSelects() { const o = Object.entries(PRINTERS).map(([k, p]) 
 $('#hudPrinter').addEventListener('change', e => { Settings.printer = e.target.value; saveSettings(); fillPrinterSelects(); Viewer.buildPlate(); if (S.parts.length) updateHud(hudSize()); renderLoadedSwatches(); toast(printer().name + ' · ' + printer().note); });
 $('#btn3mf').addEventListener('click', () => {
   if (!S.parts.length) return toast('No hay modelo para descargar', true);
-  download(new Blob([threeMF(S.parts, S.slots, S.tool.name)], { type: 'model/3mf' }), fname() + '.3mf');
+  download(new Blob([threeMF(S.parts, S.slots, S.tool.name, printCfg())], { type: 'model/3mf' }), fname() + '.3mf');
   toast(`3MF descargado ✔ Ábrelo en ${printer().slicer}`);
 });
 $('#btnStl').addEventListener('click', () => { if (!S.parts.length) return toast('No hay modelo para descargar', true); download(new Blob([stlBuffer(S.parts.map(p => p.geo))], { type: 'model/stl' }), fname() + '.stl'); toast('STL descargado ✔'); });
-$('#btnZip').addEventListener('click', () => { const files = {}; if (S.out.zip) for (const [k, g] of Object.entries(S.out.zip)) files[k] = new Uint8Array(stlBuffer([g])); else S.parts.forEach((p, i) => files[`${String(i + 1).padStart(2, '0')}_${slug(p.name)}.stl`] = new Uint8Array(stlBuffer([p.geo]))); download(new Blob([zipSync(files, { level: 6 })], { type: 'application/zip' }), fname() + '_piezas.zip'); toast('ZIP con piezas descargado ✔'); });
+$('#btnZip').addEventListener('click', () => { const files = {}; if (S.out.zip) for (const [k, g] of Object.entries(S.out.zip)) files[k] = new Uint8Array(stlBuffer([g])); else S.parts.forEach((p, i) => files[`${String(i + 1).padStart(2, '0')}_${slug(p.name)}.stl`] = new Uint8Array(stlBuffer([p.geo]))); files['configuracion_recomendada.txt'] = strToU8(cfgText(printCfg())); download(new Blob([zipSync(files, { level: 6 })], { type: 'application/zip' }), fname() + '_piezas.zip'); toast('ZIP con piezas descargado ✔'); });
 $('#btnFit').addEventListener('click', () => Viewer.fit());
 $('#btnShot').addEventListener('click', () => openPhoto());
 $('#btnQuote').addEventListener('click', () => { const e = estimate(); if (e) { const q = Object.assign(quoteDefaults(), store.get('quote') || {}), pp = printProfile(); q.grams = Math.max(1, Math.round(e.grams)); q.hours = Math.floor(e.hours); q.mins = Math.round((e.hours % 1) * 60); q.watts = pp.watts; q.name = S.tool.name; store.set('quote', q); } location.hash = '#/quote'; });

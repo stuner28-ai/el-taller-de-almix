@@ -479,7 +479,7 @@ function stlBuffer(geos) {
 }
 /* 3MF con todas las piezas como un solo objeto y cada pieza asignada a un filamento/cabezal
    (formato de proyecto de OrcaSlicer, que usan Creality Print, Snapmaker Orca y Bambu Studio) */
-function threeMF(parts, slots, name) {
+function threeMF(parts, slots, name, pcfg = null) {
   const [BX, BY] = printer().bed, f = v => (Math.round(v * 1e4) / 1e4).toString();
   const xe = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const out = ['<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="es-ES" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n<metadata name="Application">' + xe(Settings.brand) + '</metadata>\n<resources>\n'];
@@ -494,8 +494,8 @@ function threeMF(parts, slots, name) {
   });
   const asm = parts.length + 1;
   out.push(`<object id="${asm}" type="model"><components>${parts.map((p, i) => `<component objectid="${i + 1}"/>`).join('')}</components></object>\n</resources>\n<build><item objectid="${asm}" transform="1 0 0 0 1 0 0 0 1 ${BX / 2} ${BY / 2} 0" printable="1"/></build>\n</model>`);
-  const cfg = `<?xml version="1.0" encoding="UTF-8"?>\n<config>\n  <object id="${asm}">\n    <metadata key="name" value="${xe(name)}"/>\n    <metadata key="extruder" value="${slots[0] || 1}"/>\n` +
-    parts.map((p, i) => `    <part id="${i + 1}" subtype="normal_part">\n      <metadata key="name" value="${xe(p.name)}"/>\n      <metadata key="extruder" value="${slots[i] || 1}"/>\n    </part>\n`).join('') + '  </object>\n</config>\n';
+  const cfg = `<?xml version="1.0" encoding="UTF-8"?>\n<config>\n  <object id="${asm}">\n    <metadata key="name" value="${xe(name)}"/>\n    <metadata key="extruder" value="${slots[0] || 1}"/>\n` + (pcfg ? Object.entries(cfgToOrca(pcfg)).map(([k, v]) => `    <metadata key="${k}" value="${xe(v)}"/>\n`).join('') : '') +
+    parts.map((p, i) => `    <part id="${i + 1}" subtype="normal_part">\n      <metadata key="name" value="${xe(p.name)}"/>\n      <metadata key="extruder" value="${slots[i] || 1}"/>\n` + (pcfg && p.print ? Object.entries(cfgToOrca({ ...pcfg, ...p.print })).filter(([k, v]) => cfgToOrca(pcfg)[k] !== v).map(([k, v]) => `      <metadata key="${k}" value="${xe(v)}"/>\n`).join('') : '') + `    </part>\n`).join('') + '  </object>\n</config>\n';
   const files = {
     '[Content_Types].xml': strToU8('<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="config" ContentType="text/xml"/><Default Extension="png" ContentType="image/png"/></Types>'),
     '_rels/.rels': strToU8('<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>'),

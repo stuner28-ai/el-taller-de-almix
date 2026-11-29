@@ -166,7 +166,7 @@ tool({
     const ring = rrShape(0, 0, W, D, 4); ring.holes.push(rrHole(0, 0, W - 2 * w, D - 2 * w, 2));
     const top = rrShape(0, 0, W, D, 4); top.holes.push(rrHole(0, 0, p.ancho + 1, g, 0.3));
     const box = merge([extrude([ring], 0, H - 2.4, 8), extrude([top], H - 2.4 - 0.01, 2.4, 8)]);
-    const parts = [part('Litofanía', lit.geo, '#f4efe6', { smooth: true, unlit: p.luz }), part('Caja (abierta abajo)', box, p.c1)];
+    const parts = [part('Litofanía', lit.geo, '#f4efe6', { smooth: true, unlit: p.luz }), part('Caja (abierta abajo)', box, p.c1, { print: { infill: 15, walls: 3, brim: 0, pattern: 'gyroid' } })];
     if (p.texto.trim()) { await ensureFont(p.font); const tg = await frontText(p.texto, p.font, Math.min(H * 0.45, fitText(p.texto, p.font, W - 16, H * 0.5)), 0.8, 0, -D / 2, H * 0.45); if (tg) parts.push(part('Texto', tg, p.c2)); }
     return { parts, note: 'La caja queda abierta abajo: mete una luz LED a pilas o un "puck" USB y apoya la caja encima. La litofanía encastra en la ranura de arriba.' };
   }
