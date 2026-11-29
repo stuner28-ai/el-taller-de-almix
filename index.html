@@ -2948,6 +2948,7 @@ function openTool(t) {
 }
 function fontOptions(v) { return [...FONTS, ...customFonts].map(([f]) => `<option value="${f}" style="font-family:'${f}'"${f === v ? ' selected' : ''}>${f}</option>`).join('') + '<option value="__upload">＋ Subir mi fuente (.ttf/.otf)…</option>'; }
 function renderParams() {
+  const ae = document.activeElement, afld = ae && ae.closest ? ae.closest('#params .fld') : null, keep = afld ? { i: afld.dataset.i, tag: ae.tagName, type: ae.type, a: ae.selectionStart, b: ae.selectionEnd } : null;
   const t = S.tool, st = S.state, box = $('#params'); let html = '', sec = null; const shown = new Set();
   t.params.forEach((f, i) => {
     if (f.if && !f.if(st)) return;
@@ -2973,6 +2974,8 @@ function renderParams() {
     html += '</div>';
   });
   box.innerHTML = html;
+  S._vis = t.params.map(g => !g.if || g.if(st)).join();
+  if (keep) { const el = box.querySelector(`.fld[data-i="${keep.i}"] ${keep.tag === 'TEXTAREA' ? 'textarea' : keep.type === 'number' ? 'input[type=number]' : keep.type === 'range' ? 'input[type=range]' : keep.tag === 'SELECT' ? 'select' : 'input[type=text]'}`); if (el) { el.focus({ preventScroll: true }); try { if (keep.a != null) el.setSelectionRange(keep.a, keep.b); } catch (e) { } } }
   t.params.forEach((f, i) => {
     if (!shown.has(i)) return;
     if (f.t === 'file' && (!f.if || f.if(st))) { const el = $('#f' + i), inp = el.querySelector('input'); inp.addEventListener('change', async () => { const fl = inp.files[0]; if (!fl) return; const v = { name: fl.name, text: await fl.text() }; S.images[t.id + '.' + f.k] = v; st[f.k] = v; renderParams(); rebuild(true); }); return; }
@@ -3002,6 +3005,7 @@ $('#params').addEventListener('input', e => {
 });
 $('#params').addEventListener('change', async e => {
   const fld = e.target.closest('.fld'); if (!fld) return; const i = +fld.dataset.i, f = S.tool.params[i];
+  if (f.t === 'num') { fld.querySelectorAll('input').forEach(x => { x.value = S.state[f.k]; }); return; }
   if (f.t === 'chk') setParam(i, e.target.checked);
   else if (f.t === 'sel') setParam(i, e.target.value);
   else if (f.t === 'font') {
