@@ -35,11 +35,13 @@ tool({
     P.seg('forma', 'Forma', 'placa', [['placa', 'Placa con texto'], ['circulo', 'Solo círculo']]),
     P.num('mag', 'Estrellas visibles (magnitud)', 4.8, 3, 6, 0.1),
     P.chk('lineas', 'Dibujar constelaciones', true),
+    P.seg('cielo', 'Forma del cielo', 'circulo', [['circulo', 'Círculo'], ['corazon', 'Corazón']]), P.chk('reticula', 'Cuadrícula de coordenadas', false),
     P.area('titulo', 'Texto', 'El día que nos conocimos', { if: p => p.forma === 'placa' }),
     P.chk('datos', 'Agregar lugar y fecha', true, { if: p => p.forma === 'placa' }),
     P.font('font', 'Tipografía', 'Dancing Script', { if: p => p.forma === 'placa' }),
     P.num('gbase', 'Grosor base (mm)', 2.4, 1, 6, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1),
     P.hdr('Colores'), P.color('c1', 'Fondo', '#14213d'), P.color('c2', 'Estrellas y texto', '#ffffff'),
+    ...RELIEFP(false),
   ],
   async build(p) {
     const { lat, lon, label } = await geocode(p.lugar || 'Buenos Aires');
@@ -59,8 +61,10 @@ tool({
     const w = Math.ceil(Wmm * pxmm), h = Math.ceil(Hmm * pxmm), cx = w / 2, cy = (mg + Rm) * pxmm, Rp = Rm * pxmm;
     if (placa) { await ensureFont(p.font); await ensureFont('Poppins'); }
     const top = drawField(w, h, x => {
-      x.lineWidth = 0.9 * pxmm; x.beginPath(); x.arc(cx, cy, Rp + 2 * pxmm, 0, 7); x.stroke();
-      x.save(); x.beginPath(); x.arc(cx, cy, Rp, 0, 7); x.clip();
+      const hz = p.cielo === 'corazon', sky = (r) => { x.beginPath(); if (hz) heartPath(x, cx, cy + r * 0.12, r * 2.25); else x.arc(cx, cy, r, 0, 7); };
+      x.lineWidth = 0.9 * pxmm; sky(Rp + 2 * pxmm); x.stroke();
+      x.save(); sky(Rp); x.clip();
+      if (p.reticula) { x.lineWidth = Math.max(0.4 * pxmm, 1.2); x.globalAlpha = 1; for (const alt of [30, 60]) { x.beginPath(); x.arc(cx, cy, Math.tan((90 - alt) * Math.PI / 360) * Rp, 0, 7); x.stroke(); } for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; x.beginPath(); x.moveTo(cx + Math.cos(a) * Rp * 0.27, cy + Math.sin(a) * Rp * 0.27); x.lineTo(cx + Math.cos(a) * Rp, cy + Math.sin(a) * Rp); x.stroke(); } }
       if (p.lineas) { x.lineWidth = Math.max(0.45 * pxmm, 1.5); x.lineCap = 'round'; for (const line of db.lines) { x.beginPath(); let on = false; for (const [ra, de] of line) { const q = proj(ra, de); if (q[2] < -0.05) { on = false; continue; } const X = cx + q[0] * Rp, Yy = cy - q[1] * Rp; on ? x.lineTo(X, Yy) : x.moveTo(X, Yy); on = true; } x.stroke(); } }
       for (const [ra, de, mag] of db.stars) { if (mag > p.mag) continue; const q = proj(ra, de); if (q[2] <= 0) continue; const r = clamp(0.32 + (p.mag - mag) * 0.2, 0.32, 1.3) * pxmm; x.beginPath(); x.arc(cx + q[0] * Rp, cy - q[1] * Rp, r, 0, 7); x.fill(); }
       x.restore();
@@ -70,7 +74,7 @@ tool({
         if (p.datos) { const d = `${label.split(',')[0]} · ${String(D).padStart(2, '0')}.${String(M).padStart(2, '0')}.${Y} · ${p.hora}`; drawText(x, d, 'Poppins', Math.min(5, fitText(d, 'Poppins', Wmm - 20, 6)) * pxmm, cx, ty + 22 * pxmm); }
       }
     });
-    const base = drawField(w, h, x => { x.beginPath(); if (placa) x.roundRect(0.5, 0.5, w - 1, h - 1, 6 * pxmm); else x.arc(cx, cy, (Rm + 5) * pxmm, 0, 7); x.fill(); });
+    const base = drawField(w, h, x => { x.beginPath(); if (placa) x.roundRect(0.5, 0.5, w - 1, h - 1, 6 * pxmm); else if (p.cielo === 'corazon') heartPath(x, cx, cy + Rp * 0.14, (Rm + 6) * pxmm * 2.3); else x.arc(cx, cy, (Rm + 5) * pxmm, 0, 7); x.fill(); });
     return { parts: [part('Base', R.geo(base, w, h, pxmm, 0, p.gbase), p.c1), part('Estrellas y texto', R.geo(R.inter(top, base), w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 2, eps: 0.25 }), p.c2)], html: `<b>${label}</b><br>Lat ${lat.toFixed(3)}, Lon ${lon.toFixed(3)}<br><span style="color:#888">Estrellas: catálogo d3-celestial (Yale BSC)</span>`, note: 'Cambia de filamento a la altura de la base para que las estrellas salgan en otro color.' };
   }
 });
@@ -88,6 +92,7 @@ tool({
     P.num('gbase', 'Grosor (mm)', 2.4, 1.2, 6, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1),
     P.chk('soporte', 'Incluir soporte', true),
     P.hdr('Colores'), P.color('c1', 'Placa', '#111111'), P.color('c2', 'Detalles', '#ffffff'),
+    ...RELIEFP(false),
   ],
   async build(p) {
     await ensureFont(p.font); await ensureFont('Poppins');
@@ -140,6 +145,7 @@ tool({
     P.num('gbase', 'Grosor base (mm)', 3, 1.2, 8, 0.2), P.num('rel', 'Relieve (mm)', 1.6, 0.4, 5, 0.1),
     P.chk('agujero', 'Agujero para colgar', true),
     P.hdr('Colores'), P.color('c1', 'Base', '#ffd6e0'), P.color('c2', 'Texto', '#ffffff'),
+    ...RELIEFP(), ...DECORP(),
   ],
   async build(p) {
     await ensureFont(p.font); await ensureFont(p.font2);
@@ -167,19 +173,21 @@ tool({
   desc: 'Adorno de texto con palitos para tortas y pasteles: cumpleaños, bodas, baby showers.',
   params: [
     P.area('texto', 'Texto', 'Feliz\nCumple'), P.font('font', 'Tipografía', 'Pacifico'),
+    P.sel('adorno', 'Adorno', 'ninguno', ORN_OPTS), P.seg('adPos', 'Posición del adorno', 'arriba', ORN_POS, { if: p => p.adorno !== 'ninguno' }), P.num('adTam', 'Tamaño del adorno (× letra)', 0.8, 0.3, 2, 0.05, { if: p => p.adorno !== 'ninguno' }), ADIMG(),
     P.num('ancho', 'Ancho (mm)', 120, 40, 240, 1),
     P.num('union', 'Engrosado para unir letras (mm)', 1.6, 0.4, 5, 0.1),
     P.num('grosor', 'Grosor (mm)', 3, 1.6, 6, 0.2),
     P.num('palitos', 'Cantidad de palitos', 2, 1, 3, 1), P.num('largo', 'Largo de palitos (mm)', 60, 20, 120, 1), P.num('anchoP', 'Ancho de palitos (mm)', 4.5, 3, 10, 0.5),
     P.chk('dos', 'Texto en relieve de otro color', false), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 3, 0.1, { if: p => p.dos }),
     P.hdr('Colores'), P.color('c1', 'Topper', '#f4c430'), P.color('c2', 'Texto', '#ffffff', { if: p => p.dos }),
+    ...TSP(),
   ],
   async build(p) {
     if (!p.texto.trim()) throw new Error('Escribe un texto');
     await ensureFont(p.font); const m = measureText(p.texto, p.font, 100), tam = p.ancho / (m.w / 100), th = m.h / 100 * tam;
-    const Wmm = p.ancho + 2 * p.union + 16, Hmm = th + p.largo + 2 * p.union + 16, pxmm = clamp(Math.sqrt(3e6 / (Wmm * Hmm)), 4, 10);
-    const w = Math.ceil(Wmm * pxmm), h = Math.ceil(Hmm * pxmm), cyT = (8 + p.union + th / 2) * pxmm;
-    const txt = drawField(w, h, x => drawText(x, p.texto, p.font, tam * pxmm, w / 2, cyT));
+    const orn = p.adorno && p.adorno !== 'ninguno', os = tam * (p.adTam || 0.8), Wmm = p.ancho + 2 * p.union + 16 + (orn && p.adPos !== 'arriba' ? os * 2.6 : 0), Hmm = th + p.largo + 2 * p.union + 16 + (orn && p.adPos === 'arriba' ? os * 1.4 : 0), pxmm = clamp(Math.sqrt(3e6 / (Wmm * Hmm)), 4, 10);
+    const w = Math.ceil(Wmm * pxmm), h = Math.ceil(Hmm * pxmm), cyT = (8 + p.union + th / 2 + (orn && p.adPos === 'arriba' ? os * 1.4 : 0)) * pxmm;
+    const txt = drawField(w, h, x => { drawText(x, p.texto, p.font, tam * pxmm, w / 2, cyT); if (orn) drawOrnament(x, p.adorno, p.adPos, os * pxmm); });
     let sil = R.dilate(R.bin(txt), w, h, p.union * pxmm); const bb = R.bbox(sil, w, h);
     const sticks = drawField(w, h, x => {
       const n = p.palitos, aw = p.anchoP * pxmm;
@@ -272,6 +280,7 @@ tool({
     P.sel('fijacion', 'Fijación', 'agujeros', [['agujeros', '2 agujeros arriba'], ['esquinas', '4 agujeros en esquinas'], ['ninguna', 'Ninguna (cinta doble faz)']]),
     P.num('gbase', 'Grosor (mm)', 3, 1.2, 8, 0.2), P.num('rel', 'Relieve (mm)', 1, 0.4, 4, 0.1),
     P.hdr('Colores'), P.color('c1', 'Placa', '#1d3557'), P.color('c2', 'Texto e ícono', '#f1faee'),
+    ...TSP(), ...RELIEFP(), ...DECORP(),
   ],
   async build(p) {
     await ensureFont(p.font); await ensureFont('Poppins');
@@ -347,9 +356,9 @@ function jigsawEdge(x, A, B, sgn) {
   const seq = [[0.35, 0], [[0.4, 0], [0.42, 0.08], [0.38, 0.14]], [[0.32, 0.24], [0.42, 0.3], [0.5, 0.3]], [[0.58, 0.3], [0.68, 0.24], [0.62, 0.14]], [[0.58, 0.08], [0.6, 0], [0.65, 0]], [1, 0]];
   for (const s of seq) { if (typeof s[0] === 'number') { const q = P2(s[0], s[1]); x.lineTo(q[0], q[1]); } else { const [a, b, c] = s.map(t => P2(t[0], t[1])); x.bezierCurveTo(a[0], a[1], b[0], b[1], c[0], c[1]); } }
 }
-function maskedHeightSolid(mask, nu, nv, res, Z, Zb = null) {
-  const cw = nu - 1, map = new Int32Array(nu * nv).fill(-1), pos = [], idx = [];
-  const V = (i, j) => { const k = j * nu + i; if (map[k] < 0) { map[k] = pos.length / 6; pos.push(i * res, j * res, Z(k), i * res, j * res, Zb ? Zb(k) : 0); } return map[k]; };
+function maskedHeightSolid(mask, nu, nv, res, Z, Zb = null, colFn = null) {
+  const cw = nu - 1, map = new Int32Array(nu * nv).fill(-1), pos = [], idx = [], col = [];
+  const V = (i, j) => { const k = j * nu + i; if (map[k] < 0) { map[k] = pos.length / 6; pos.push(i * res, j * res, Z(k), i * res, j * res, Zb ? Zb(k) : 0); if (colFn) { const c = colFn(k); col.push(...c, ...c); } } return map[k]; };
   const T = (i, j) => V(i, j) * 2, B = (i, j) => V(i, j) * 2 + 1, in_ = (i, j) => i >= 0 && j >= 0 && i < cw && j < nv - 1 && mask[j * cw + i];
   const q = (a, b, c, d) => idx.push(a, b, c, a, c, d);
   for (let j = 0; j < nv - 1; j++) for (let i = 0; i < cw; i++) {
@@ -362,7 +371,7 @@ function maskedHeightSolid(mask, nu, nv, res, Z, Zb = null) {
   }
   if (!idx.length) return null;
   const pa = new Float32Array(pos);
-  const g = makeGeo(pa, new Uint32Array(idx)); fixOrientation(g); g.computeVertexNormals(); return g;
+  const g = makeGeo(pa, new Uint32Array(idx)); if (colFn) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3)); fixOrientation(g); g.computeVertexNormals(); return g;
 }
 tool({
   id: 'terrapuzzle', name: 'Rompecabezas de terreno', cat: 'juegos', emo: '🧩', grad: ['#c1dfc4', '#3f6b4f'], tags: ['Nuevo', 'Multicolor'],
@@ -481,6 +490,7 @@ tool({
     P.num('agujero', 'Diámetro agujero (mm)', 4.5, 2, 12, 0.1, { if: p => p.argolla !== 'ninguna' }),
     P.num('sepL', 'Separación entre llaveros (mm)', 4, 2, 20, 0.5),
     P.hdr('Colores'), P.color('c1', 'Relieve', '#2b2d42'), P.color('c2', 'Base', '#ffd166'),
+    ...TSP(), ...RELIEFP(false),
   ],
   async build(p) {
     const names = p.nombres.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 80); if (!names.length) throw new Error('Escribe al menos un nombre');
@@ -497,9 +507,9 @@ tool({
 });
 
 /* ---------- CAMISETA PERSONALIZADA ---------- */
-function shirtPath(x, X, Y, W, H) {
+function shirtPath(x, X, Y, W, H, v = false) {
   const P2 = (a, b) => [X + a / 100 * W, Y + b / 100 * H];
-  x.beginPath(); x.moveTo(...P2(36, 3)); x.quadraticCurveTo(...P2(50, 15), ...P2(64, 3)); [[86, 10], [100, 32], [83, 40], [81, 98], [19, 98], [17, 40], [0, 32], [14, 10]].forEach(q => x.lineTo(...P2(...q))); x.closePath();
+  x.beginPath(); x.moveTo(...P2(36, 3)); if (v) x.lineTo(...P2(50, 20)); else x.quadraticCurveTo(...P2(50, 15), ...P2(64, 3)); if (v) x.lineTo(...P2(64, 3)); [[86, 10], [100, 32], [83, 40], [81, 98], [19, 98], [17, 40], [0, 32], [14, 10]].forEach(q => x.lineTo(...P2(...q))); x.closePath();
 }
 tool({
   id: 'camiseta', name: 'Camiseta personalizada', cat: 'juegos', emo: '👕', grad: ['#74ebd5', '#3b6ea5'], tags: ['Nuevo', 'Multicolor'],
@@ -507,16 +517,20 @@ tool({
   params: [
     P.text('nombre', 'Nombre', 'MESSI'), P.text('numero', 'Número', '10'), P.font('font', 'Tipografía', 'Bebas Neue'),
     P.num('ancho', 'Ancho (mm)', 90, 40, 200, 1),
+    P.seg('cuello', 'Cuello', 'redondo', [['redondo', 'Redondo'], ['v', 'En V']]),
+    P.sel('diseno', 'Diseño de la camiseta', 'liso', [['liso', 'Liso'], ['vertical', 'Rayas verticales'], ['horizontal', 'Rayas horizontales'], ['banda', 'Banda diagonal'], ['mitades', 'Mitad y mitad'], ['pecho', 'Franja en el pecho']]),
+    P.num('rayAnch', 'Ancho de las rayas (mm)', 9, 3, 40, 0.5, { if: p => p.diseno !== 'liso' && p.diseno !== 'mitades' }), P.color('c5', 'Color del diseño', '#ffffff', { if: p => p.diseno !== 'liso' }),
     P.chk('ribete', 'Cuello y mangas de otro color', true), P.chk('placa', 'Montar sobre placa', false),
     P.text('pie', 'Texto en la placa', 'CAMPEÓN 2026', { if: p => p.placa }),
     P.num('gbase', 'Grosor (mm)', 3, 1.2, 8, 0.2), P.num('rel', 'Relieve (mm)', 1, 0.4, 3, 0.1),
     P.hdr('Colores'), P.color('c1', 'Camiseta', '#75aadb'), P.color('c2', 'Nombre y número', '#ffffff'), P.color('c3', 'Ribete', '#1d3557', { if: p => p.ribete }), P.color('c4', 'Placa', '#222222', { if: p => p.placa }),
+    ...RELIEFP(false),
   ],
   async build(p) {
     await ensureFont(p.font);
     const W = p.ancho, H = W, ex = p.placa ? 14 : 4, foot = p.placa && p.pie.trim() ? 16 : 0, Wm = W + 2 * ex, Hm = H + 2 * ex + foot;
     const pxmm = clamp(Math.sqrt(3e6 / (Wm * Hm)), 4, 10), w = Math.ceil(Wm * pxmm), h = Math.ceil(Hm * pxmm), X = ex * pxmm, Y = ex * pxmm, Wp = W * pxmm, Hp = H * pxmm;
-    const shirt = drawField(w, h, x => { shirtPath(x, X, Y, Wp, Hp); x.fill(); });
+    const shirt = drawField(w, h, x => { shirtPath(x, X, Y, Wp, Hp, p.cuello === 'v'); x.fill(); });
     const txt = drawField(w, h, x => {
       if (p.nombre.trim()) drawText(x, p.nombre, p.font, fitText(p.nombre, p.font, W * 0.56, H * 0.14) * pxmm, X + Wp / 2, Y + Hp * 0.3);
       if (p.numero.trim()) drawText(x, p.numero, p.font, fitText(p.numero, p.font, W * 0.5, H * 0.42) * pxmm, X + Wp / 2, Y + Hp * 0.64);
@@ -529,8 +543,18 @@ tool({
     }
     let trim = null;
     if (p.ribete) {
-      trim = R.inter(drawField(w, h, x => { x.lineWidth = W * 0.05 * pxmm; x.lineCap = 'round'; x.beginPath(); const P2 = (a, b) => [X + a / 100 * Wp, Y + b / 100 * Hp]; x.moveTo(...P2(36, 3)); x.quadraticCurveTo(...P2(50, 15), ...P2(64, 3)); x.stroke(); x.beginPath(); x.moveTo(...P2(100, 32)); x.lineTo(...P2(83, 40)); x.moveTo(...P2(0, 32)); x.lineTo(...P2(17, 40)); x.stroke(); }), shirt);
+      trim = R.inter(drawField(w, h, x => { x.lineWidth = W * 0.05 * pxmm; x.lineCap = 'round'; x.beginPath(); const P2 = (a, b) => [X + a / 100 * Wp, Y + b / 100 * Hp]; x.moveTo(...P2(36, 3)); if (p.cuello === 'v') { x.lineTo(...P2(50, 20)); x.lineTo(...P2(64, 3)); } else x.quadraticCurveTo(...P2(50, 15), ...P2(64, 3)); x.stroke(); x.beginPath(); x.moveTo(...P2(100, 32)); x.lineTo(...P2(83, 40)); x.moveTo(...P2(0, 32)); x.lineTo(...P2(17, 40)); x.stroke(); }), shirt);
       parts.push(part('Ribete', R.geo(trim, w, h, pxmm, z0 + p.gbase - 0.01, p.rel * 0.6 + 0.01), p.c3));
+    }
+    if (p.diseno && p.diseno !== 'liso') {
+      const rw = (p.rayAnch || 9) * pxmm, sf = drawField(w, h, x => {
+        if (p.diseno === 'vertical') for (let k = X + rw * 0.5; k < X + Wp; k += rw * 2) x.fillRect(k, 0, rw, h);
+        else if (p.diseno === 'horizontal') for (let k = Y + Hp * 0.22; k < Y + Hp; k += rw * 2) x.fillRect(0, k, w, rw);
+        else if (p.diseno === 'banda') { x.save(); x.translate(X + Wp / 2, Y + Hp / 2); x.rotate(-0.7); x.fillRect(-w, -rw, 2 * w, rw * 2); x.restore(); }
+        else if (p.diseno === 'mitades') x.fillRect(X + Wp / 2, 0, w, h);
+        else x.fillRect(0, Y + Hp * 0.42, w, rw * 1.4);
+      });
+      parts.push(part('Diseño', R.geo(R.sub(R.inter(sf, shirt), trim || new Float32Array(w * h)), w, h, pxmm, z0 + p.gbase - 0.01, 0.41), p.c5));
     }
     parts.unshift(part('Camiseta', R.geo(shirt, w, h, pxmm, z0 - 0.01, p.gbase + 0.01), p.c1));
     parts.push(part('Nombre y número', R.geo(R.inter(txt, shirt), w, h, pxmm, z0 + p.gbase - 0.01, p.rel + 0.01), p.c2));

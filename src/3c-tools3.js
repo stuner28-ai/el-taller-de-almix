@@ -25,6 +25,7 @@ tool({
     P.num('prof', 'Hueco para el chip (mm)', 0.8, 0.4, 2, 0.1),
     P.num('fondo', 'Grosor bajo el chip (mm)', 0.8, 0.4, 2, 0.1), P.num('grosor', 'Grosor total (mm)', 2.8, 1.8, 6, 0.1), P.num('rel', 'Relieve del texto (mm)', 0.6, 0.2, 2, 0.1),
     P.hdr('Colores'), P.color('c1', 'Tarjeta', '#1d3557'), P.color('c2', 'Texto', '#ffffff'),
+    ...RELIEFP(false),
   ],
   async build(p) {
     await ensureFont(p.font); await ensureFont('Poppins');
@@ -134,6 +135,7 @@ tool({
     P.chk('qr', 'Incluir QR de WhatsApp', true), P.num('ancho', 'Ancho (mm)', 45, 25, 80, 1),
     P.num('gbase', 'Grosor (mm)', 3, 1.6, 6, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1),
     P.hdr('Colores'), P.color('c1', 'Placa', '#3a86ff'), P.color('c2', 'Texto', '#ffffff'),
+    ...RELIEFP(false),
   ],
   async build(p) {
     await ensureFont(p.font); await ensureFont('Poppins');
@@ -193,17 +195,20 @@ tool({
   params: [
     P.text('centro', 'Texto central', '1°'), P.sel('adorno', 'O un adorno en el centro', 'ninguno', ORN_OPTS),
     P.text('arriba', 'Texto curvo superior', 'TORNEO DE PRIMAVERA'), P.text('abajo', 'Texto curvo inferior', '2026'),
-    P.font('font', 'Tipografía', 'Bebas Neue'), P.num('diam', 'Diámetro (mm)', 60, 30, 120, 1),
+    P.font('font', 'Tipografía', 'Bebas Neue'), P.num('diam', 'Diámetro (mm)', 60, 30, 120, 1), ADIMG(),
+    P.sel('formaM', 'Forma', 'circulo', [['circulo', 'Círculo'], ['estrella', 'Estrella'], ['escudo', 'Escudo'], ['hexagono', 'Hexágono'], ['insignia', 'Insignia ondulada']]), P.chk('laureles', 'Ramas de laurel', false),
     P.num('gbase', 'Grosor (mm)', 3, 1.6, 6, 0.2), P.num('rel', 'Relieve (mm)', 1, 0.4, 3, 0.1),
     P.seg('cinta', 'Sujeción', 'ranura', [['ranura', 'Ranura para cinta'], ['argolla', 'Argolla']]),
     P.hdr('Colores'), P.color('c1', 'Medalla', '#d4a017'), P.color('c2', 'Relieve', '#fff3c4'),
+    ...RELIEFP(),
   ],
   async build(p) {
     await ensureFont(p.font); const D = p.diam, pxmm = clamp(Math.sqrt(2.5e6 / ((D + 24) ** 2)), 6, 14), w = Math.ceil((D + 10) * pxmm), h = Math.ceil((D + 26) * pxmm), cx = w / 2, cy = h - (D / 2 + 5) * pxmm, Rp = D / 2 * pxmm;
-    const disc = drawField(w, h, x => { x.beginPath(); x.arc(cx, cy, Rp, 0, 7); x.fill(); if (p.cinta === 'ranura') { x.beginPath(); x.roundRect(cx - D * 0.24 * pxmm, cy - Rp - 10 * pxmm, D * 0.48 * pxmm, 14 * pxmm, 4 * pxmm); x.fill(); } else { x.beginPath(); x.arc(cx, cy - Rp - 2 * pxmm, 5 * pxmm, 0, 7); x.fill(); } });
+    const disc = drawField(w, h, x => { medalShape(x, p.formaM || 'circulo', cx, cy, Rp); if (p.cinta === 'ranura') { x.beginPath(); x.roundRect(cx - D * 0.24 * pxmm, cy - Rp - 10 * pxmm, D * 0.48 * pxmm, 14 * pxmm, 4 * pxmm); x.fill(); } else { x.beginPath(); x.arc(cx, cy - Rp - 2 * pxmm, 5 * pxmm, 0, 7); x.fill(); } });
     const cut = drawField(w, h, x => { if (p.cinta === 'ranura') { x.beginPath(); x.roundRect(cx - D * 0.17 * pxmm, cy - Rp - 6.5 * pxmm, D * 0.34 * pxmm, 3.2 * pxmm, 1.6 * pxmm); x.fill(); } else { x.beginPath(); x.arc(cx, cy - Rp - 2.5 * pxmm, 2.2 * pxmm, 0, 7); x.fill(); } });
     const top = drawField(w, h, x => {
-      x.lineWidth = 1.6 * pxmm; x.beginPath(); x.arc(cx, cy, Rp - 1.8 * pxmm, 0, 7); x.stroke(); x.lineWidth = 0.8 * pxmm; x.beginPath(); x.arc(cx, cy, Rp * 0.56, 0, 7); x.stroke();
+      x.lineWidth = 1.6 * pxmm; if (!p.formaM || p.formaM === 'circulo') { x.beginPath(); x.arc(cx, cy, Rp - 1.8 * pxmm, 0, 7); x.stroke(); } x.lineWidth = 0.8 * pxmm; x.beginPath(); x.arc(cx, cy, Rp * 0.56, 0, 7); x.stroke();
+      if (p.laureles) for (const sd of [-1, 1]) for (let k = 0; k < 9; k++) { const a = Math.PI / 2 + sd * (0.28 + k * 0.17), rr = Rp * 0.66; x.save(); x.translate(cx + rr * Math.cos(a), cy + rr * Math.sin(a)); x.rotate(a + sd * Math.PI / 2 + sd * 0.5); x.beginPath(); x.ellipse(0, 0, Rp * 0.035, Rp * 0.085, 0, 0, 7); x.fill(); x.restore(); }
       const band = Rp * 0.78, fs = Rp * 0.17; if (p.arriba) drawArcText(x, p.arriba, p.font, fs, cx, cy, band, true); if (p.abajo) drawArcText(x, p.abajo, p.font, fs, cx, cy, band, false);
       if (p.adorno !== 'ninguno') ORNAMENTS[p.adorno][1](x, cx, cy, Rp * 0.78); else if (p.centro) { x.textBaseline = 'alphabetic'; drawText(x, p.centro, p.font, Math.min(Rp * 0.7, fitText(p.centro, p.font, D * 0.42, D * 0.42) * pxmm), cx, cy); }
     });
@@ -217,17 +222,18 @@ tool({
   desc: 'Imanes con tu texto, adorno o logo y hueco para imán de neodimio en la parte de atrás.',
   params: [
     ...srcParams('Hola', 'Pacifico', 22, 50),
-    P.seg('forma', 'Forma', 'contorno', [['contorno', 'Contorno'], ['circulo', 'Círculo'], ['rect', 'Rectángulo'], ['corazon', 'Corazón']]),
+    P.sel('forma', 'Forma', 'contorno', BASE_SHAPES),
     P.num('margen', 'Margen (mm)', 3, 1, 15, 0.5),
     P.sel('iman', 'Imán', '10x2', [['10x2', '10 × 2 mm'], ['10x3', '10 × 3 mm'], ['12x3', '12 × 3 mm'], ['8x2', '8 × 2 mm'], ['6x2', '6 × 2 mm']]), P.num('cant', 'Cantidad de imanes', 1, 1, 3, 1),
     P.num('gbase', 'Grosor base (mm)', 4, 2.5, 8, 0.2), P.num('rel', 'Relieve (mm)', 1.4, 0.4, 4, 0.1),
     P.hdr('Colores'), P.color('c1', 'Base', '#ffffff'), P.color('c2', 'Relieve', '#e85d75'),
+    ...TSP(p => p.fuente === 'texto'), ...RELIEFP(), ...DECORP(),
   ],
   async build(p) {
-    const C = await content2D(p, p.margen + 6), { w, h, pxmm } = C, bb = R.bbox(C.main, w, h); if (!bb) throw new Error('Contenido vacío'); const m = p.margen * pxmm;
+    const C = await content2D(p, p.margen + 16), { w, h, pxmm } = C, bb = R.bbox(C.main, w, h); if (!bb) throw new Error('Contenido vacío'); const m = p.margen * pxmm;
     let base;
     if (p.forma === 'contorno') base = R.dilate(C.mainBin, w, h, m);
-    else base = drawField(w, h, x => { x.beginPath(); if (p.forma === 'circulo') x.arc(bb.cx, bb.cy, Math.hypot(bb.w, bb.h) / 2 + m * 0.5, 0, 7); else if (p.forma === 'corazon') heartPath(x, bb.cx, bb.cy + bb.h * 0.06, Math.max(bb.w, bb.h) * 1.55 + m * 2); else x.roundRect(bb.x0 - m, bb.y0 - m, bb.w + 2 * m, bb.h + 2 * m, 3 * pxmm); x.fill(); });
+    else base = drawField(w, h, x => drawBaseShape(x, p.forma, bb, m, 3 * pxmm));
     const [md, mh] = p.iman.split('x').map(Number), n = p.cant, bb2 = R.bbox(base, w, h);
     const pockets = drawField(w, h, x => { for (let k = 0; k < n; k++) { const fx = n === 1 ? 0.5 : (k + 1) / (n + 1); x.beginPath(); x.arc(bb2.x0 + bb2.w * fx, bb2.cy, (md / 2 + 0.15) * pxmm, 0, 7); x.fill(); } });
     const depth = Math.min(mh + 0.2, p.gbase - 1);
@@ -246,6 +252,7 @@ tool({
     P.num('prof', 'Profundidad (mm)', 18, 4, 60, 1), P.chk('base', 'Base para que no se caigan', true), P.num('altB', 'Alto de la base (mm)', 5, 2, 20, 0.5, { if: p => p.base }),
     P.seg('vista', 'Vista', 'pie', [['pie', 'De pie'], ['imprimir', 'Para imprimir']]),
     P.hdr('Colores'), P.color('c1', 'Letras', '#ff6f91'), P.color('c2', 'Base', '#ffffff', { if: p => p.base }),
+    ...TSP(),
   ],
   async build(p) {
     if (!p.texto.trim()) throw new Error('Escribe un texto'); await ensureFont(p.font);

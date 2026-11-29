@@ -161,7 +161,7 @@ R.thin = (f, w, h, pxmm) => {
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const k = y * w + x, v = d[k]; if (v <= 0) continue; if (v >= d[k - 1] && v >= d[k + 1] && v >= d[k - w] && v >= d[k + w]) { tot++; if (v < lim) thin++; } }
   return { tot, thin };
 };
-const _rgeo = R.geo; R.geo = function (f, w, h, pxmm, z0, depth, opt) { if (R._chk) { const t = R.thin(f, w, h, pxmm); if (t) R._chk.push(t); } return _rgeo.call(R, f, w, h, pxmm, z0, depth, opt); };
+const _rgeo = R.geo; R.geo = function (f, w, h, pxmm, z0, depth, opt) { if (R._chk && !R._inner) { const t = R.thin(f, w, h, pxmm); if (t) R._chk.push(t); } return _rgeo.call(R, f, w, h, pxmm, z0, depth, opt); };
 function printChecks(sz) {
   const PR = printer(), [BX, BY, BZ] = PR.bed, out = [], parts = S.parts;
   const fits = ((sz.x <= BX && sz.y <= BY) || (sz.x <= BY && sz.y <= BX)) && sz.z <= BZ;

@@ -14,7 +14,7 @@ const P = {
   note: (label, o = {}) => ({ t: 'note', label, ...o }),
 };
 const TOOLS = [];
-const tool = d => TOOLS.push(d);
+const tool = d => { if (!d.link) d.params.push(...FINISH()); TOOLS.push(d); };
 const part = (name, geo, color, o = {}) => geo ? { name, geo, color, ...o } : null;
 const lightCol = (t, a, b) => { const k = Math.exp(-3.2 * (t - a) / Math.max(0.01, b - a)); return [0.03 + k, 0.025 + 0.86 * k, 0.02 + 0.6 * k]; };
 const SIL_OPTS = [['oscuro', 'Partes oscuras'], ['alfa', 'PNG transparente'], ['fondo', 'Quitar color de fondo']];
@@ -47,6 +47,7 @@ const ORNAMENTS = {
   nota: ['Nota musical', (x, c, y, s) => { x.beginPath(); x.ellipse(c - s * 0.12, y + s * 0.3, s * 0.17, s * 0.13, -0.4, 0, 7); x.fill(); x.fillRect(c + s * 0.02, y - s * 0.44, s * 0.08, s * 0.76); x.beginPath(); x.moveTo(c + s * 0.1, y - s * 0.44); x.quadraticCurveTo(c + s * 0.36, y - s * 0.3, c + s * 0.3, y - s * 0.06); x.quadraticCurveTo(c + s * 0.26, y - s * 0.24, c + s * 0.1, y - s * 0.24); x.fill(); }],
   arcoiris: ['Arcoíris', (x, c, y, s) => { x.lineWidth = s * 0.09; for (const r of [0.44, 0.31, 0.18]) { x.beginPath(); x.arc(c, y + s * 0.22, s * r, Math.PI, 0); x.stroke(); } }],
   diamante: ['Diamante', (x, c, y, s) => { x.beginPath(); x.moveTo(c - s * 0.42, y - s * 0.14); x.lineTo(c - s * 0.22, y - s * 0.36); x.lineTo(c + s * 0.22, y - s * 0.36); x.lineTo(c + s * 0.42, y - s * 0.14); x.lineTo(c, y + s * 0.42); x.closePath(); x.fill(); }],
+  imagen: ['Imagen propia', (x, c, y, s) => { const im = TS.adImg; if (!im) return; const k = s / Math.max(im.width, im.height); x.drawImage(im, c - im.width * k / 2, y - im.height * k / 2, im.width * k, im.height * k); }],
   pelota: ['Pelota', (x, c, y, s) => { x.beginPath(); x.arc(c, y, s * 0.45, 0, 7); x.fill(); x.save(); x.globalCompositeOperation = 'destination-out'; x.lineWidth = s * 0.06; x.beginPath(); x.arc(c, y, s * 0.45, 0, 7); x.moveTo(c - s * 0.45, y); x.quadraticCurveTo(c, y - s * 0.2, c + s * 0.45, y); x.moveTo(c, y - s * 0.45); x.quadraticCurveTo(c + s * 0.2, y, c, y + s * 0.45); x.stroke(); x.restore(); }],
 };
 const ORN_OPTS = [['ninguno', 'Sin adorno'], ...Object.entries(ORNAMENTS).map(([k, v]) => [k, v[0]])];
@@ -90,6 +91,7 @@ const srcParams = (defText, defFont, defSize, defW, sample = 'icon') => [
   P.sel('adorno', 'Adorno', 'ninguno', ORN_OPTS, { if: p => p.fuente === 'texto' }),
   P.seg('adPos', 'Posición del adorno', 'izquierda', ORN_POS, { if: p => p.fuente === 'texto' && p.adorno !== 'ninguno' }),
   P.num('adTam', 'Tamaño del adorno (× letra)', 1.1, 0.5, 2.5, 0.05, { if: p => p.fuente === 'texto' && p.adorno !== 'ninguno' }),
+  P.img('adImg', 'Imagen del adorno (silueta oscura o PNG)', null, { if: p => p.fuente === 'texto' && p.adorno === 'imagen' }),
   P.img('img', 'Imagen', sample, { if: p => p.fuente === 'imagen' }),
   P.sel('silueta', 'Cómo recortar la imagen', 'oscuro', SIL_OPTS, { if: p => p.fuente === 'imagen' }),
   P.num('umbral', 'Umbral', 0.5, 0.05, 0.95, 0.01, { if: p => p.fuente === 'imagen' }),
@@ -112,6 +114,8 @@ tool({
   params: [
     P.img('img', 'Foto', 'scene'),
     P.seg('forma', 'Forma', 'plana', [['plana', 'Plana'], ['curva', 'Curva'], ['cilindro', 'Lámpara']]),
+    P.sel('silueta', 'Contorno', 'rect', [['rect', 'Rectángulo'], ['corazon', 'Corazón'], ['circulo', 'Círculo'], ['ovalo', 'Óvalo'], ['hexagono', 'Hexágono'], ['estrella', 'Estrella'], ['nube', 'Nube']], { if: p => p.forma === 'plana' }),
+    P.chk('soporte', 'Soporte para pararla', false, { if: p => p.forma === 'plana' }),
     P.num('ancho', 'Ancho (mm)', 120, 30, 250, 1, { if: p => p.forma !== 'cilindro' }),
     P.num('curv', 'Curvatura (°)', 120, 20, 300, 5, { if: p => p.forma === 'curva' }),
     P.num('diam', 'Diámetro (mm)', 80, 30, 200, 1, { if: p => p.forma === 'cilindro' }),
@@ -158,11 +162,18 @@ tool({
         (i, j) => { const a = Math.PI / 2 - span / 2 + span * i / (nu - 1); return [Rc * Math.cos(a), Rc * Math.sin(a), j * res]; }, false, colorFn);
       geo.rotateZ(Math.PI);
     } else {
-      geo = sheetGeo(nu, nv, (i, j) => [i * res, j * res, T[j * nu + i]], (i, j) => [i * res, j * res, 0], false, colorFn);
+      if (p.silueta && p.silueta !== 'rect') {
+        const cw = nu - 1, ch = nv - 1, mf = drawField(cw, ch, x => drawBaseShape(x, p.silueta, { cx: cw / 2, cy: ch / 2, w: cw * (p.silueta === 'circulo' ? 0.7 : p.silueta === 'estrella' ? 0.6 : p.silueta === 'nube' ? 0.95 : 0.88), h: ch * (p.silueta === 'circulo' ? 0.7 : p.silueta === 'estrella' ? 0.6 : 0.88) }, 0, 0));
+        const mb = R.bin(mf), o = new Uint8Array(cw * ch); for (let k = 0; k < o.length; k++) o[k] = mb[k] ? 0 : 1; const dd = R.edt(o, cw, ch), mask = new Uint8Array(cw * ch);
+        for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) mask[j * cw + i] = mb[(ch - 1 - j) * cw + i];
+        const T2 = new Float32Array(nu * nv); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const ci = Math.min(cw - 1, i), cj = Math.min(ch - 1, ch - 1 - Math.min(ch - 1, j)), d = dd[cj * cw + ci]; T2[j * nu + i] = d * res < p.marco + 0.5 ? tmax : T[j * nu + i]; }
+        geo = maskedHeightSolid(mask, nu, nv, res, k => T2[k], null, p.luz ? k => lightCol(T2[k], tmin, tmax) : null);
+      } else geo = sheetGeo(nu, nv, (i, j) => [i * res, j * res, T[j * nu + i]], (i, j) => [i * res, j * res, 0], false, colorFn);
       geo.rotateX(Math.PI / 2);
     }
     const parts = [part('Litofanía', geo, '#f4efe6', { smooth: true, unlit: p.luz })];
     if (cyl && p.base) parts.push(lampBase(p.diam / 2, p.hueco, '#e9e4da'));
+    if (p.forma === 'plana' && p.soporte) { const m = new Mesher(), L = Wmm * 0.55, x0 = (Wmm - L) / 2, g = tmax + 0.4; m.box(x0, -g - 6, -5, x0 + L, 6, 0.01); m.box(x0, -g - 3, 0, x0 + L, -g, 7); m.box(x0, 0, 0, x0 + L, 3, 10); parts.push(part('Soporte', m.geo(), '#3d3d48')); }
     return { parts, note: 'Imprime al 100 % de relleno, en blanco y de pie. Capa 0.12 mm recomendada.' };
   }
 });
@@ -179,6 +190,11 @@ function patternFn(kind, rep, H, circ, seed) {
       case 'rombos': { const a = Math.abs(frac(u + v) - 0.5) + Math.abs(frac(u - v) - 0.5); return 1 - smooth(0.12, 0.22, Math.abs(a - 0.5)); }
       case 'lunares': { const dx = frac(u) - 0.5, dy = frac(v + (Math.floor(u) % 2) * 0.5) - 0.5; return smooth(0.22, 0.32, Math.hypot(dx, dy)); }
       case 'espiral': return 0.5 + 0.5 * Math.sin(2 * Math.PI * (u + v * 0.7));
+      case 'rayas': return smooth(0.3, 0.7, Math.abs(frac(u) - 0.5) * 2);
+      case 'ladrillos': { const v2 = v * 2, row = Math.floor(v2), uu = u + (row % 2) * 0.5; return (frac(v2) < 0.14 || frac(uu) < 0.07) ? 1 : 0.08; }
+      case 'escamas': { const row = Math.floor(v * 1.6), lu = frac(u + (row % 2) * 0.5) - 0.5, lv = frac(v * 1.6) - 0.15; const d = Math.hypot(lu, lv); return 1 - smooth(0.03, 0.09, Math.abs(d - 0.48)); }
+      case 'estrellas': { const row = Math.floor(v), lu = frac(u + (row % 2) * 0.5) - 0.5, lv = frac(v) - 0.5, a = Math.atan2(lv, lu), r = Math.hypot(lu, lv), rs = 0.16 + 0.12 * Math.pow(Math.abs(Math.cos(2.5 * a)), 2); return smooth(rs - 0.02, rs + 0.03, r); }
+      case 'corazones': { const row = Math.floor(v), lx = (frac(u + (row % 2) * 0.5) - 0.5) * 3.2, ly = -(frac(v) - 0.45) * 3.2, q = (lx * lx + ly * ly - 1) ** 3 - lx * lx * ly ** 3; return q < 0 ? 0 : 1; }
       case 'panal': {
         const rx = 1, ry = 1.7320508, px = u, py = v * ry / 1.5;
         const ax = ((px % rx) + rx) % rx - 0.5, ay = ((py % ry) + ry) % ry - ry / 2;
@@ -204,7 +220,8 @@ tool({
   id: 'lampara', name: 'Lámpara de patrones', cat: 'luz', emo: '🏮', grad: ['#3a2f5b', '#e9a15a'],
   desc: 'Pantalla cilíndrica con patrones que dejan pasar la luz. Ideal con vela LED.',
   params: [
-    P.sel('patron', 'Patrón', 'voronoi', [['voronoi', 'Celdas orgánicas'], ['panal', 'Panal'], ['ondas', 'Ondas'], ['rombos', 'Rombos'], ['lunares', 'Lunares'], ['espiral', 'Espiral']]),
+    P.sel('patron', 'Patrón', 'voronoi', [['voronoi', 'Celdas orgánicas'], ['panal', 'Panal'], ['ondas', 'Ondas'], ['rombos', 'Rombos'], ['lunares', 'Lunares'], ['espiral', 'Espiral'], ['rayas', 'Rayas'], ['ladrillos', 'Ladrillos'], ['escamas', 'Escamas'], ['estrellas', 'Estrellas'], ['corazones', 'Corazones']]),
+    P.num('cono', 'Boca superior (% del diámetro)', 100, 50, 160, 1),
     P.num('rep', 'Repeticiones alrededor', 9, 3, 30, 1),
     P.num('seed', 'Variación', 7, 1, 999, 1, { if: p => p.patron === 'voronoi' }),
     P.num('diam', 'Diámetro (mm)', 85, 40, 200, 1),
@@ -224,7 +241,8 @@ tool({
       let v = f(i * res, j * res); if (p.invertir) v = 1 - v;
       T[j * nu + i] = (j < fc || j >= nv - fc) ? p.tmax : p.tmin + v * (p.tmax - p.tmin);
     }
-    const geo = cylinderSheet(T, nu, nv, p.diam / 2 - p.tmax, p.alto, p.luz ? (i, j) => lightCol(T[j * nu + i], p.tmin, p.tmax) : null);
+    const Rb = p.diam / 2 - p.tmax, Rj = j => Rb * (1 + ((p.cono || 100) - 100) / 100 * j / (nv - 1));
+    const geo = sheetGeo(nu, nv, (i, j) => { const a = 2 * Math.PI * i / nu, r = Rj(j) + T[j * nu + i]; return [r * Math.cos(a), r * Math.sin(a), j * p.alto / (nv - 1)]; }, (i, j) => { const a = 2 * Math.PI * i / nu, r = Rj(j); return [r * Math.cos(a), r * Math.sin(a), j * p.alto / (nv - 1)]; }, true, p.luz ? (i, j) => lightCol(T[j * nu + i], p.tmin, p.tmax) : null);
     const parts = [part('Pantalla', geo, '#f2ede4', { smooth: true, unlit: p.luz })];
     if (p.base) parts.push(lampBase(p.diam / 2, p.hueco, '#e8e2d8'));
     return { parts, note: 'Imprime en blanco o natural con 100 % de relleno y velocidad moderada.' };
@@ -242,7 +260,8 @@ tool({
     P.num('tam', 'Tamaño de letra (mm)', 40, 8, 150, 1),
     P.sel('adorno', 'Adorno', 'ninguno', ORN_OPTS),
     P.seg('adPos', 'Posición del adorno', 'derecha', ORN_POS, { if: p => p.adorno !== 'ninguno' }),
-    P.num('adTam', 'Tamaño del adorno (× letra)', 0.9, 0.4, 2.5, 0.05, { if: p => p.adorno !== 'ninguno' }),
+    P.num('adTam', 'Tamaño del adorno (× letra)', 0.9, 0.4, 2.5, 0.05, { if: p => p.adorno !== 'ninguno' }), ADIMG(),
+    P.area('sub', 'Subtítulo (opcional)', ''), P.font('fontS', 'Tipografía del subtítulo', 'Poppins', { if: p => p.sub.trim() }), P.num('tamS', 'Tamaño del subtítulo (mm)', 12, 4, 80, 0.5, { if: p => p.sub.trim() }),
     P.text('ini', 'Inicial (vacío = primera letra)', '', { if: p => p.modo === 'inicial' }),
     P.font('fontI', 'Tipografía de la inicial', 'Fredoka', { if: p => p.modo === 'inicial' }),
     P.num('tamI', 'Tamaño de la inicial (mm)', 120, 30, 250, 1, { if: p => p.modo === 'inicial' }),
@@ -251,10 +270,12 @@ tool({
     P.seg('base', 'Base', 'contorno', [['contorno', 'Contorno'], ['placa', 'Placa'], ['ninguna', 'Ninguna']]),
     P.num('margen', 'Margen de la base (mm)', 4, 1, 25, 0.5, { if: p => p.base !== 'ninguna' }),
     P.num('gbase', 'Grosor de la base (mm)', 3, 1, 12, 0.2, { if: p => p.base !== 'ninguna' }),
-    P.num('radio', 'Radio de esquinas (mm)', 6, 0, 40, 1, { if: p => p.base === 'placa' }),
+    P.sel('formaPlaca', 'Forma de la placa', 'redondeado', BASE_SHAPES.filter(s => s[0] !== 'contorno'), { if: p => p.base === 'placa' }),
+    P.num('radio', 'Radio de esquinas (mm)', 6, 0, 40, 1, { if: p => p.base === 'placa' && p.formaPlaca === 'redondeado' }),
     P.chk('agujeros', 'Agujeros para colgar', false, { if: p => p.base === 'placa' }),
     P.hdr('Colores'),
     P.color('c1', 'Letras', '#ff6b8a'), P.color('c3', 'Inicial', '#ffd166', { if: p => p.modo === 'inicial' }), P.color('c2', 'Base', '#ffffff', { if: p => p.base !== 'ninguna' }),
+    ...TSP(), ...RELIEFP(), ...DECORP(),
   ],
   async build(p) {
     if (!p.texto.trim()) throw new Error('Escribe un texto');
@@ -264,10 +285,12 @@ tool({
     const mN = measureText(p.texto, p.font, 100), nW = mN.w / 100 * p.tam, nH = mN.h / 100 * p.tam;
     let iW = 0, iH = 0; if (ini) { const mI = measureText(ch, p.fontI, 100); iW = mI.w / 100 * p.tamI; iH = mI.h / 100 * p.tamI; }
     const pad = (p.base === 'ninguna' ? 0 : p.margen) + 6 + p.tam * 0.35 + (p.adorno !== 'ninguno' ? p.tam * p.adTam * 1.3 : 0);
-    const Wmm = Math.max(nW, iW) + 2 * pad, Hmm = Math.max(nH, iH) + nH * 0.6 + 2 * pad;
+    const hasSub = !!p.sub.trim(); if (hasSub) await ensureFont(p.fontS); const mS = hasSub ? measureText(p.sub, p.fontS, 100) : { w: 0, h: 0 };
+    const Wmm = Math.max(nW, iW, mS.w / 100 * (p.tamS || 12)) + 2 * pad + (p.formaPlaca && !['redondeado', 'rect'].includes(p.formaPlaca) ? p.tam : 0), Hmm = Math.max(nH, iH) + nH * 0.6 + 2 * pad + (hasSub ? mS.h / 100 * p.tamS * 1.6 : 0) + (p.formaPlaca && !['redondeado', 'rect'].includes(p.formaPlaca) ? p.tam : 0);
     const pxmm = clamp(Math.sqrt(4e6 / (Wmm * Hmm)), 3, 10), w = Math.ceil(Wmm * pxmm), h = Math.ceil(Hmm * pxmm);
     const [cn, xn] = R.canvas(w, h); drawText(xn, p.texto, p.font, p.tam * pxmm, w / 2, h / 2 + (ini ? iH * 0.22 * pxmm : 0));
     if (p.adorno !== 'ninguno') drawOrnament(xn, p.adorno, p.adPos, p.tam * p.adTam * pxmm);
+    if (hasSub) { const b0 = R.bbox(R.field(xn), w, h); const sh = mS.h / 100 * p.tamS * pxmm; drawText(xn, p.sub, p.fontS, p.tamS * pxmm, w / 2, b0.y1 + p.tamS * 0.35 * pxmm + sh / 2); }
     const fN = R.field(xn); let fI = null;
     if (ini) { const [ci, xi] = R.canvas(w, h); drawText(xi, ch, p.fontI, p.tamI * pxmm, w / 2, h / 2 - nH * 0.1 * pxmm); fI = R.field(xi); }
     const U = ini ? R.union(fN, fI) : fN;
@@ -275,7 +298,7 @@ tool({
     if (p.base === 'contorno') fB = R.dilate(R.bin(U), w, h, p.margen * pxmm);
     else if (p.base === 'placa') {
       const bb = R.bbox(U, w, h); const m = p.margen * pxmm;
-      const [cb, xb] = R.canvas(w, h); xb.fillStyle = '#fff'; xb.beginPath(); xb.roundRect(bb.x0 - m, bb.y0 - m, bb.w + 2 * m, bb.h + 2 * m, p.radio * pxmm); xb.fill();
+      const [cb, xb] = R.canvas(w, h); drawBaseShape(xb, p.formaPlaca || 'redondeado', bb, m, p.radio * pxmm);
       if (p.agujeros) { const r = 2.2 * pxmm; xb.fillStyle = '#000'; for (const hx of [bb.x0 - m + m * 0.5 + r, bb.x1 + m - m * 0.5 - r]) { xb.beginPath(); xb.arc(hx, bb.y0 - m + m * 0.5 + r, r, 0, 7); xb.fill(); } }
       fB = R.field(xb);
     }
@@ -295,18 +318,21 @@ tool({
     ...srcParams('Sofía', 'Fredoka', 14, 40),
     P.chk('detalle', 'Resaltar partes oscuras en relieve', true, { if: p => p.fuente === 'imagen' && p.silueta !== 'oscuro' }),
     P.hdr('Forma'),
+    P.sel('formaBase', 'Forma de la base', 'contorno', BASE_SHAPES),
     P.num('borde', 'Borde (mm)', 2.5, 0.8, 10, 0.1),
     P.num('gbase', 'Grosor base (mm)', 3, 1, 8, 0.2),
     P.num('rel', 'Relieve (mm)', 1.2, 0.2, 5, 0.1),
     P.seg('argolla', 'Argolla', 'izquierda', [['izquierda', 'Izquierda'], ['arriba', 'Arriba'], ['ninguna', 'Sin argolla']]),
     P.num('agujero', 'Diámetro agujero (mm)', 4.5, 2, 12, 0.1, { if: p => p.argolla !== 'ninguna' }),
     P.hdr('Colores'), P.color('c1', 'Relieve', '#2b2d42'), P.color('c2', 'Base', '#ffd166'),
+    ...TSP(p => p.fuente === 'texto'), ...RELIEFP(), ...DECORP(),
   ],
   async build(p) {
     const ringR = p.agujero / 2 + 2.6;
-    const C = await content2D(p, p.borde + ringR * 2 + 4);
+    const shaped = p.formaBase && p.formaBase !== 'contorno';
+    const C = await content2D(p, p.borde + ringR * 2 + 4 + (shaped ? 6 + (p.tam || 14) * 0.7 : 0));
     const { w, h, pxmm } = C;
-    let base = R.dilate(C.mainBin, w, h, p.borde * pxmm);
+    let base = shaped ? drawField(w, h, x => drawBaseShape(x, p.formaBase, R.bbox(C.main, w, h), p.borde * pxmm, 3 * pxmm)) : R.dilate(C.mainBin, w, h, p.borde * pxmm);
     const parts = [];
     let hole = null;
     if (p.argolla !== 'ninguna') {
@@ -335,22 +361,21 @@ tool({
   params: [
     ...srcParams('Hecho\ncon amor', 'Dancing Script', 9, 35),
     P.hdr('Sello'),
-    P.seg('forma', 'Forma de la base', 'circulo', [['circulo', 'Círculo'], ['rect', 'Rectángulo'], ['contorno', 'Contorno']]),
+    P.sel('forma', 'Forma de la base', 'circulo', BASE_SHAPES),
     P.num('margen', 'Margen (mm)', 3, 1, 15, 0.5),
     P.num('gbase', 'Grosor base (mm)', 4, 2, 10, 0.5),
     P.num('rel', 'Relieve (mm)', 1.6, 0.6, 4, 0.1),
     P.chk('mango', 'Incluir mango', true),
     P.hdr('Colores'), P.color('c1', 'Relieve', '#e63946'), P.color('c2', 'Base y mango', '#f1faee'),
+    ...TSP(p => p.fuente === 'texto'), ...RELIEFP(false),
   ],
   async build(p) {
-    const C = await content2D(p, p.margen + 6, { mirror: true });
+    const C = await content2D(p, p.margen + 14, { mirror: true });
     const { w, h, pxmm } = C; const bb = R.bbox(C.main, w, h); if (!bb) throw new Error('Contenido vacío');
     let fB; const m = p.margen * pxmm;
     if (p.forma === 'contorno') fB = R.dilate(C.mainBin, w, h, m);
     else {
-      const [c, x] = R.canvas(w, h); x.fillStyle = '#fff'; x.beginPath();
-      if (p.forma === 'circulo') x.arc(bb.cx, bb.cy, Math.hypot(bb.w, bb.h) / 2 + m * 0.6, 0, 7); else x.roundRect(bb.x0 - m, bb.y0 - m, bb.w + 2 * m, bb.h + 2 * m, 3 * pxmm);
-      x.fill(); fB = R.field(x);
+      fB = drawField(w, h, x => { x.save(); x.translate(w, 0); x.scale(-1, 1); drawBaseShape(x, p.forma, { ...bb, cx: w - bb.cx }, m, 3 * pxmm); x.restore(); });
     }
     const parts = [part('Base del sello', R.geo(fB, w, h, pxmm, 0, p.gbase), p.c2), part('Relieve (espejo)', R.geo(C.main, w, h, pxmm, p.gbase, p.rel), p.c1)];
     if (p.mango) {
@@ -375,7 +400,10 @@ tool({
     P.num('altura', 'Altura (mm)', 12, 5, 30, 0.5),
     P.num('pestana', 'Ancho de pestaña (mm)', 3, 0, 10, 0.5),
     P.num('gpest', 'Grosor de pestaña (mm)', 1.6, 0.6, 4, 0.1),
+    P.chk('marcador', 'Sello marcador interior (marca el dibujo en la masa)', false),
+    P.num('marcAlto', 'Alto de las líneas del marcador (mm)', 2.5, 1, 6, 0.1, { if: p => p.marcador }),
     P.color('c1', 'Color', '#4cc9f0'),
+    ...TSP(p => p.fuente === 'texto'),
   ],
   async build(p) {
     const C = await content2D(p, p.pared + p.pestana + 3, { fill: true });
@@ -386,6 +414,13 @@ tool({
     for (let k = 0; k < w * h; k++) { ring[k] = Math.min(clamp(p.pared * pxmm - d[k] + 0.5, 0, 1), 1 - S[k]); fl[k] = Math.min(clamp((p.pared + p.pestana) * pxmm - d[k] + 0.5, 0, 1), 1 - S[k]); }
     const parts = [part('Pared cortante', R.geo(ring, w, h, pxmm, 0, p.altura), p.c1)];
     if (p.pestana > 0) parts.push(part('Pestaña', R.geo(fl, w, h, pxmm, 0, p.gpest), p.c1));
+    if (p.marcador) {
+      const M = await content2D(p, p.pared + p.pestana + 3, { mirror: true, fill: true }), Sm = p.fuente === 'texto' ? R.dilate(M.mainBin, M.w, M.h, 1.2 * M.pxmm) : M.main;
+      const o = new Uint8Array(M.w * M.h); for (let k = 0; k < o.length; k++) o[k] = Sm[k] > 0.5 ? 0 : 1; const dd = R.edt(o, M.w, M.h), er = (mm) => { const f = new Float32Array(M.w * M.h); for (let k = 0; k < f.length; k++) f[k] = clamp(dd[k] - mm * M.pxmm + 0.5, 0, 1); return f; };
+      const baseM = er(p.pared + 0.6), lines = R.inter(M.detail, er(p.pared + 1.4)), off = w / pxmm + 10;
+      const g1 = R.geo(baseM, M.w, M.h, M.pxmm, 0, 3), g2 = R.geo(lines, M.w, M.h, M.pxmm, 2.99, p.marcAlto); for (const g of [g1, g2]) g && g.translate(off, 0, 0);
+      parts.push(part('Marcador: base', g1, '#f4d58d'), part('Marcador: líneas (en espejo)', g2, '#f4d58d'));
+    }
     return { parts, note: 'Usa PLA o PETG apto para alimentos y lava antes de usar.' };
   }
 });
@@ -469,6 +504,8 @@ tool({
     P.num('rel', 'Relieve (mm)', 1, 0.4, 3, 0.1),
     P.num('quiet', 'Margen (módulos)', 2, 1, 6, 1),
     P.num('radio', 'Radio esquinas (mm)', 3, 0, 15, 0.5),
+    P.seg('modulo', 'Estilo de los cuadritos', 'cuadrado', [['cuadrado', 'Cuadrados'], ['redondo', 'Redondeados'], ['puntos', 'Puntos']]),
+    P.sel('icono', 'Ícono en el centro', 'ninguno', ORN_OPTS.filter(o => o[0] !== 'imagen')),
     P.text('etiqueta', 'Texto debajo', 'Escanéame'),
     P.font('font', 'Tipografía', 'Poppins'),
     P.num('tamE', 'Tamaño del texto (mm)', 8, 3, 30, 0.5),
@@ -482,7 +519,7 @@ tool({
     if (p.tipo === 'texto') data = p.txt;
     if (!data) throw new Error('Completa el contenido del QR');
     qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
-    const q = qrcode(0, 'M'); q.addData(data); q.make();
+    const q = qrcode(0, p.icono && p.icono !== 'ninguno' ? 'H' : 'M'); q.addData(data); q.make();
     const n = q.getModuleCount(), m = p.lado / n, Q = p.quiet * m;
     const hasLbl = !!p.etiqueta.trim(); const lblH = hasLbl ? p.tamE * 1.5 : 0;
     const W = p.lado + 2 * Q, H = p.lado + 2 * Q + lblH;
@@ -491,7 +528,12 @@ tool({
     const shapes = [rrShape(0, 0, W, H, p.radio)];
     if (p.agujero) { const t = circleShape(0, H / 2 + 4.5, 6.5); t.holes.push(circleShape(0, H / 2 + 4.5, 2.6, true)); shapes.push(t); }
     const parts = [part('Base', extrude(shapes, 0, p.gbase, 16), p.c2)];
-    const codeGeos = [mesh.geo()];
+    let codeGeos = [mesh.geo()];
+    if ((p.modulo && p.modulo !== 'cuadrado') || (p.icono && p.icono !== 'ninguno')) {
+      const px = 12, S2 = Math.ceil(p.lado * px), ic = p.icono && p.icono !== 'ninguno', hole = ic ? Math.round(n * 0.24) : 0, c0 = Math.floor((n - hole) / 2);
+      const f = drawField(S2, S2, x => { const mm = S2 / n; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { if (!q.isDark(r, c)) continue; if (ic && r >= c0 - 1 && r <= c0 + hole && c >= c0 - 1 && c <= c0 + hole) continue; x.beginPath(); if (p.modulo === 'puntos') x.arc((c + 0.5) * mm, (r + 0.5) * mm, mm * 0.47, 0, 7); else if (p.modulo === 'redondo') x.roundRect(c * mm + 0.4, r * mm + 0.4, mm - 0.8, mm - 0.8, mm * 0.34); else x.rect(c * mm, r * mm, mm + 0.6, mm + 0.6); x.fill(); } if (ic) ORNAMENTS[p.icono][1](x, S2 / 2, S2 / 2, hole * mm * 0.92); });
+      const g = R.geo(f, S2, S2, px, p.gbase - 0.01, p.rel + 0.01, { minArea: 1, eps: 0.2 }); if (g) { g.translate(x0, yTop - p.lado, 0); codeGeos = [g]; }
+    }
     if (hasLbl) { const tg = await textGeo(p.etiqueta, p.font, p.tamE, p.gbase - 0.01, p.rel + 0.01); if (tg) { tg.translate(0, -H / 2 + lblH / 2 + Q * 0.3, 0); codeGeos.push(tg); } }
     parts.push(part('Código y texto', merge(codeGeos), p.c1));
     return { parts, note: 'Prueba escanear la vista previa con tu celular antes de imprimir. Usa colores con buen contraste.' };
@@ -539,6 +581,7 @@ tool({
     P.num('radio', 'Radio esquinas (mm)', 5, 0, 30, 0.5),
     P.num('hol', 'Holgura de la tapa (mm)', 0.25, 0.05, 0.8, 0.05),
     P.num('labio', 'Alto del labio de la tapa (mm)', 5, 2, 15, 0.5),
+    P.num('divX', 'Divisiones a lo ancho', 1, 1, 8, 1), P.num('divY', 'Divisiones a lo largo', 1, 1, 8, 1),
     P.hdr('Texto en la tapa'),
     P.text('texto', 'Texto', 'Tornillos'),
     P.font('font', 'Tipografía', 'Righteous'),
@@ -548,7 +591,8 @@ tool({
   async build(p) {
     const w = p.pared, r = p.radio, W = p.ancho + 2 * w, D = p.fondo + 2 * w, H = p.alto + w, lt = 2;
     const ring = rrShape(0, 0, W, D, r); ring.holes.push(rrHole(0, 0, p.ancho, p.fondo, Math.max(0.5, r - w)));
-    const box = merge([extrude([rrShape(0, 0, W, D, r)], 0, w, 12), extrude([ring], 0, H, 12)]);
+    const dv = new Mesher(), hd = Math.max(w + 2, H - p.labio - 0.8); for (let k = 1; k < (p.divX || 1); k++) { const x = -p.ancho / 2 + k * p.ancho / p.divX; dv.box(x - 0.6, -p.fondo / 2 - 0.1, 0, x + 0.6, p.fondo / 2 + 0.1, hd); } for (let k = 1; k < (p.divY || 1); k++) { const y = -p.fondo / 2 + k * p.fondo / p.divY; dv.box(-p.ancho / 2 - 0.1, y - 0.6, 0, p.ancho / 2 + 0.1, y + 0.6, hd); }
+    const box = merge([extrude([rrShape(0, 0, W, D, r)], 0, w, 12), extrude([ring], 0, H, 12), dv.empty ? null : dv.geo()]);
     const ox = W / 2 + 10 + W / 2;
     const lipW = p.ancho - 2 * p.hol, lipD = p.fondo - 2 * p.hol, lr = Math.max(0.5, r - w - p.hol);
     const lip = rrShape(0, 0, lipW, lipD, lr); lip.holes.push(rrHole(0, 0, lipW - 2.4, lipD - 2.4, Math.max(0.3, lr - 1.2)));
@@ -610,8 +654,11 @@ tool({
   desc: 'Jarrón paramétrico con torsión, ondas y lados. Perfecto para modo jarrón (vase mode).',
   params: [
     P.num('alto', 'Altura (mm)', 160, 30, 300, 1),
-    P.num('rb', 'Radio base (mm)', 32, 10, 120, 1), P.num('rm', 'Radio panza (mm)', 48, 10, 140, 1),
-    P.num('rn', 'Radio cuello (mm)', 26, 8, 140, 1), P.num('rt', 'Radio boca (mm)', 34, 8, 140, 1),
+    P.sel('perfil', 'Perfil', 'personalizado', [['personalizado', 'Personalizado'], ['botella', 'Botella'], ['copa', 'Copa'], ['bol', 'Bol / cuenco'], ['cilindro', 'Cilindro'], ['tulipan', 'Tulipán'], ['anfora', 'Ánfora']]),
+    P.num('rb', 'Radio base (mm)', 32, 10, 120, 1, { if: p => p.perfil === 'personalizado' }), P.num('rm', 'Radio panza / máximo (mm)', 48, 10, 140, 1),
+    P.num('rn', 'Radio cuello (mm)', 26, 8, 140, 1, { if: p => p.perfil === 'personalizado' }), P.num('rt', 'Radio boca (mm)', 34, 8, 140, 1, { if: p => p.perfil === 'personalizado' }),
+    P.sel('textura', 'Textura', 'ninguna', [['ninguna', 'Ninguna'], ['espiral', 'Espiral'], ['puntos', 'Burbujas'], ['anillos', 'Anillos'], ['escamas', 'Escamas'], ['diamantes', 'Diamantes']]),
+    P.num('texAmp', 'Relieve de la textura (mm)', 1.5, 0.2, 6, 0.1, { if: p => p.textura !== 'ninguna' }), P.num('texTam', 'Tamaño de la textura (mm)', 10, 3, 40, 0.5, { if: p => p.textura !== 'ninguna' }),
     P.num('lados', 'Lados (0 = redondo)', 0, 0, 12, 1),
     P.num('ondas', 'Ondas', 10, 0, 40, 1), P.num('amp', 'Profundidad de ondas (mm)', 2.5, 0, 12, 0.1),
     P.num('torsion', 'Torsión (°)', 90, -720, 720, 5),
@@ -620,13 +667,15 @@ tool({
     P.color('c1', 'Color', '#e9a23b'),
   ],
   async build(p) {
-    const ctrl = [p.rb, p.rb, p.rm, p.rn, p.rt, p.rt], zs = [-0.33, 0, 0.35, 0.75, 1, 1.25];
+    const PRE = { botella: [0.72, 1, 0.38, 0.42], copa: [0.4, 0.62, 0.95, 1.05], bol: [0.55, 0.92, 1.05, 1.12], cilindro: [1, 1, 1, 1], tulipan: [0.55, 1, 0.82, 1.06], anfora: [0.5, 1, 0.55, 0.75] }[p.perfil];
+    const [rb, rm, rn, rt] = PRE ? PRE.map(k => k * p.rm) : [p.rb, p.rm, p.rn, p.rt];
+    const ctrl = [rb, rb, rm, rn, rt, rt], zs = [-0.33, 0, 0.35, 0.75, 1, 1.25];
     const prof = t => { let k = 1; while (k < 4 && t > zs[k + 1]) k++; const u = (t - zs[k]) / (zs[k + 1] - zs[k]); const P0 = ctrl[k - 1], P1 = ctrl[k], P2 = ctrl[k + 1], P3 = ctrl[k + 2]; return 0.5 * ((2 * P1) + (-P0 + P2) * u + (2 * P0 - 5 * P1 + 4 * P2 - P3) * u * u + (-P0 + 3 * P1 - 3 * P2 + P3) * u * u * u); };
     const nu = 180, nv = Math.max(40, Math.round(p.alto / 1.2)), n = p.lados, tw = p.torsion * Math.PI / 180;
     const rad = (i, j, off = 0) => {
       const t = j / (nv - 1), a = 2 * Math.PI * i / nu; let r = prof(t);
       if (n >= 3) { const seg = 2 * Math.PI / n, aa = ((a - tw * t) % seg + seg) % seg - seg / 2; r *= Math.cos(Math.PI / n) / Math.cos(aa); }
-      r += p.amp * Math.sin(p.ondas * (a - tw * t)); r -= off; const ang = a; return [Math.max(2, r) * Math.cos(ang), Math.max(2, r) * Math.sin(ang), t * p.alto];
+      r += p.amp * Math.sin(p.ondas * (a - tw * t)) + vaseTex(p, a - tw * t, t, r); r -= off; const ang = a; return [Math.max(2, r) * Math.cos(ang), Math.max(2, r) * Math.sin(ang), t * p.alto];
     };
     let geo;
     if (p.modo === 'solido') geo = loftSolid(nu, nv, (i, j) => rad(i, j));
@@ -698,14 +747,16 @@ tool({
   id: 'dados', name: 'Estudio de dados', cat: 'juegos', emo: '🎲', grad: ['#ff9a9e', '#a72a4a'], tags: ['Multicolor'],
   desc: 'Dados de 6 caras con puntos, números o tus propios textos y símbolos.',
   params: [
-    P.num('lado', 'Tamaño (mm)', 20, 10, 60, 0.5), P.num('radio', 'Redondeo (mm)', 2.5, 0, 8, 0.1),
-    P.seg('estilo', 'Caras', 'puntos', [['puntos', 'Puntos'], ['numeros', 'Números'], ['custom', 'Personalizado']]),
+    P.seg('tipo', 'Tipo de dado', 'd6', [['d4', 'D4'], ['d6', 'D6'], ['d8', 'D8'], ['d12', 'D12'], ['d20', 'D20']]),
+    P.num('lado', 'Tamaño (mm)', 20, 10, 60, 0.5), P.num('radio', 'Redondeo (mm)', 2.5, 0, 8, 0.1, { if: p => p.tipo === 'd6' }),
+    P.seg('estilo', 'Caras', 'puntos', [['puntos', 'Puntos'], ['numeros', 'Números'], ['custom', 'Personalizado']], { if: p => p.tipo === 'd6' }),
     P.text('caras', 'Textos de las 6 caras (separados por coma)', 'SÍ, NO, QUIZÁS, ★, ♥, ?', { if: p => p.estilo === 'custom' }),
     P.font('font', 'Tipografía', 'Fredoka', { if: p => p.estilo !== 'puntos' }),
     P.num('rel', 'Relieve de símbolos (mm)', 0.6, 0.2, 2, 0.1),
     P.hdr('Colores'), P.color('c1', 'Dado', '#e63946'), P.color('c2', 'Símbolos', '#ffffff'),
   ],
   async build(p) {
+    if (p.tipo && p.tipo !== 'd6') return polyDice(p);
     const s = p.lado, hs = s / 2;
     const body = new RoundedBoxGeometry(s, s, s, 5, Math.min(p.radio, s / 2 - 0.1)); body.deleteAttribute('uv');
     const labels = p.estilo === 'custom' ? p.caras.split(',').map(x => x.trim()) : ['1', '2', '3', '4', '5', '6'];
@@ -746,7 +797,9 @@ tool({
     P.img('img', 'Imagen', 'art'),
     P.seg('modo', 'Modo', 'mosaico', [['mosaico', 'Mosaico / posavasos'], ['puzzle', 'Rompecabezas']]),
     P.num('cols', 'Píxeles de ancho', 24, 8, 64, 1),
-    P.num('nc', 'Colores', 5, 2, 8, 1),
+    P.seg('paleta', 'Paleta', 'auto', [['auto', 'Automática'], ['cargados', 'Mis filamentos cargados']]),
+    P.num('nc', 'Colores', 5, 2, 8, 1, { if: p => p.paleta !== 'cargados' }),
+    P.seg('formaPx', 'Forma del píxel', 'cuadrado', [['cuadrado', 'Cuadrado'], ['redondo', 'Redondo']]),
     P.num('px', 'Tamaño de píxel (mm)', 4, 2, 15, 0.5),
     P.num('gbase', 'Grosor base (mm)', 1.6, 0.6, 5, 0.2),
     P.num('rel', 'Alto de píxeles (mm)', 1.0, 0.4, 6, 0.2),
@@ -756,7 +809,9 @@ tool({
   async build(p) {
     if (!p.img) throw new Error('Sube una imagen');
     const nu = p.cols, nv = Math.max(4, Math.round(nu * p.img.height / p.img.width)), px = imageRGB(p.img, nu, nv);
-    const { C, lab } = kmeans(px, nu * nv, p.nc), s = p.px, W = nu * s, H = nv * s, parts = [], wall = 2.4, puzzle = p.modo === 'puzzle';
+    const km = kmeans(px, nu * nv, p.nc); let C = km.C, lab = km.lab; const LD = p.paleta === 'cargados' ? loadedInfo() : null;
+    if (LD) { C = LD.cols.map(hexToRgb); lab = new Uint8Array(nu * nv); for (let i = 0; i < nu * nv; i++) { let md = 9, mk = 0; C.forEach((c, k) => { const d = (px[i * 3] - c[0]) ** 2 + (px[i * 3 + 1] - c[1]) ** 2 + (px[i * 3 + 2] - c[2]) ** 2; if (d < md) { md = d; mk = k; } }); lab[i] = mk; } }
+    const s = p.px, W = nu * s, H = nv * s, parts = [], wall = 2.4, puzzle = p.modo === 'puzzle';
     if (puzzle) { const tray = rrShape(0, 0, W + 2 * wall, H + 2 * wall, 2); const ring = rrShape(0, 0, W + 2 * wall, H + 2 * wall, 2); ring.holes.push(rrHole(0, 0, W + 2 * p.tol, H + 2 * p.tol, 0.3)); parts.push(part('Bandeja', merge([extrude([tray], 0, p.gbase), extrude([ring], 0, p.gbase + p.rel * 0.7)]), p.cb)); }
     else parts.push(part('Base', extrude([rrShape(0, 0, W, H, 1)], 0, p.gbase), p.cb));
     const hx = c => '#' + c.map(v => Math.round(clamp(v, 0, 1) * 255).toString(16).padStart(2, '0')).join('');
@@ -768,7 +823,7 @@ tool({
         if (puzzle) { for (let i = 0; i < nu; i++) if (lab[j * nu + i] === k) { cnt++; const x0 = -W / 2 + i * s; m.box(x0 + p.tol, y0 + p.tol, p.gbase, x0 + s - p.tol, y1 - p.tol, p.gbase + p.rel); } }
         else { let i = 0; while (i < nu) { if (lab[j * nu + i] !== k) { i++; continue; } let e = i; while (e < nu && lab[j * nu + e] === k) { e++; cnt++; } m.box(-W / 2 + i * s, y0, p.gbase - 0.01, -W / 2 + e * s, y1, p.gbase + p.rel); i = e; } }
       }
-      if (!m.empty) { parts.push(part(`Color ${k + 1}`, m.geo(), hx(c))); html += `<tr><td><span class="dot" style="background:${hx(c)}"></span> Color ${k + 1}</td><td>${cnt} ${puzzle ? 'fichas' : 'píxeles'}</td></tr>`; }
+      if (!m.empty) { let gC = m.geo(); if (p.formaPx === 'redondo') { const sh = []; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) if (lab[j * nu + i] === k) sh.push(circleShape(-W / 2 + (i + 0.5) * s, H / 2 - (j + 0.5) * s, s / 2 - (puzzle ? p.tol : 0.05))); gC = extrude(sh, p.gbase - 0.01, p.rel + 0.01, 10); } parts.push(part(`Color ${k + 1}`, gC, hx(c))); html += `<tr><td><span class="dot" style="background:${hx(c)}"></span> Color ${k + 1}</td><td>${cnt} ${puzzle ? 'fichas' : 'píxeles'}</td></tr>`; }
     });
     return { parts, html: html + '</table>' };
   }

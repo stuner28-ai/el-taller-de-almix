@@ -53,9 +53,11 @@ function openTool(t) {
 }
 function fontOptions(v) { return [...FONTS, ...customFonts].map(([f]) => `<option value="${f}" style="font-family:'${f}'"${f === v ? ' selected' : ''}>${f}</option>`).join('') + '<option value="__upload">＋ Subir mi fuente (.ttf/.otf)…</option>'; }
 function renderParams() {
-  const t = S.tool, st = S.state, box = $('#params'); let html = '';
+  const t = S.tool, st = S.state, box = $('#params'); let html = '', sec = null; const shown = new Set();
   t.params.forEach((f, i) => {
     if (f.if && !f.if(st)) return;
+    if (f.t === 'hdr') { sec = f.label; const c = isColl(t.id, f.label); html += `<div class="hdr sec" data-sec="${f.label}" style="cursor:pointer;user-select:none">${c ? '▸' : '▾'} ${f.label}</div>`; return; }
+    if (sec && isColl(t.id, sec)) return; shown.add(i);
     const id = 'f' + i;
     if (f.t === 'hdr') { html += `<div class="hdr">${f.label}</div>`; return; }
     if (f.t === 'note') { html += `<p class="note">${f.label}</p>`; return; }
@@ -77,6 +79,7 @@ function renderParams() {
   });
   box.innerHTML = html;
   t.params.forEach((f, i) => {
+    if (!shown.has(i)) return;
     if (f.t === 'file' && (!f.if || f.if(st))) { const el = $('#f' + i), inp = el.querySelector('input'); inp.addEventListener('change', async () => { const fl = inp.files[0]; if (!fl) return; const v = { name: fl.name, text: await fl.text() }; S.images[t.id + '.' + f.k] = v; st[f.k] = v; renderParams(); rebuild(true); }); return; }
     if (f.t !== 'img' || (f.if && !f.if(st))) return;
     const el = $('#f' + i), im = st[f.k], th = el.querySelector('.thumb');
@@ -124,7 +127,9 @@ async function doBuild() {
   const t = S.tool, seq = ++S.seq; const busyT = setTimeout(() => $('#busy').classList.remove('hidden'), 120);
   await nextFrame();
   try {
-    R._chk = []; let out; try { out = await t.build({ ...S.state }); } finally { S.thinChk = R._chk; R._chk = null; }
+    setTextStyle(S.state); TS.adImg = S.state.adImg ? silCanvas(S.state.adImg) : null; R._bevel = +S.state.bisel || 0; R._rec = [];
+    R._chk = []; let out, recs; try { out = await t.build({ ...S.state }); } finally { S.thinChk = R._chk; R._chk = null; recs = R._rec; R._rec = null; R._bevel = 0; setTextStyle({}); }
+    out.parts = [...out.parts.filter(Boolean), ...enhance(S.state, recs)]; applyFinish(out.parts, S.state);
     if (seq !== S.seq) return;
     const parts = out.parts.filter(Boolean).filter(p => p.geo && p.geo.attributes.position.count);
     const box = new THREE.Box3(); for (const p of parts) { p.geo.computeBoundingBox(); box.union(p.geo.boundingBox); }

@@ -284,24 +284,42 @@ function fontWeight(fam) { const f = FONTS.find(x => x[0] === fam) || customFont
 async function ensureFont(fam) { try { await document.fonts.load(`${fontWeight(fam)} 80px "${fam}"`, 'AaÑñ'); } catch (e) { } }
 const fontCss = (fam, px) => `${fontWeight(fam)} ${px}px "${fam}", sans-serif`;
 let _mctx = null;
-function measureText(text, fam, px, lh = 1.15) {
+/* Estilo de texto global de la herramienta abierta (espaciado, interlineado, alineación, grosor, inclinación, arco) */
+let TS = { sp: 0, lh: 1.15, al: 'center', bold: 0, slant: 0, arc: 0, adImg: null };
+function setTextStyle(p) { TS = { sp: +p.tsEsp || 0, lh: +p.tsLin || 1.15, al: p.tsAl || 'center', bold: +p.tsNeg || 0, slant: +p.tsInc || 0, arc: +p.tsArc || 0, adImg: TS.adImg }; }
+function measureText(text, fam, px, lh = TS.lh) {
   if (!_mctx) _mctx = document.createElement('canvas').getContext('2d');
-  _mctx.font = fontCss(fam, px); _mctx.textAlign = 'center';
+  _mctx.font = fontCss(fam, px); _mctx.textAlign = 'center'; _mctx.letterSpacing = (TS.sp * px / 100) + 'px';
   const lines = String(text).split('\n'); let w = 0;
   const ms = lines.map(l => _mctx.measureText(l || ' '));
   for (const m of ms) w = Math.max(w, 2 * Math.max(m.actualBoundingBoxLeft, m.actualBoundingBoxRight), m.width);
   const asc = ms[0].actualBoundingBoxAscent || px * 0.75, desc = ms[ms.length - 1].actualBoundingBoxDescent || px * 0.2;
-  return { w, h: asc + desc + (lines.length - 1) * px * lh, asc, lines };
+  let h = asc + desc + (lines.length - 1) * px * lh;
+  w += TS.bold * px / 50 + Math.abs(Math.tan(TS.slant * Math.PI / 180)) * h;
+  if (TS.arc && lines.length === 1) { const A = Math.abs(TS.arc) * Math.PI / 180, R0 = w / A; h += R0 * (1 - Math.cos(Math.min(A, Math.PI) / 2)) + px * 0.3; w = A >= Math.PI ? 2 * R0 + px : 2 * R0 * Math.sin(A / 2) + px; }
+  return { w, h, asc, lines };
 }
-function drawText(ctx, text, fam, px, cx, cy, { lh = 1.15, stroke = 0, color = '#fff' } = {}) {
-  const m = measureText(text, fam, px, lh);
-  ctx.font = fontCss(fam, px); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = color; ctx.strokeStyle = color; ctx.lineJoin = 'round'; ctx.lineWidth = stroke * 2;
+function drawText(ctx, text, fam, px, cx, cy, { lh = TS.lh, stroke = 0, color = '#fff' } = {}) {
+  const m = measureText(text, fam, px, lh), bw = stroke + TS.bold * px / 100;
+  ctx.save();
+  ctx.font = fontCss(fam, px); ctx.textBaseline = 'alphabetic'; ctx.letterSpacing = (TS.sp * px / 100) + 'px';
+  ctx.fillStyle = color; ctx.strokeStyle = color; ctx.lineJoin = 'round'; ctx.lineWidth = bw * 2;
+  if (TS.slant) { const t = Math.tan(TS.slant * Math.PI / 180); ctx.transform(1, 0, -t, 1, t * cy, 0); }
+  if (TS.arc && m.lines.length === 1) {
+    const w0 = (() => { ctx.textAlign = 'center'; return ctx.measureText(m.lines[0]).width; })(), A = TS.arc * Math.PI / 180, R0 = w0 / Math.abs(A);
+    const chars = Array.from(m.lines[0]), ws = chars.map(c => ctx.measureText(c).width + TS.sp * px / 100), tot = ws.reduce((a, b) => a + b, 0);
+    const up = A > 0, ccx = cx, ccy = up ? cy + R0 - m.h * 0.15 + px * 0.35 : cy - R0 + m.h * 0.15 + px * 0.35;
+    let a = (up ? -Math.PI / 2 : Math.PI / 2) + (up ? -1 : 1) * tot / R0 / 2; ctx.textAlign = 'center';
+    chars.forEach((c, k) => { const da = ws[k] / R0; a += (up ? 1 : -1) * da / 2; ctx.save(); ctx.translate(ccx + R0 * Math.cos(a), ccy + R0 * Math.sin(a)); ctx.rotate(a + (up ? Math.PI / 2 : -Math.PI / 2)); ctx.fillText(c, 0, up ? 0 : px * 0.7); if (bw > 0) ctx.strokeText(c, 0, up ? 0 : px * 0.7); ctx.restore(); a += (up ? 1 : -1) * da / 2; });
+    ctx.restore(); return;
+  }
+  ctx.textAlign = TS.al; const x = TS.al === 'left' ? cx - m.w / 2 : TS.al === 'right' ? cx + m.w / 2 : cx;
   const y0 = cy - m.h / 2 + m.asc;
-  m.lines.forEach((l, i) => { ctx.fillText(l, cx, y0 + i * px * lh); if (stroke > 0) ctx.strokeText(l, cx, y0 + i * px * lh); });
+  m.lines.forEach((l, i) => { ctx.fillText(l, x, y0 + i * px * lh); if (bw > 0) ctx.strokeText(l, x, y0 + i * px * lh); });
+  ctx.restore();
 }
 /* Geometría de texto centrada en el origen */
-async function textGeo(text, fam, sizeMM, z0, depth, { mirror = false, lh = 1.15, pxmm = 10 } = {}) {
+async function textGeo(text, fam, sizeMM, z0, depth, { mirror = false, lh = TS.lh, pxmm = 10 } = {}) {
   if (!String(text).trim()) return null;
   await ensureFont(fam);
   const m = measureText(text, fam, sizeMM * pxmm, lh);
