@@ -32,7 +32,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .pbar{display:flex;gap:6px;padding:8px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .swc{display:inline-block;width:12px;height:12px;border-radius:3px;margin-left:2px;border:1px solid rgba(0,0,0,.25);vertical-align:-2px}
 header.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;padding:10px 22px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;cursor:pointer}
+.dd{position:relative}.ddm{display:none;position:absolute;right:0;top:115%;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.15);padding:6px;min-width:200px;z-index:40;flex-direction:column}.dd.open .ddm{display:flex}.ddm .navbtn{text-align:left}
+header nav{align-items:center}
+.brand{white-space:nowrap;display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;cursor:pointer}
 .brand .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;color:#fff;font-size:18px;box-shadow:0 4px 12px rgba(255,106,61,.35)}
 .brand small{display:block;font-weight:600;font-size:11px;color:var(--muted);letter-spacing:.02em}
 header nav{margin-left:auto;display:flex;gap:6px}
@@ -156,6 +158,20 @@ dialog::backdrop{background:rgba(20,22,40,.4)}
 dialog .dh{padding:16px 20px;border-bottom:1px solid var(--line);font-weight:800;font-size:16px}
 dialog .db{padding:6px 20px 10px}
 dialog .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
+
+body.cliente .owner{display:none!important}
+body:not(.cliente) .client{display:none!important}
+.layersim{position:absolute;right:14px;top:120px;bottom:120px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:auto}
+.layersim input{writing-mode:vertical-lr;direction:rtl;flex:1;accent-color:var(--accent);width:22px}
+.layersim .li{background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:8px;padding:4px 6px;font-size:11px;font-weight:700;text-align:center;min-width:64px}
+.hsel{border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:transparent;font-weight:700;color:var(--muted)}
+body.dark{--bg:#12141c;--card:#1d2030;--ink:#e8eaf2;--muted:#9aa0b6;--line:#2c3044}
+body.dark header.top{background:rgba(18,20,28,.92)}
+body.dark .panel,body.dark .panel-head,body.dark .card,body.dark .chip,body.dark .search,body.dark .box,body.dark .stat,body.dark .tbl,body.dark .pcard,body.dark .spool,body.dark dialog,body.dark .back,body.dark .btn.ghost,body.dark .pill,body.dark .parts,body.dark .extra,body.dark .layersim .li,body.dark .busy div{background:#1d2030;color:var(--ink)}
+body.dark .tbl th{background:#232739}body.dark .seg{background:#262a3c}body.dark .seg button.on{background:#33384e;color:var(--ink)}
+body.dark .fld input[type=text],body.dark .fld textarea,body.dark .fld select,body.dark .fld input[type=number],body.dark .drop,body.dark .tbl select,body.dark .hsel,body.dark input,body.dark select,body.dark textarea{background:#232739;color:var(--ink);border-color:var(--line)}
+body.dark .navbtn:hover,body.dark .navbtn.on{background:#262a3c;color:var(--ink)}body.dark .chip.on{background:var(--accent);border-color:var(--accent)}body.dark .stage{background:#1a1d27}body.dark .ibtn{background:#2a2e42;color:var(--ink)}
+body.dark .card .go{border-color:var(--ink)}body.dark .pill.warn{background:#3a1f1a;color:#ffb4a0;border-color:#6b3326}
 @media (max-width:860px){
   #tool{grid-template-columns:1fr;grid-template-rows:55vh auto;height:auto}
   .stage{order:-1;height:55vh}
@@ -170,12 +186,18 @@ dialog .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justi
   <div class="brand" id="brand"><span class="logo">◆</span><div><span id="brandName">El taller de Almix</span><small>Estudio de modelos para imprimir</small></div></div>
   <nav>
     <button class="navbtn on" data-go="hub">Herramientas</button>
-    <button class="navbtn" data-go="quote">Cotizador</button>
-    <button class="navbtn" data-go="orders">Pedidos</button>
-    <button class="navbtn" data-go="catalog">Catálogo</button>
-    <button class="navbtn" data-go="spools">Filamentos</button>
+    <div class="dd owner" id="dd"><button class="navbtn" id="ddBiz">Negocio ▾</button><div class="ddm">
+      <button class="navbtn" data-go="quote">💲 Cotizador</button>
+      <button class="navbtn" data-go="orders">📋 Pedidos</button>
+      <button class="navbtn" data-go="plan">🗓️ Planificador</button>
+      <button class="navbtn" data-go="stats">📊 Estadísticas</button>
+      <button class="navbtn" data-go="catalog">🛍️ Catálogo y tienda</button>
+      <button class="navbtn" data-go="spools">🧵 Filamentos</button>
+    </div></div>
     <button class="navbtn hidden" id="btnInstall">📲 Instalar</button>
-    <button class="navbtn" id="btnSettings">Ajustes</button>
+    <button class="navbtn owner" id="btnSettings">Ajustes</button>
+    <select class="hsel" id="langSel" title="Idioma"><option value="es">ES</option><option value="en">EN</option><option value="pt">PT</option></select>
+    <button class="navbtn" id="btnTheme" title="Modo oscuro">🌙</button>
   </nav>
 </header>
 <main>
@@ -202,8 +224,9 @@ dialog .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justi
         <button class="btn ghost sm" id="bRedo" title="Rehacer (Ctrl+Y)">↷</button>
         <button class="btn ghost sm" id="bReset" title="Valores originales">Restablecer</button>
         <span style="flex:1"></span>
-        <button class="btn ghost sm" id="bSave">💾 Guardar</button>
-        <button class="btn ghost sm" id="bDesigns">📂 Mis diseños</button>
+        <button class="btn ghost sm" id="bShare" title="Copiar un enlace a este diseño">🔗 Compartir</button>
+        <button class="btn ghost sm owner" id="bSave">💾 Guardar</button>
+        <button class="btn ghost sm owner" id="bDesigns">📂 Mis diseños</button>
       </div>
       <div id="params"></div>
     </aside>
@@ -213,26 +236,29 @@ dialog .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justi
       <div class="hud-top">
         <div class="pill" id="dims">—</div>
         <div class="pill hidden" id="estPill"></div>
+        <div class="pill hidden owner" id="chkPill" style="cursor:pointer" title="Revisión antes de imprimir"></div>
         <div class="pill warn hidden" id="warn"></div>
         <div class="right">
-          <select class="btn ghost sm" id="hudPrinter" title="Impresora"></select>
-          <button class="btn ghost sm" id="btnLoaded" title="Filamentos cargados en tu impresora">🎨 <span id="loadedSw"></span></button>
-          <label class="btn ghost sm hidden" id="realColWrap" title="Ver la vista previa con los filamentos que tienes cargados"><input type="checkbox" id="realCol"> Mis colores</label>
+          <select class="btn ghost sm owner" id="hudPrinter" title="Impresora"></select>
+          <button class="btn ghost sm owner" id="btnLoaded" title="Filamentos cargados en tu impresora">🎨 <span id="loadedSw"></span></button>
+          <label class="btn ghost sm hidden owner" id="realColWrap" title="Ver la vista previa con los filamentos que tienes cargados"><input type="checkbox" id="realCol"> Mis colores</label>
           <button class="btn ghost sm" id="btnFit" title="Centrar vista">⤢ Centrar</button>
           <button class="btn ghost sm" id="btnShot" title="Foto de producto para redes y catálogo">📷 Foto</button>
         </div>
       </div>
       <div class="hud-bottom">
-        <div class="parts" id="parts"></div>
-        <div class="extra hidden" id="extra"></div>
+        <div class="parts owner" id="parts"></div>
+        <div class="extra hidden owner" id="extra"></div>
         <div class="actions">
-          <button class="btn ghost" id="btnCat">＋ Catálogo</button>
-          <button class="btn ghost" id="btnQuote">💲 Cotizar</button>
-          <button class="btn ghost hidden" id="btnZip">🗂 Piezas (ZIP)</button>
-          <button class="btn ghost" id="btnStl">⬇ STL</button>
-          <button class="btn acc" id="btn3mf">⬇ 3MF multicolor</button>
+          <button class="btn ghost owner" id="btnCat">＋ Catálogo</button>
+          <button class="btn ghost owner" id="btnQuote">💲 Cotizar</button>
+          <span class="owner" style="display:contents"><button class="btn ghost hidden" id="btnZip">🗂 Piezas (ZIP)</button></span>
+          <button class="btn ghost owner" id="btnStl">⬇ STL</button>
+          <button class="btn acc owner" id="btn3mf">⬇ 3MF multicolor</button>
+          <button class="btn acc client" id="btnOrder">💬 Pedir por WhatsApp</button>
         </div>
       </div>
+      <div class="layersim owner"><div class="li" id="layerInfo">Capas</div><input type="range" id="layerRange" min="0" max="1000" value="1000" title="Simulador de capas"></div>
       <div class="busy hidden" id="busy"><div><span class="spin"></span>Generando…</div></div>
     </div>
   </section>
@@ -241,6 +267,8 @@ dialog .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justi
   <section id="orders" class="page hidden"></section>
   <section id="catalog" class="page hidden"></section>
   <section id="spools" class="page hidden"></section>
+  <section id="stats" class="page hidden"></section>
+  <section id="plan" class="page hidden"></section>
 </main>
 <div id="toast"></div>
 <dialog id="formDlg"><form method="dialog"><div class="dh" id="formTitle"></div><div class="db" id="formBody"></div><div class="df"><button class="btn ghost" value="cancel" formnovalidate>Cancelar</button><button class="btn acc" value="ok">Guardar</button></div></form></dialog>
@@ -249,6 +277,8 @@ dialog .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justi
   <div class="db">
     <div class="fld"><label class="l">Nombre de tu emprendimiento</label><input type="text" id="setBrand"></div>
     <div class="fld"><label class="l">Tu impresora</label><select id="setPrinter"></select></div>
+    <div class="fld"><label class="l">Ventas online</label><button type="button" class="btn acc sm" id="bClientLink">🔗 Crear enlace para clientes</button></div>
+    <div class="fld"><label class="l">Sincronización en la nube <em>Supabase gratuito</em></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost sm" id="bSync">☁ Configurar</button><button type="button" class="btn ghost sm" id="bSyncSql">Copiar SQL de instalación</button></div></div>
     <div class="fld"><label class="l">Copia de seguridad <em>pedidos, catálogo, filamentos, diseños y ajustes</em></label>
       <div style="display:flex;gap:8px"><button type="button" class="btn ghost sm" id="bkExport">⬇ Exportar todo</button><label class="btn ghost sm">⬆ Importar copia<input type="file" accept=".json" id="bkImport" hidden></label></div></div>
     <div class="fld"><label class="l">Material para estimar peso</label>

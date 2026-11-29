@@ -347,9 +347,9 @@ function jigsawEdge(x, A, B, sgn) {
   const seq = [[0.35, 0], [[0.4, 0], [0.42, 0.08], [0.38, 0.14]], [[0.32, 0.24], [0.42, 0.3], [0.5, 0.3]], [[0.58, 0.3], [0.68, 0.24], [0.62, 0.14]], [[0.58, 0.08], [0.6, 0], [0.65, 0]], [1, 0]];
   for (const s of seq) { if (typeof s[0] === 'number') { const q = P2(s[0], s[1]); x.lineTo(q[0], q[1]); } else { const [a, b, c] = s.map(t => P2(t[0], t[1])); x.bezierCurveTo(a[0], a[1], b[0], b[1], c[0], c[1]); } }
 }
-function maskedHeightSolid(mask, nu, nv, res, Z) {
+function maskedHeightSolid(mask, nu, nv, res, Z, Zb = null) {
   const cw = nu - 1, map = new Int32Array(nu * nv).fill(-1), pos = [], idx = [];
-  const V = (i, j) => { const k = j * nu + i; if (map[k] < 0) { map[k] = pos.length / 6; pos.push(i * res, j * res, Z(k), i * res, j * res, 0); } return map[k]; };
+  const V = (i, j) => { const k = j * nu + i; if (map[k] < 0) { map[k] = pos.length / 6; pos.push(i * res, j * res, Z(k), i * res, j * res, Zb ? Zb(k) : 0); } return map[k]; };
   const T = (i, j) => V(i, j) * 2, B = (i, j) => V(i, j) * 2 + 1, in_ = (i, j) => i >= 0 && j >= 0 && i < cw && j < nv - 1 && mask[j * cw + i];
   const q = (a, b, c, d) => idx.push(a, b, c, a, c, d);
   for (let j = 0; j < nv - 1; j++) for (let i = 0; i < cw; i++) {

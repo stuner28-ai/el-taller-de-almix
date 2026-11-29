@@ -102,6 +102,7 @@ function estimate() {
 function updateEstimate() {
   const e = estimate(), el = $('#estPill'); if (!e) return el.classList.add('hidden');
   const h = Math.floor(e.hours), m = Math.round((e.hours - h) * 60);
+  if (CUSTOMER) { el.innerHTML = `💲 Precio: <b>${money(clientPrice(e))}</b>`; el.title = 'Precio estimado. Se confirma al hacer el pedido.'; el.classList.remove('hidden'); return; }
   el.innerHTML = `💲 <b>${money(e.price)}</b> · ≈ ${Math.round(e.grams)} g · ${h ? h + ' h ' : ''}${m} min${e.changes ? ` · ${e.changes} cambios (${e.purge.toFixed(1)} g purga)` : ''}`;
   el.title = `Estimación para ${printer().name} con tus costos del Cotizador. Para un precio exacto usa los gramos y el tiempo del laminador.`;
   el.classList.remove('hidden');

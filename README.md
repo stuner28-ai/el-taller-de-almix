@@ -26,6 +26,13 @@ Todo funciona en el navegador: no necesita servidor ni cuentas.
   cortadores, letreros y llaveros en lote.
 - **Fotos de producto** para Instagram o el catálogo: fondos, ángulos, formatos 1:1, 4:5 y 9:16, precio y marca de agua.
 - **Etiquetas de envío** (10 × 15 cm) y **tarjetas de agradecimiento** (A6 o 4 por A4) con logo y QR.
+- **Personalizador para clientes**: un enlace (con QR) donde el cliente diseña, ve el precio y te pide por WhatsApp
+  con un enlace a su diseño exacto. No ve tus costos ni las funciones del taller.
+- **Compartir diseños por enlace** para que el cliente los apruebe.
+- **Tienda con carrito** exportable: cantidades, descuentos por volumen y pedido completo por WhatsApp.
+- **Estadísticas** de ventas y ganancia, **planificador** de impresiones por impresora y **calendario** (Google Calendar o .ics).
+- **Sincronización en la nube** opcional con Supabase (ver abajo).
+- **Revisión antes de imprimir**, **simulador de capas**, **modo oscuro** e **idiomas** (español, inglés y portugués en la interfaz principal).
 - **App instalable** (PWA) en computadora y celular; las herramientas sin mapas funcionan sin conexión.
 
 ## Cómo usarla
@@ -52,6 +59,15 @@ sh build.sh
 | `src/5-business.js` | Pedidos, catálogo, filamentos y PDF |
 | `src/6-extras.js` | Filamentos cargados, diseños, historial, estimación, copia de seguridad y PWA |
 | `sw.js`, `manifest.json`, `icon*` | App instalable y caché sin conexión |
+
+## Sincronización en la nube (opcional)
+
+1. Crea un proyecto gratuito en [supabase.com](https://supabase.com).
+2. En **SQL Editor**, pega el SQL que copia el botón *Ajustes → Copiar SQL de instalación* y ejecútalo.
+3. En *Ajustes → Configurar*, pega la URL del proyecto y la clave pública (*anon key*) y usa el mismo código secreto
+   en todos tus dispositivos.
+
+Los datos solo se leen o escriben con ese código secreto (funciones `almix_get` / `almix_put`); la tabla no es accesible directamente.
 
 ## Créditos de datos
 

@@ -9,7 +9,7 @@ const store = { get: k => { try { return JSON.parse(localStorage.getItem('t3d.' 
 function renderHub() {
   $('#chips').innerHTML = CATS.map(([k, l]) => `<button class="chip${S.cat === k ? ' on' : ''}" data-c="${k}">${l}</button>`).join('');
   const q = $('#q').value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const list = TOOLS.filter(t => (S.cat === 'all' || t.cat === S.cat) && (!q || (t.name + ' ' + t.desc).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q)));
+  const list = (CUSTOMER ? customerTools() : TOOLS).filter(t => (S.cat === 'all' || t.cat === S.cat) && (!q || (t.name + ' ' + t.desc).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q)));
   $('#grid').innerHTML = list.map(t => `<div class="card" data-id="${t.id}">
     <div class="art" style="background:linear-gradient(135deg,${t.grad[0]},${t.grad[1]})"><div class="tag">${(t.tags || []).map(x => `<span class="${x === 'Multicolor' ? 'mc' : ''}">${x === 'Multicolor' ? '🎨 ' : ''}${x}</span>`).join('')}</div><div class="emo">${t.emo}</div></div>
     <div class="body"><div><h3>${t.name}</h3><p>${t.desc}</p></div><div class="go">→</div></div></div>`).join('') || '<p style="color:var(--muted)">No hay herramientas con ese nombre.</p>';
@@ -19,18 +19,23 @@ $('#q').addEventListener('input', renderHub);
 $('#grid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) location.hash = '#/' + (TOOLS.find(t => t.id === c.dataset.id).link || 'tool/' + c.dataset.id); });
 
 function show(view) {
-  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools']) $('#' + v).classList.toggle('hidden', v !== view);
+  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools', 'stats', 'plan']) $('#' + v).classList.toggle('hidden', v !== view);
   document.querySelectorAll('.navbtn[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === view || (view === 'tool' && b.dataset.go === 'hub')));
+  $('#ddBiz').classList.toggle('on', ['quote', 'orders', 'plan', 'stats', 'catalog', 'spools'].includes(view)); $('#dd').classList.remove('open');
 }
 document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => location.hash = '#/' + (b.dataset.go === 'hub' ? '' : b.dataset.go)));
 $('#brand').addEventListener('click', () => location.hash = '#/');
+$('#ddBiz').addEventListener('click', e => { e.stopPropagation(); $('#dd').classList.toggle('open'); });
+document.addEventListener('click', e => { if (!e.target.closest('#dd')) $('#dd').classList.remove('open'); });
 $('#back').addEventListener('click', () => location.hash = '#/');
 
 function route() {
   const h = location.hash.replace(/^#\/?/, '');
+  if (h.startsWith('d/') && openSharedDesign(h)) return;
+  if (CUSTOMER && !h.startsWith('tool/')) { show('hub'); renderHub(); return; }
   if (h.startsWith('tool/')) { const t = TOOLS.find(x => x.id === h.slice(5)); if (t && !t.link) return openTool(t); }
   if (h === 'quote') { show('quote'); renderQuote(); return; }
-  if (['orders', 'catalog', 'spools'].includes(h)) { show(h); ({ orders: renderOrders, catalog: renderCatalog, spools: renderSpools })[h](); window.scrollTo(0, 0); return; }
+  if (['orders', 'catalog', 'spools', 'stats', 'plan'].includes(h)) { show(h); ({ orders: renderOrders, catalog: renderCatalog, spools: renderSpools, stats: renderStats, plan: renderPlan })[h](); window.scrollTo(0, 0); return; }
   show('hub'); renderHub(); window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
@@ -38,11 +43,11 @@ window.addEventListener('hashchange', route);
 /* ---------- Panel de parámetros ---------- */
 function defaults(t) { const o = {}; for (const f of t.params) if (f.k) o[f.k] = f.v; return o; }
 function openTool(t) {
-  show('tool'); if (!Viewer.renderer) Viewer.init($('#viewer'));
+  show('tool'); if (!Viewer.renderer) { Viewer.init($('#viewer')); applyTheme(); }
   S.tool = t; S.lastSize = 0;
   const saved = store.get('tool.' + t.id) || {};
   S.state = Object.assign(defaults(t), saved);
-  for (const f of t.params) if (f.t === 'img') S.state[f.k] = S.images[t.id + '.' + f.k] || (f.sample ? SAMPLES[f.sample]() : null);
+  for (const f of t.params) { if (f.t === 'img') S.state[f.k] = S.images[t.id + '.' + f.k] || (f.sample ? SAMPLES[f.sample]() : null); if (f.t === 'file') S.state[f.k] = S.images[t.id + '.' + f.k] || null; }
   $('#toolTitle').textContent = t.name; $('#toolDesc').textContent = t.desc;
   renderParams(); histReset(); updateDesignCount(); $('#realCol').checked = S.realColors = !!store.get('realColors'); rebuild(true);
 }
@@ -65,12 +70,14 @@ function renderParams() {
       else if (f.t === 'area') html += `<textarea id="${id}" rows="2">${String(st[f.k]).replace(/</g, '&lt;')}</textarea>`;
       else if (f.t === 'color') html += `<div class="colr"><input type="color" id="${id}" value="${st[f.k]}"><span class="note">${st[f.k]}</span></div>`;
       else if (f.t === 'font') html += `<select id="${id}" style="font-family:'${st[f.k]}';font-size:16px">${fontOptions(st[f.k])}</select>`;
+      else if (f.t === 'file') html += `<label class="drop" id="${id}"><span style="font-size:28px">📄</span><div><b>${st[f.k] ? esc(st[f.k].name) : 'Elegir archivo'}</b>${st[f.k] ? 'Clic para cambiarlo' : 'Si no subes uno se usa un ejemplo'}</div><input type="file" accept="${f.accept || ''}" hidden></label>`;
       else if (f.t === 'img') html += `<label class="drop" id="${id}"><span class="thumb"></span><div><b>Arrastra o elige una imagen</b>JPG, PNG o WebP. ${f.sample ? 'Mostrando ejemplo.' : ''}</div><input type="file" accept="image/*" hidden></label>`;
     }
     html += '</div>';
   });
   box.innerHTML = html;
   t.params.forEach((f, i) => {
+    if (f.t === 'file' && (!f.if || f.if(st))) { const el = $('#f' + i), inp = el.querySelector('input'); inp.addEventListener('change', async () => { const fl = inp.files[0]; if (!fl) return; const v = { name: fl.name, text: await fl.text() }; S.images[t.id + '.' + f.k] = v; st[f.k] = v; renderParams(); rebuild(true); }); return; }
     if (f.t !== 'img' || (f.if && !f.if(st))) return;
     const el = $('#f' + i), im = st[f.k], th = el.querySelector('.thumb');
     if (im) { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d'); const s = Math.max(64 / im.width, 64 / im.height); x.drawImage(im, (64 - im.width * s) / 2, (64 - im.height * s) / 2, im.width * s, im.height * s); th.replaceWith(c); }
@@ -117,7 +124,7 @@ async function doBuild() {
   const t = S.tool, seq = ++S.seq; const busyT = setTimeout(() => $('#busy').classList.remove('hidden'), 120);
   await nextFrame();
   try {
-    const out = await t.build({ ...S.state });
+    R._chk = []; let out; try { out = await t.build({ ...S.state }); } finally { S.thinChk = R._chk; R._chk = null; }
     if (seq !== S.seq) return;
     const parts = out.parts.filter(Boolean).filter(p => p.geo && p.geo.attributes.position.count);
     const box = new THREE.Box3(); for (const p of parts) { p.geo.computeBoundingBox(); box.union(p.geo.boundingBox); }
@@ -154,7 +161,7 @@ function updateHud(sz) {
   if (many && !multi) extra = pauseGuide(parts) + extra;
   $('#btnZip').classList.toggle('hidden', parts.length < 2 && !S.out.zip);
   $('#extra').classList.toggle('hidden', !extra); $('#extra').innerHTML = extra;
-  applyRealColors(); updateEstimate(); renderLoadedSwatches();
+  applyRealColors(); updateEstimate(); renderLoadedSwatches(); renderChecks(sz); applyClip();
 }
 const fname = (extra = '') => `${slug(Settings.brand)}_${S.tool.id}${extra ? '_' + slug(extra) : ''}_${new Date().toISOString().slice(0, 10)}`;
 $('#parts').addEventListener('click', e => { const a = e.target.closest('[data-dl]'); if (!a) return; const p = S.parts[+a.dataset.dl]; download(new Blob([stlBuffer([p.geo])], { type: 'model/stl' }), fname(p.name) + '.stl'); });
@@ -263,7 +270,7 @@ function renderQuote() {
       <button class="btn acc" id="qpdf" style="width:100%;justify-content:center;margin-top:10px">📄 Presupuesto en PDF</button>
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost" id="qorder" style="flex:1;justify-content:center">📋 Guardar como pedido</button><button class="btn ghost" id="qcopy" style="flex:1;justify-content:center">Copiar texto</button></div>`;
     $('#qpdf').onclick = () => quotePDF(q, n, final);
-    $('#qorder').onclick = () => { addOrderFromQuote(q, n, final); };
+    $('#qorder').onclick = () => { addOrderFromQuote(q, n, final, cost, h); };
     $('#qcopy').onclick = () => { navigator.clipboard.writeText(`${Settings.brand} — Presupuesto\n${q.name}\nCantidad: ${n}\nPrecio por unidad: ${m(final)}\nTotal: ${m(final * n)}`).then(() => toast('Presupuesto copiado')); };
   };
   $('#quote').oninput = (e => { const kp = e.target.dataset.pp; if (kp) { const all = store.get('printProf') || {}; all[Settings.printer] = { ...(all[Settings.printer] || {}), [kp]: +e.target.value }; store.set('printProf', all); return; } const k = e.target.dataset.q; if (!k) return; q[k] = e.target.type === 'number' ? +e.target.value : e.target.value; store.set('quote', q); calc(); });

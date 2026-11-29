@@ -1,0 +1,275 @@
+
+/* ============================== COMPARTIR DISEÑOS POR ENLACE ============================== */
+const b64u = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = s => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/')); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+const packJSON = o => b64u(deflateSync(strToU8(JSON.stringify(o)), { level: 9 }));
+const unpackJSON = s => JSON.parse(strFromU8(inflateSync(unb64u(s))));
+function designState() { const o = {}; for (const f of S.tool.params) if (f.k && f.t !== 'img' && f.t !== 'file') o[f.k] = S.state[f.k]; return o; }
+function shareLink() { return location.origin + location.pathname + location.search + '#/d/' + S.tool.id + '/' + packJSON(designState()); }
+$('#bShare').addEventListener('click', async () => {
+  const url = shareLink(), hasImg = S.tool.params.some(f => (f.t === 'img' || f.t === 'file') && S.images[S.tool.id + '.' + f.k]);
+  try { await navigator.clipboard.writeText(url); toast('Enlace copiado ✔' + (hasImg ? ' (la imagen no viaja en el enlace: envíala aparte)' : '')); } catch (e) { prompt('Copia este enlace:', url); }
+});
+function openSharedDesign(h) {
+  const [, id, data] = h.split('/'); const t = TOOLS.find(x => x.id === id); if (!t) return false;
+  try { store.set('tool.' + id, Object.assign(store.get('tool.' + id) || {}, unpackJSON(data))); } catch (e) { toast('El enlace del diseño está incompleto', true); }
+  history.replaceState(null, '', location.pathname + location.search + '#/tool/' + id); openTool(t); return true;
+}
+
+/* ============================== MODO CLIENTE (PERSONALIZADOR) ============================== */
+let CUSTOMER = null;
+(function initCustomer() {
+  const c = new URLSearchParams(location.search).get('c'); if (!c) return;
+  try { CUSTOMER = unpackJSON(c); } catch (e) { return; }
+  Object.assign(Settings, { brand: CUSTOMER.b || Settings.brand, wa: CUSTOMER.wa || '', ig: CUSTOMER.ig || '', printer: CUSTOMER.pr || Settings.printer, density: CUSTOMER.d || Settings.density, currency: CUSTOMER.cur || Settings.currency });
+  if (CUSTOMER.q) store.set('quote', CUSTOMER.q); if (CUSTOMER.pp) store.set('printProf', { [Settings.printer]: CUSTOMER.pp });
+  document.body.classList.add('cliente');
+  $('.hero h1').textContent = 'Diseña tu producto personalizado'; $('.hero p').textContent = `Elige un producto, personalízalo y mira el precio al instante. Cuando te guste, pídelo a ${Settings.brand} por WhatsApp.`;
+})();
+const customerTools = () => TOOLS.filter(t => !t.link && (!CUSTOMER.t || CUSTOMER.t.includes(t.id)));
+function clientPrice(e) { if (!e) return 0; const r = CUSTOMER.r || 1; return Math.max(CUSTOMER.min || 0, Math.ceil(e.price / r) * r); }
+$('#btnOrder').addEventListener('click', () => {
+  if (!S.parts.length) return toast('Tu diseño todavía no está listo', true);
+  const sz = new THREE.Box3().setFromObject(Viewer.group).getSize(new THREE.Vector3()), e = estimate();
+  const det = S.tool.params.filter(f => (f.t === 'text' || f.t === 'area') && (!f.if || f.if(S.state)) && String(S.state[f.k]).trim()).map(f => `• ${f.label}: ${String(S.state[f.k]).replace(/\n/g, ' / ')}`);
+  const font = S.tool.params.find(f => f.t === 'font' && (!f.if || f.if(S.state))); if (font) det.push(`• Tipografía: ${S.state[font.k]}`);
+  const img = S.tool.params.some(f => f.t === 'img' && (!f.if || f.if(S.state)) && S.images[S.tool.id + '.' + f.k]);
+  const msg = `¡Hola ${Settings.brand}! Quiero pedir:\n*${S.tool.name}*\n${det.join('\n')}\n• Medidas: ${sz.x.toFixed(0)} × ${sz.y.toFixed(0)} × ${sz.z.toFixed(0)} mm\n• Precio estimado: ${money(clientPrice(e))}\n\nMi diseño: ${shareLink()}${img ? '\n\n(Te envío la imagen que usé por acá)' : ''}`;
+  if (!Settings.wa) return toast('Este enlace no tiene WhatsApp configurado', true);
+  window.open(`https://wa.me/${Settings.wa}?text=${encodeURIComponent(msg)}`, '_blank');
+});
+const CLIENT_DEFAULT = ['letrero', 'llavero', 'sello', 'cortador', 'qr', 'bebe', 'topper', 'mascota', 'mascotaqr', 'nfc', 'iman', 'medalla', 'camiseta', 'cancion', 'estrellas', 'senal', 'marco', 'caja', 'litofania', 'lampara', 'letras', 'dados'];
+$('#bClientLink').addEventListener('click', async () => {
+  if (!Settings.wa) toast('Primero carga tu WhatsApp en Ajustes para recibir los pedidos', true);
+  const sel = store.get('clientTools') || CLIENT_DEFAULT, d = $('#formDlg');
+  $('#formTitle').textContent = 'Enlace para clientes';
+  $('#formBody').innerHTML = `<p class="note">Tus clientes eligen y personalizan estos productos, ven el precio y te lo piden por WhatsApp. No ven tus costos ni las funciones del taller.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;max-height:38vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px">${TOOLS.filter(t => !t.link).map(t => `<label class="chk" style="font-weight:600"><input type="checkbox" value="${t.id}"${sel.includes(t.id) ? ' checked' : ''}> ${t.emo} ${t.name}</label>`).join('')}</div>
+    <div class="two" style="margin-top:8px"><div class="fld"><label class="l">Redondear precios a</label><select name="r">${[1, 10, 50, 100, 500, 1000].map(v => `<option${(store.get('clientRound') || 10) === v ? ' selected' : ''}>${v}</option>`).join('')}</select></div><div class="fld"><label class="l">Precio mínimo</label><input type="number" name="min" value="${store.get('clientMin') || 0}"></div></div>
+    <div id="clOut"></div>`;
+  d.returnValue = ''; d.showModal();
+  d.onclose = () => {
+    if (d.returnValue !== 'ok') return;
+    const t = [...$('#formBody').querySelectorAll('input[type=checkbox]:checked')].map(i => i.value), r = +$('#formBody [name=r]').value, min = +$('#formBody [name=min]').value || 0;
+    store.set('clientTools', t); store.set('clientRound', r); store.set('clientMin', min);
+    const cfg = { b: Settings.brand, wa: Settings.wa, ig: Settings.ig, pr: Settings.printer, d: Settings.density, cur: Settings.currency, q: Object.assign(quoteDefaults(), store.get('quote') || {}), pp: printProfile(), t, r, min };
+    delete cfg.q.name; const url = location.origin + location.pathname + '?c=' + packJSON(cfg);
+    navigator.clipboard.writeText(url).catch(() => { });
+    const d2 = $('#formDlg'); $('#formTitle').textContent = 'Tu enlace para clientes';
+    $('#formBody').innerHTML = `<p class="note">Copiado al portapapeles. Pégalo en tu biografía de Instagram, estados de WhatsApp o mándalo a cada cliente.</p><textarea rows="4" style="width:100%;font-size:11px" readonly>${esc(url)}</textarea><div style="text-align:center;margin-top:8px"><img src="${qrData(url, 4)}" style="width:180px;image-rendering:pixelated"><p class="note">QR para imprimir en tu local o tarjetas</p></div><p class="note">Si cambias tus costos, genera el enlace de nuevo: el precio viaja dentro del enlace.</p>`;
+    d2.returnValue = ''; d2.onclose = null; d2.showModal();
+  };
+});
+
+/* ============================== ESTADÍSTICAS ============================== */
+tool({ id: 'estadisticas', name: 'Estadísticas de ventas', cat: 'negocio', emo: '📊', grad: ['#a8c0ff', '#3f2b96'], tags: ['Nuevo'], desc: 'Ventas y ganancia por mes, productos más vendidos y mejores clientes.', link: 'stats' });
+tool({ id: 'planificador', name: 'Planificador de impresiones', cat: 'negocio', emo: '🗓️', grad: ['#ffecd2', '#e07a5f'], tags: ['Nuevo'], desc: 'Cola de trabajos por impresora con tiempo estimado y aviso de entregas en riesgo.', link: 'plan' });
+function barChart(data, { h = 180, color = '#ff6a3d', fmt = v => v } = {}) {
+  const max = Math.max(1, ...data.map(d => d.v)), bw = 100 / data.length;
+  return `<svg viewBox="0 0 100 ${h / 3}" preserveAspectRatio="none" style="width:100%;height:${h}px;overflow:visible">${data.map((d, i) => { const bh = d.v / max * (h / 3 - 8); return `<rect x="${i * bw + bw * 0.18}" y="${h / 3 - bh - 6}" width="${bw * 0.64}" height="${Math.max(0.3, bh)}" rx="0.8" fill="${color}"><title>${d.l}: ${fmt(d.v)}</title></rect>`; }).join('')}</svg>
+  <div style="display:flex">${data.map(d => `<div style="flex:1;text-align:center;font-size:10px;color:var(--muted)">${d.l}</div>`).join('')}</div>`;
+}
+function renderStats() {
+  const list = (store.get('orders') || []).filter(o => o.estado !== 'cancelado'), now = new Date(), months = [];
+  for (let k = 11; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); months.push({ key: d.toISOString().slice(0, 7), l: d.toLocaleDateString('es', { month: 'short' }).replace('.', ''), v: 0, g: 0, n: 0 }); }
+  const dateOf = o => o.entregado || o.entrega || o.creado || '';
+  for (const o of list) { const m = months.find(x => dateOf(o).startsWith(x.key)); if (m) { m.v += +o.precio || 0; m.g += (+o.precio || 0) - (+o.costo || 0); m.n++; } }
+  const total = list.reduce((a, o) => a + (+o.precio || 0), 0), withCost = list.filter(o => +o.costo > 0), gan = withCost.reduce((a, o) => a + o.precio - o.costo, 0);
+  const by = (f) => { const m = {}; for (const o of list) { const k = f(o) || '—'; m[k] = m[k] || { n: 0, v: 0 }; m[k].n += +o.cant || 1; m[k].v += +o.precio || 0; } return Object.entries(m).sort((a, b) => b[1].v - a[1].v).slice(0, 6); };
+  const top = by(o => o.producto), cli = by(o => o.cliente), mes = months[11];
+  const spools = store.get('spools') || [], stock = spools.reduce((a, s) => a + (s.precio || 0) * (s.resto / (s.total || 1)), 0);
+  $('#stats').innerHTML = `<div class="hero"><div><h1>Estadísticas</h1><p>Calculadas con tus pedidos (sin contar los cancelados). La ganancia usa el costo guardado desde el Cotizador.</p></div></div>
+  <div class="cards4"><div class="stat"><small>Ventas este mes</small><b>${money(mes.v)}</b></div><div class="stat"><small>Pedidos este mes</small><b>${mes.n}</b></div><div class="stat"><small>Ticket promedio</small><b>${money(list.length ? total / list.length : 0)}</b></div><div class="stat"><small>Ganancia registrada</small><b>${withCost.length ? money(gan) : '—'}</b></div></div>
+  <div class="qgrid" style="grid-template-columns:1.4fr 1fr">
+    <div class="box"><h3>Ventas por mes</h3><p class="sub">Últimos 12 meses</p>${barChart(months, { fmt: money })}${withCost.length ? `<h3 style="margin-top:18px">Ganancia por mes</h3>${barChart(months.map(m => ({ ...m, v: Math.max(0, m.g) })), { color: '#2a9d8f', fmt: money })}` : ''}</div>
+    <div><div class="box"><h3>Productos más vendidos</h3>${top.length ? `<table class="tbl" style="box-shadow:none">${top.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v.n} u.</td><td style="text-align:right">${money(v.v)}</td></tr>`).join('')}</table>` : '<p class="note">Sin datos todavía.</p>'}</div>
+    <div class="box" style="margin-top:18px"><h3>Mejores clientes</h3>${cli.length ? `<table class="tbl" style="box-shadow:none">${cli.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v.n} u.</td><td style="text-align:right">${money(v.v)}</td></tr>`).join('')}</table>` : '<p class="note">Sin datos todavía.</p>'}</div>
+    <div class="box" style="margin-top:18px"><h3>Filamento en stock</h3><p class="price-big" style="font-size:24px">${money(stock)}</p><p class="note">${spools.length} carretes en tu inventario.</p></div></div>
+  </div>`;
+}
+
+/* ============================== PLANIFICADOR + CALENDARIO ============================== */
+const gcalLink = o => { const d = (o.entrega || today()).replace(/-/g, ''), d2 = new Date(new Date(o.entrega || today()).getTime() + 864e5 * 1.5).toISOString().slice(0, 10).replace(/-/g, ''); return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('Entregar: ' + o.producto + ' — ' + o.cliente)}&dates=${d}/${d2}&details=${encodeURIComponent(`${Settings.brand}\nCliente: ${o.cliente} ${o.contacto || ''}\nCantidad: ${o.cant || 1}\nSaldo: ${money(o.precio - (o.sena || 0))}\n${o.notas || ''}`)}`; };
+function icsFor(list) {
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//El taller de Almix//ES'];
+  for (const o of list) if (o.entrega) { const d = o.entrega.replace(/-/g, ''); lines.push('BEGIN:VEVENT', `UID:${o.id}@almix`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`, `DTSTART;VALUE=DATE:${d}`, `SUMMARY:Entregar: ${(o.producto + ' — ' + o.cliente).replace(/[,;]/g, ' ')}`, `DESCRIPTION:Cantidad ${o.cant || 1}. Saldo ${money(o.precio - (o.sena || 0))}`, 'BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY', 'DESCRIPTION:Entrega mañana', 'END:VALARM', 'END:VEVENT'); }
+  lines.push('END:VCALENDAR'); return lines.join('\r\n');
+}
+function renderPlan() {
+  const all = store.get('orders') || [], act = all.filter(o => ['pendiente', 'imprimiendo'].includes(o.estado)).sort((a, b) => (a.entrega || '9999').localeCompare(b.entrega || '9999'));
+  const fleet = store.get('fleet') || [printer().name], hpd = store.get('planHours') || 10;
+  const q = {}; fleet.forEach(f => q[f] = []); for (const o of act) { const f = fleet.includes(o.impresora) ? o.impresora : fleet[0]; q[f].push(o); }
+  const day = 864e5, start = Date.now();
+  const cols = fleet.map(f => { let acc = 0; return `<div class="box" style="min-width:260px;flex:1"><h3>🖨 ${esc(f)}</h3><p class="sub">${q[f].reduce((a, o) => a + (+o.horas || 0), 0).toFixed(1)} h en cola</p>${q[f].map(o => { acc += +o.horas || 0; const fin = new Date(start + Math.ceil(acc / hpd) * day), late = o.entrega && fin.toISOString().slice(0, 10) > o.entrega; return `<div style="border:1px solid ${late ? '#e63946' : 'var(--line)'};border-radius:10px;padding:8px 10px;margin:8px 0">
+      <b>${esc(o.producto)}</b> <small style="color:var(--muted)">× ${o.cant || 1}</small><br><small>${esc(o.cliente)} · entrega ${o.entrega ? o.entrega.split('-').reverse().join('/') : '—'}</small>
+      <div style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="number" step="0.5" data-ph="${o.id}" value="${o.horas || ''}" placeholder="horas" style="width:70px;border:1px solid var(--line);border-radius:8px;padding:4px"><select data-pf="${o.id}" style="flex:1;border:1px solid var(--line);border-radius:8px;padding:4px">${fleet.map(x => `<option${x === f ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
+      <small style="color:${late ? '#e63946' : 'var(--muted)'};font-weight:700">${o.horas ? (late ? '⚠ No llega: termina ' : 'Listo aprox. ') + fin.toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' }) : 'Carga las horas de impresión'}</small></div>`; }).join('') || '<p class="note">Sin trabajos.</p>'}</div>`; }).join('');
+  $('#plan').innerHTML = `<div class="hero"><div><h1>Planificador</h1><p>Pedidos pendientes y en impresión, ordenados por fecha de entrega. Las horas vienen del Cotizador o las cargas acá.</p></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="note">Horas de impresión por día <input type="number" id="plH" value="${hpd}" style="width:60px;border:1px solid var(--line);border-radius:8px;padding:5px"></label><button class="btn ghost" id="plFleet">🖨 Mis impresoras</button><button class="btn ghost" id="plIcs">📅 Exportar calendario</button></div></div>
+  <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">${cols}</div>`;
+  const save = () => { saveList('orders', all); renderPlan(); };
+  $('#plH').onchange = e => { store.set('planHours', +e.target.value || 10); renderPlan(); };
+  $('#plan').querySelectorAll('[data-ph]').forEach(i => i.onchange = () => { all.find(o => o.id === i.dataset.ph).horas = +i.value || 0; save(); });
+  $('#plan').querySelectorAll('[data-pf]').forEach(s => s.onchange = () => { all.find(o => o.id === s.dataset.pf).impresora = s.value; save(); });
+  $('#plFleet').onclick = async () => { const r = await formDialog('Mis impresoras', [{ k: 'f', label: 'Una por línea (ej: U1, K1 con CFS, K1 Max)', t: 'area', v: fleet.join('\n') }]); if (r) { store.set('fleet', r.f.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 8)); renderPlan(); } };
+  $('#plIcs').onclick = () => download(new Blob([icsFor(all.filter(o => !['entregado', 'cancelado'].includes(o.estado)))], { type: 'text/calendar' }), `entregas_${slug(Settings.brand)}.ics`);
+}
+
+/* ============================== SINCRONIZACIÓN EN LA NUBE (Supabase) ============================== */
+const SYNC_SQL = `create table if not exists almix_sync (code text primary key, data jsonb not null, updated_at timestamptz not null default now());
+alter table almix_sync enable row level security;
+create or replace function almix_get(p_code text) returns table(data jsonb, updated_at timestamptz) language sql security definer set search_path = public as $$ select data, updated_at from almix_sync where code = p_code and length(p_code) >= 24 $$;
+create or replace function almix_put(p_code text, p_data jsonb) returns timestamptz language plpgsql security definer set search_path = public as $$ declare t timestamptz := now(); begin if length(p_code) < 24 then raise exception 'codigo corto'; end if; insert into almix_sync(code, data, updated_at) values (p_code, p_data, t) on conflict (code) do update set data = excluded.data, updated_at = t; return t; end $$;
+revoke all on function almix_get(text), almix_put(text, jsonb) from public;
+grant execute on function almix_get(text), almix_put(text, jsonb) to anon;`;
+const sync = () => store.get('sync') || {};
+async function syncCall(fn, body) {
+  const s = sync(); if (!s.url || !s.key || !s.code) throw new Error('Configura la sincronización en Ajustes');
+  const r = await fetch(s.url.replace(/\/$/, '') + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: s.key, Authorization: 'Bearer ' + s.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error('La nube respondió ' + r.status); return r.json();
+}
+async function snapshot() { const local = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('t3d.') && !['t3d.settings', 't3d.sync', 't3d.localStamp'].includes(k)) local[k] = localStorage.getItem(k); } return { settings: { ...Settings }, local, designs: (await IDB.get('designs')) || [] }; }
+async function syncUp(quiet) { try { const t = await syncCall('almix_put', { p_code: sync().code, p_data: await snapshot() }); store.set('sync', { ...sync(), last: t }); if (!quiet) toast('Datos subidos a la nube ✔'); } catch (e) { if (!quiet) toast(e.message, true); } }
+async function syncDown(quiet) {
+  try { const rows = await syncCall('almix_get', { p_code: sync().code }); if (!rows.length) { if (!quiet) toast('Todavía no hay datos en la nube con ese código'); return false; }
+    const { data, updated_at } = rows[0]; if (quiet && sync().last && updated_at <= sync().last) return false;
+    for (const [k, v] of Object.entries(data.local || {})) localStorage.setItem(k, v); Object.assign(Settings, data.settings || {}); saveSettings(); await IDB.set('designs', data.designs || []);
+    store.set('sync', { ...sync(), last: updated_at }); toast('Datos bajados de la nube ✔'); return true;
+  } catch (e) { if (!quiet) toast(e.message, true); return false; }
+}
+let syncT = 0; const _saveList = saveList; saveList = function (k, v) { const ok = _saveList(k, v); if (ok && sync().auto && !CUSTOMER) { clearTimeout(syncT); syncT = setTimeout(() => syncUp(true), 4000); } return ok; };
+$('#bSync').addEventListener('click', async () => {
+  const s = sync(); const r = await formDialog('Sincronización en la nube', [
+    { k: 'url', label: 'URL del proyecto Supabase', v: s.url || '', t: 'text' }, { k: 'key', label: 'Clave pública (anon key)', v: s.key || '' },
+    { k: 'code', label: 'Código secreto del taller (el mismo en todos tus dispositivos)', v: s.code || (uid() + uid() + uid()).slice(0, 30) },
+    { k: 'auto', label: 'Subir automáticamente al guardar y bajar al abrir', t: 'sel', opts: [['si', 'Sí'], ['no', 'No']], v: s.auto ? 'si' : 'no' },
+  ]); if (!r) return;
+  if (r.code.length < 24) return toast('El código debe tener al menos 24 caracteres', true);
+  store.set('sync', { ...s, url: r.url.trim(), key: r.key.trim(), code: r.code.trim(), auto: r.auto === 'si' });
+  const ask = await formDialog('¿Qué hacemos ahora?', [{ k: 'a', label: 'Acción', t: 'sel', opts: [['up', 'Subir los datos de este dispositivo'], ['down', 'Bajar los datos de la nube a este dispositivo'], ['nada', 'Nada por ahora']], v: 'up' }]);
+  if (ask?.a === 'up') syncUp(); else if (ask?.a === 'down' && await syncDown()) setTimeout(() => location.reload(), 800);
+});
+$('#bSyncSql').addEventListener('click', () => { navigator.clipboard.writeText(SYNC_SQL).then(() => toast('SQL copiado: pégalo en Supabase → SQL Editor → Run')); });
+if (sync().auto && !CUSTOMER) syncDown(true).then(ch => { if (ch) setTimeout(() => location.reload(), 600); });
+
+/* ============================== REVISIÓN DE IMPRIMIBILIDAD ============================== */
+R.thin = (f, w, h, pxmm) => {
+  if (w * h > 4e6) return null; const o = new Uint8Array(w * h); for (let k = 0; k < o.length; k++) o[k] = f[k] > 0.5 ? 0 : 1;
+  const d = R.edt(o, w, h); let tot = 0, thin = 0; const lim = 0.8 * pxmm / 2;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const k = y * w + x, v = d[k]; if (v <= 0) continue; if (v >= d[k - 1] && v >= d[k + 1] && v >= d[k - w] && v >= d[k + w]) { tot++; if (v < lim) thin++; } }
+  return { tot, thin };
+};
+const _rgeo = R.geo; R.geo = function (f, w, h, pxmm, z0, depth, opt) { if (R._chk) { const t = R.thin(f, w, h, pxmm); if (t) R._chk.push(t); } return _rgeo.call(R, f, w, h, pxmm, z0, depth, opt); };
+function printChecks(sz) {
+  const PR = printer(), [BX, BY, BZ] = PR.bed, out = [], parts = S.parts;
+  const fits = ((sz.x <= BX && sz.y <= BY) || (sz.x <= BY && sz.y <= BX)) && sz.z <= BZ;
+  out.push([fits, fits ? `Entra en la cama de la ${PR.name}` : `No entra en la ${PR.name} (${BX}×${BY}×${BZ} mm)`]);
+  const ch = S.thinChk || []; const tot = ch.reduce((a, c) => a + c.tot, 0), thin = ch.reduce((a, c) => a + c.thin, 0), pct = tot ? thin / tot * 100 : 0;
+  if (tot) out.push([pct < 4, pct < 4 ? 'Detalles con buen grosor para boquilla 0.4' : `Hay detalles de menos de 0.8 mm (≈${pct.toFixed(0)} % de los trazos): agranda el texto o súbele el grosor`]);
+  const walls = S.tool.params.filter(f => f.t === 'num' && /pared|grosor de pared|ancho de la línea/i.test(f.label) && S.state[f.k] < 0.8);
+  if (walls.length) out.push([false, `${walls.map(f => f.label).join(', ')} menor a 0.8 mm: puede quedar débil o no imprimirse`]);
+  const boxes = parts.map(p => { p.geo.computeBoundingBox(); return p.geo.boundingBox; });
+  const floating = parts.filter((p, i) => { const b = boxes[i]; if (b.min.z < 0.05) return false; return !boxes.some((o, j) => j !== i && o.max.z >= b.min.z - 0.05 && o.min.z < b.min.z && o.max.x > b.min.x && o.min.x < b.max.x && o.max.y > b.min.y && o.min.y < b.max.y); });
+  out.push([!floating.length, floating.length ? `Piezas flotando sin apoyo: ${floating.map(p => p.name).join(', ')}` : 'Todas las piezas apoyan en la cama u otra pieza']);
+  if (PR.colors > 1 && parts.length > 1) { const u = new Set(S.slots).size; out.push([u <= slotCount(), u <= slotCount() ? `${u} color${u > 1 ? 'es' : ''}: entra en tus ${slotCount()} ranuras` : `Usa ${u} colores y cargas ${slotCount()}`]); }
+  const tris = parts.reduce((a, p) => a + triCount(p.geo), 0); out.push([tris < 2.5e6, tris < 2.5e6 ? 'Archivo de tamaño razonable' : `Archivo muy pesado (${(tris / 1e6).toFixed(1)} M triángulos): baja el detalle`]);
+  return out;
+}
+function renderChecks(sz) {
+  const c = printChecks(sz), bad = c.filter(x => !x[0]).length, el = $('#chkPill');
+  el.innerHTML = bad ? `⚠️ ${bad} aviso${bad > 1 ? 's' : ''}` : '✅ Listo para imprimir'; el.classList.toggle('warn', !!bad); el.classList.remove('hidden');
+  el.title = c.map(x => (x[0] ? '✓ ' : '⚠ ') + x[1]).join('\n'); el._list = c;
+}
+$('#chkPill').addEventListener('click', () => { const c = $('#chkPill')._list || []; const ex = $('#extra'); ex.innerHTML = '<b>Revisión antes de imprimir</b><table>' + c.map(x => `<tr><td>${x[0] ? '✅' : '⚠️'}</td><td>${esc(x[1])}</td></tr>`).join('') + '</table>' + ex.innerHTML; ex.classList.remove('hidden'); });
+
+/* ============================== SIMULADOR DE CAPAS ============================== */
+Viewer.clip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1e6);
+function applyClip() {
+  const v = +$('#layerRange').value, box = new THREE.Box3().setFromObject(Viewer.group); if (box.isEmpty()) return;
+  const top = box.max.z, on = v < 1000, z = top * v / 1000; Viewer.renderer.localClippingEnabled = on; Viewer.clip.constant = on ? z : 1e6;
+  Viewer.group.children.forEach(m => { m.material.clippingPlanes = on ? [Viewer.clip] : null; m.material.side = on ? THREE.DoubleSide : THREE.FrontSide; m.material.needsUpdate = true; });
+  const lay = Math.max(1, Math.round(z / 0.2)), here = S.parts.map((p, i) => ({ p, i, b: p.geo.boundingBox })).filter(r => r.b && r.b.min.z <= z && r.b.max.z >= z - 0.1);
+  $('#layerInfo').innerHTML = on ? `Capa ${lay} · ${z.toFixed(2)} mm<br>${here.map(r => `<span class="swc" style="background:${r.p.geo.attributes.color ? '#ccc' : r.p.color}"></span>`).join('')}` : 'Capas';
+}
+$('#layerRange').addEventListener('input', applyClip);
+
+/* ============================== MODO OSCURO ============================== */
+function applyTheme() { const dark = (store.get('theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark'; document.body.classList.toggle('dark', dark); $('#btnTheme').textContent = dark ? '☀️' : '🌙'; if (Viewer.scene) Viewer.scene.background.set(dark ? 0x1a1d27 : 0xeef1f6); }
+$('#btnTheme').addEventListener('click', () => { store.set('theme', document.body.classList.contains('dark') ? 'light' : 'dark'); applyTheme(); });
+
+/* ============================== IDIOMAS (ES / EN / PT) ============================== */
+const I18N_TOOLS = {
+  litofania: ['Make your lithophane', 'Turn a photo into a flat, curved or cylinder lamp lithophane.', 'Faça sua litofania', 'Transforme uma foto em litofania plana, curva ou luminária cilíndrica.'],
+  lampara: ['Pattern lamp', 'Cylindrical shade with light-letting patterns. Great with an LED candle.', 'Luminária de padrões', 'Cúpula cilíndrica com padrões que deixam a luz passar.'],
+  letrero: ['Name sign', '3D name with outline or plate base, including big initial + name style.', 'Placa com nome', 'Nome em 3D com base de contorno ou placa, inclusive inicial grande + nome.'],
+  llavero: ['Custom keychain', 'Keychain with a name or your image/logo, border and ring.', 'Chaveiro personalizado', 'Chaveiro com nome ou sua imagem/logo, borda e argola.'],
+  sello: ['Stamp maker', 'Stamp with text, logo or drawing (already mirrored) and a separate handle.', 'Criador de carimbos', 'Carimbo com texto, logo ou desenho (já espelhado) e cabo separado.'],
+  cortador: ['Cookie cutter', 'Turn a silhouette or text into a cutter with a reinforcing rim.', 'Cortador de biscoito', 'Transforme uma silhueta ou texto em cortador com aba de reforço.'],
+  relieve: ['Relief plaque', 'Turn any image into a relief plaque for wall decor.', 'Placa em relevo', 'Transforme qualquer imagem em placa em relevo para decorar.'],
+  croma: ['Color canvas', 'Filament painting by layers: change color at set heights and light creates the tones.', 'Tela de cor', 'Pintura com filamento por camadas: troque a cor em certas alturas.'],
+  qr: ['QR code plate', 'QR for your Instagram, WhatsApp, WiFi or menu, with text and optional keyring hole.', 'Placa com QR', 'QR para Instagram, WhatsApp, WiFi ou cardápio, com texto e furo opcional.'],
+  bento: ['Bento organizer tray', 'Parametric tray for drawers and desks. Split each row as you like.', 'Bandeja organizadora Bento', 'Bandeja paramétrica para gavetas e mesas.'],
+  caja: ['Box with lid', 'Custom box with snug lid and inlaid text on top.', 'Caixa com tampa', 'Caixa sob medida com tampa de encaixe e texto embutido.'],
+  hexorg: ['Desk organizer', 'Honeycomb hexagon cups for pens, brushes and tools.', 'Organizador de mesa', 'Copos hexagonais em colmeia para canetas e ferramentas.'],
+  jarron: ['Make your vase', 'Parametric vase with twist, waves and sides. Perfect for vase mode.', 'Faça seu vaso', 'Vaso paramétrico com torção, ondas e lados.'],
+  marco: ['Photo frame', 'Custom frame (incl. Polaroid and trading cards) with top slot and text.', 'Porta-retrato', 'Moldura sob medida (inclui Polaroid e cartas) com fenda superior e texto.'],
+  dados: ['Dice studio', '6-sided dice with pips, numbers or your own texts and symbols.', 'Estúdio de dados', 'Dados de 6 lados com pontos, números ou seus textos.'],
+  pixel: ['Pixel art & puzzle', 'Pixelate an image into a multicolor mosaic or a tile puzzle with tray.', 'Pixel art e quebra-cabeça', 'Pixelize uma imagem em mosaico multicolor ou quebra-cabeça.'],
+  shadowbox: ['Layered shadowbox', 'Split an image into cut layers that create depth when stacked.', 'Shadowbox em camadas', 'Divida uma imagem em camadas recortadas que criam profundidade.'],
+  terreno: ['3D terrain & mountains', 'Real relief of any place on Earth, ready to print.', 'Terreno e montanhas 3D', 'Relevo real de qualquer lugar do mundo, pronto para imprimir.'],
+  cotizador: ['Print price calculator', 'Cost and selling price: filament, power, wear, labor and margin.', 'Calculadora de preço', 'Custo e preço de venda: filamento, energia, desgaste, mão de obra e margem.'],
+  estrellas: ['Star map', 'The exact sky of a special date and place.', 'Mapa estelar', 'O céu exato de uma data e lugar especiais.'],
+  cancion: ['Song card', 'Player-style plaque with title, artist, controls and a QR to the song.', 'Cartão de música', 'Placa estilo player com título, artista e QR para a música.'],
+  bebe: ['Birth plaque', 'Keepsake with name, date, time, weight and length.', 'Placa de nascimento', 'Lembrança com nome, data, hora, peso e altura.'],
+  topper: ['Cake topper', 'Text topper with sticks for cakes: birthdays, weddings, showers.', 'Topo de bolo', 'Topo de texto com palitos para bolos.'],
+  mascota: ['Pet bowl', 'Bowl for dogs and cats with raised name and optional stand.', 'Tigela para pet', 'Tigela para cães e gatos com nome em relevo.'],
+  senal: ['Business signs', 'Open, WiFi, Restroom, tables, hours or anything you need, with icon.', 'Sinalização para negócios', 'Placas de Aberto, WiFi, Banheiro, mesas ou horários.'],
+  horizonte: ['City skyline', 'Real buildings of any neighborhood (OpenStreetMap) on a framed base.', 'Skyline da cidade', 'Prédios reais de qualquer bairro (OpenStreetMap) sobre base.'],
+  terrapuzzle: ['Terrain puzzle', 'Real relief of a place cut into interlocking puzzle pieces.', 'Quebra-cabeça de terreno', 'Relevo real cortado em peças de quebra-cabeça.'],
+  abanico: ['Lithophane fan', 'Your photo split into blades that open like a fan.', 'Leque de litofania', 'Sua foto dividida em lâminas que abrem como leque.'],
+  lightbox: ['Make my lightbox', 'Light box with cut layers of your image and room for an LED strip.', 'Faça sua lightbox', 'Caixa de luz com camadas da sua imagem e espaço para LED.'],
+  lote: ['Batch keychains', 'Paste a list of names and get all keychains laid out, plus a ZIP per name.', 'Chaveiros em lote', 'Cole uma lista de nomes e gere todos os chaveiros.'],
+  camiseta: ['Custom jersey', 'Mini sports jersey with name and number. Great for fans and gifts.', 'Camisa personalizada', 'Camisa esportiva em miniatura com nome e número.'],
+  pedidos: ['Order manager', 'Customers, deliveries, statuses and payments for each order.', 'Gestor de pedidos', 'Clientes, entregas, status e pagamentos de cada pedido.'],
+  catalogo: ['Customer catalog', 'Build your catalog with photos and prices and share it with WhatsApp ordering.', 'Catálogo para clientes', 'Monte seu catálogo com fotos e preços e compartilhe.'],
+  filamentos: ['Filament inventory', 'Track how much is left on each spool and get reorder alerts.', 'Inventário de filamentos', 'Controle quanto resta em cada carretel.'],
+  nfc: ['NFC card & keychain', 'Business card or keychain with a hidden NFC chip that opens your WhatsApp or Instagram.', 'Cartão e chaveiro NFC', 'Cartão ou chaveiro com chip NFC escondido.'],
+  gridfinity: ['Gridfinity organizers', 'Bins and baseplates for the modular Gridfinity system (42 mm).', 'Organizadores Gridfinity', 'Caixas e bases do sistema modular Gridfinity (42 mm).'],
+  gpx: ['GPX route in 3D', 'Upload your hike, marathon or bike ride (GPX) raised over real mountains.', 'Rota GPX em 3D', 'Envie seu percurso (GPX) em relevo sobre as montanhas reais.'],
+  mascotaqr: ['Pet tag with QR', 'Tag with name, phone and a QR that opens WhatsApp if someone finds your pet.', 'Plaquinha pet com QR', 'Plaquinha com nome, telefone e QR para WhatsApp.'],
+  maceta: ['Planters & pen holders', 'Planters with drainage and saucer, or pen holders, with shapes and curved name.', 'Vasos e porta-lápis', 'Vasos com drenagem e prato, ou porta-lápis, com nome curvado.'],
+  medalla: ['Custom medals', 'Medals for tournaments, schools and events with curved text and ribbon slot.', 'Medalhas personalizadas', 'Medalhas para torneios e eventos com texto curvo.'],
+  iman: ['Fridge magnets', 'Magnets with your text, ornament or logo and a pocket for a neodymium magnet.', 'Ímãs de geladeira', 'Ímãs com seu texto ou logo e encaixe para ímã.'],
+  letras: ['Standing 3D letters', 'Thick self-standing letters for events and displays.', 'Letras 3D em pé', 'Letras grossas que ficam em pé para eventos e vitrines.'],
+  estadisticas: ['Sales statistics', 'Monthly sales and profit, best sellers and top customers.', 'Estatísticas de vendas', 'Vendas e lucro por mês, mais vendidos e melhores clientes.'],
+  planificador: ['Print planner', 'Job queue per printer with time estimates and at-risk deliveries.', 'Planejador de impressões', 'Fila de trabalhos por impressora com prazos em risco.'],
+};
+const I18N = {
+  'Elige una herramienta, personaliza en vivo y descarga el STL para tu laminador (Bambu Studio, Orca, Prusa, Cura…). Todo se genera en tu navegador.': ['Pick a tool, customize it live and download the file for your slicer (Bambu Studio, Orca, Prusa, Cura…). Everything runs in your browser.', 'Escolha uma ferramenta, personalize ao vivo e baixe o arquivo para seu fatiador (Bambu Studio, Orca, Prusa, Cura…). Tudo roda no navegador.'],
+  'Negocio ▾': ['Business ▾', 'Negócio ▾'], '💲 Cotizador': ['💲 Pricing', '💲 Orçamento'], '📋 Pedidos': ['📋 Orders', '📋 Pedidos'], '🗓️ Planificador': ['🗓️ Planner', '🗓️ Planejador'], '📊 Estadísticas': ['📊 Stats', '📊 Estatísticas'], '🛍️ Catálogo y tienda': ['🛍️ Catalog & shop', '🛍️ Catálogo e loja'], '🧵 Filamentos': ['🧵 Filaments', '🧵 Filamentos'],
+  'Herramientas': ['Tools', 'Ferramentas'], 'Cotizador': ['Pricing', 'Orçamento'], 'Pedidos': ['Orders', 'Pedidos'], 'Catálogo': ['Catalog', 'Catálogo'], 'Filamentos': ['Filaments', 'Filamentos'], 'Ajustes': ['Settings', 'Ajustes'], 'Estadísticas': ['Stats', 'Estatísticas'], 'Planificador': ['Planner', 'Planejador'],
+  'Crea modelos listos para imprimir': ['Create print-ready models', 'Crie modelos prontos para imprimir'], 'Diseña tu producto personalizado': ['Design your custom product', 'Crie seu produto personalizado'],
+  'Todas': ['All', 'Todas'], 'Litofanías y luz': ['Lithophanes & light', 'Litofanias e luz'], 'Nombres y texto': ['Names & text', 'Nomes e texto'], 'De imagen a 3D': ['Image to 3D', 'Imagem para 3D'], 'Organización': ['Organization', 'Organização'], 'Hogar y deco': ['Home & decor', 'Casa e decoração'], 'Juegos': ['Games', 'Jogos'], 'Negocio': ['Business', 'Negócio'],
+  'Nuevo': ['New', 'Novo'], 'Popular': ['Popular', 'Popular'], '🎨 Multicolor': ['🎨 Multicolor', '🎨 Multicor'],
+  '⬇ STL': ['⬇ STL', '⬇ STL'], '⬇ 3MF multicolor': ['⬇ Multicolor 3MF', '⬇ 3MF multicor'], '💲 Cotizar': ['💲 Price', '💲 Orçar'], '＋ Catálogo': ['＋ Catalog', '＋ Catálogo'], '🗂 Piezas (ZIP)': ['🗂 Parts (ZIP)', '🗂 Peças (ZIP)'], '⤢ Centrar': ['⤢ Fit', '⤢ Centralizar'], '📷 Foto': ['📷 Photo', '📷 Foto'],
+  '💬 Pedir por WhatsApp': ['💬 Order on WhatsApp', '💬 Pedir pelo WhatsApp'], '🔗 Compartir': ['🔗 Share', '🔗 Compartilhar'], 'Restablecer': ['Reset', 'Restaurar'], '💾 Guardar': ['💾 Save', '💾 Salvar'], '📂 Mis diseños': ['📂 My designs', '📂 Meus designs'],
+  'Piezas': ['Parts', 'Peças'], 'Generando…': ['Generating…', 'Gerando…'], 'Capas': ['Layers', 'Camadas'], '✅ Listo para imprimir': ['✅ Ready to print', '✅ Pronto para imprimir'],
+  'Contenido': ['Content', 'Conteúdo'], 'Texto': ['Text', 'Texto'], 'Imagen': ['Image', 'Imagem'], 'Foto': ['Photo', 'Foto'], 'Tipografía': ['Font', 'Fonte'], 'Colores': ['Colors', 'Cores'], 'Color': ['Color', 'Cor'], 'Base': ['Base', 'Base'], 'Relieve': ['Relief', 'Relevo'], 'Forma': ['Shape', 'Forma'], 'Adorno': ['Ornament', 'Enfeite'], 'Posición del adorno': ['Ornament position', 'Posição do enfeite'],
+  'Tamaño de letra (mm)': ['Letter size (mm)', 'Tamanho da letra (mm)'], 'Ancho (mm)': ['Width (mm)', 'Largura (mm)'], 'Alto (mm)': ['Height (mm)', 'Altura (mm)'], 'Grosor (mm)': ['Thickness (mm)', 'Espessura (mm)'], 'Grosor base (mm)': ['Base thickness (mm)', 'Espessura da base (mm)'], 'Relieve (mm)': ['Relief (mm)', 'Relevo (mm)'], 'Diámetro (mm)': ['Diameter (mm)', 'Diâmetro (mm)'], 'Borde (mm)': ['Border (mm)', 'Borda (mm)'], 'Margen (mm)': ['Margin (mm)', 'Margem (mm)'], 'Pared (mm)': ['Wall (mm)', 'Parede (mm)'], 'Piso (mm)': ['Floor (mm)', 'Piso (mm)'],
+  'Izquierda': ['Left', 'Esquerda'], 'Derecha': ['Right', 'Direita'], 'Ambos lados': ['Both sides', 'Ambos os lados'], 'Arriba': ['Top', 'Acima'], 'Sin adorno': ['No ornament', 'Sem enfeite'], 'Corazón': ['Heart', 'Coração'], 'Estrella': ['Star', 'Estrela'], 'Círculo': ['Circle', 'Círculo'], 'Rectángulo': ['Rectangle', 'Retângulo'], 'Contorno': ['Outline', 'Contorno'], 'Placa': ['Plate', 'Placa'], 'Ninguna': ['None', 'Nenhuma'],
+  'Argolla': ['Ring', 'Argola'], 'Sin argolla': ['No ring', 'Sem argola'], 'Letras': ['Letters', 'Letras'], 'Nombre': ['Name', 'Nome'], 'Inicial': ['Initial', 'Inicial'], 'Estilo': ['Style', 'Estilo'], 'Solo nombre': ['Name only', 'Só nome'], 'Inicial + nombre': ['Initial + name', 'Inicial + nome'],
+  'Arrastra o elige una imagen': ['Drag or choose an image', 'Arraste ou escolha uma imagem'], 'Sube una imagen para empezar': ['Upload an image to start', 'Envie uma imagem para começar'],
+  'Buscar herramienta…': ['Search tool…', 'Buscar ferramenta…'], 'Elige un producto, personalízalo y mira el precio al instante.': ['Pick a product, customize it and see the price instantly.', 'Escolha um produto, personalize e veja o preço na hora.'],
+};
+function langIdx() { return { en: 0, pt: 1 }[Settings.lang] ?? -1; }
+const origText = new WeakMap();
+function trNode(n, li) {
+  if (n.nodeType === 3) { const raw = origText.has(n) ? origText.get(n) : n.nodeValue, k = raw.trim(); if (!k) return; const t = I18N[k] || I18N_DICT[k]; if (!origText.has(n) && t) origText.set(n, raw); if (origText.has(n)) n.nodeValue = li < 0 || !t ? raw : raw.replace(k, t[li]); return; }
+  if (n.nodeType !== 1 || /^(SCRIPT|STYLE|TEXTAREA|CANVAS|SVG)$/.test(n.nodeName)) return;
+  if (n.placeholder && (I18N[n.dataset.ph0 || n.placeholder])) { n.dataset.ph0 = n.dataset.ph0 || n.placeholder; n.placeholder = li < 0 ? n.dataset.ph0 : I18N[n.dataset.ph0][li]; }
+  for (const c of n.childNodes) trNode(c, li);
+}
+const I18N_DICT = {}; for (const t of TOOLS) { const v = I18N_TOOLS[t.id]; if (v) { I18N_DICT[t.name] = [v[0], v[2]]; I18N_DICT[t.desc] = [v[1], v[3]]; } }
+let trBusy = false; function translateAll() { if (trBusy) return; trBusy = true; trNode(document.body, langIdx()); document.documentElement.lang = Settings.lang || 'es'; trBusy = false; }
+new MutationObserver(() => { if (Settings.lang && Settings.lang !== 'es') { clearTimeout(translateAll._t); translateAll._t = setTimeout(translateAll, 30); } }).observe(document.body, { childList: true, subtree: true });
+$('#langSel').addEventListener('change', e => { Settings.lang = e.target.value; if (!CUSTOMER) saveSettings(); translateAll(); });

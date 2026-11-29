@@ -45,7 +45,7 @@ const ORDER_FIELDS = [
   { k: 'cliente', label: 'Cliente', req: true }, { k: 'contacto', label: 'WhatsApp / teléfono', half: true }, { k: 'entrega', label: 'Fecha de entrega', t: 'date', half: true },
   { k: 'direccion', label: 'Dirección de envío (opcional)' }, { k: 'localidad', label: 'Localidad / código postal', half: true },
   { k: 'producto', label: 'Producto', req: true }, { k: 'cant', label: 'Cantidad', t: 'num', v: 1, half: true }, { k: 'precio', label: 'Precio total', t: 'num', half: true },
-  { k: 'sena', label: 'Seña / pagado', t: 'num', v: 0, half: true }, { k: 'estado', label: 'Estado', t: 'sel', opts: ESTADOS.map(e => [e[0], e[1]]), v: 'pendiente', half: true },
+  { k: 'sena', label: 'Seña / pagado', t: 'num', v: 0, half: true }, { k: 'costo', label: 'Costo (para calcular ganancia)', t: 'num', v: 0, half: true }, { k: 'horas', label: 'Horas de impresión', t: 'num', v: 0, half: true }, { k: 'estado', label: 'Estado', t: 'sel', opts: ESTADOS.map(e => [e[0], e[1]]), v: 'pendiente', half: true },
   { k: 'notas', label: 'Notas (colores, medidas…)', t: 'area' },
 ];
 let ofilter = 'activos', oquery = '';
@@ -76,7 +76,7 @@ function renderOrders() {
     <td>${esc(o.producto)}${o.notas ? `<br><small style="color:var(--muted)">${esc(o.notas)}</small>` : ''}</td>
     <td>${o.cant || 1}</td><td style="white-space:nowrap">${money(o.precio)}</td><td style="white-space:nowrap">${money(o.precio - (o.sena || 0))}</td>
     <td><select data-st="${o.id}" style="border-color:${e[2]};color:${e[2]}">${ESTADOS.map(x => `<option value="${x[0]}"${x[0] === o.estado ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></td>
-    <td style="white-space:nowrap">${o.contacto ? `<a class="ibtn" title="Escribir por WhatsApp" target="_blank" href="https://wa.me/${o.contacto.replace(/\D/g, '')}?text=${encodeURIComponent(`Hola ${o.cliente}! Te escribo de ${Settings.brand} por tu pedido: ${o.producto}.`)}">💬</a>` : ''}<button class="ibtn" data-lbl="${o.id}" title="Etiqueta de envío">🏷</button><button class="ibtn" data-thx="${o.id}" title="Tarjeta de agradecimiento">💌</button><button class="ibtn" data-ed="${o.id}" title="Editar">✏️</button><button class="ibtn" data-del="${o.id}" title="Borrar">🗑</button></td></tr>`; }).join('')}
+    <td style="white-space:nowrap">${o.contacto ? `<a class="ibtn" title="Escribir por WhatsApp" target="_blank" href="https://wa.me/${o.contacto.replace(/\D/g, '')}?text=${encodeURIComponent(`Hola ${o.cliente}! Te escribo de ${Settings.brand} por tu pedido: ${o.producto}.`)}">💬</a>` : ''}${o.entrega ? `<a class="ibtn" target="_blank" title="Agregar a Google Calendar" href="${gcalLink(o)}">📅</a>` : ''}<button class="ibtn" data-lbl="${o.id}" title="Etiqueta de envío">🏷</button><button class="ibtn" data-thx="${o.id}" title="Tarjeta de agradecimiento">💌</button><button class="ibtn" data-ed="${o.id}" title="Editar">✏️</button><button class="ibtn" data-del="${o.id}" title="Borrar">🗑</button></td></tr>`; }).join('')}
   </table></div>` : `<div class="box" style="text-align:center;color:var(--muted)">No hay pedidos ${ofilter === 'todos' ? '' : 'en esta vista'}. Crea uno con “Nuevo pedido” o desde el Cotizador.</div>`}`;
   const save = l => { saveList('orders', l); renderOrders(); };
   $('#oNew').onclick = async () => { const o = await formDialog('Nuevo pedido', ORDER_FIELDS, { entrega: '' }); if (o) save([...list, { ...o, id: uid(), creado: today() }]); };
@@ -94,8 +94,8 @@ function renderOrders() {
   $('#orders').querySelectorAll('[data-ed]').forEach(b => b.onclick = async () => { const i = list.findIndex(x => x.id === b.dataset.ed); const o = await formDialog('Editar pedido', ORDER_FIELDS, list[i]); if (o) { list[i] = o; save(list); } });
   $('#orders').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const o = list.find(x => x.id === b.dataset.del); if (confirm(`¿Borrar el pedido de ${o.cliente}? No se puede deshacer.`)) save(list.filter(x => x !== o)); });
 }
-async function addOrderFromQuote(q, n, unit) {
-  const o = await formDialog('Guardar como pedido', ORDER_FIELDS, { producto: q.name, cant: n, precio: Math.round(unit * n * 100) / 100, estado: 'pendiente', sena: 0, entrega: '' });
+async function addOrderFromQuote(q, n, unit, cost = 0, hours = 0) {
+  const o = await formDialog('Guardar como pedido', ORDER_FIELDS, { producto: q.name, cant: n, precio: Math.round(unit * n * 100) / 100, costo: Math.round(cost * n * 100) / 100, horas: Math.round(hours * n * 10) / 10, estado: 'pendiente', sena: 0, entrega: '' });
   if (!o) return; const list = store.get('orders') || []; list.push({ ...o, id: uid(), creado: today() }); saveList('orders', list); toast('Pedido guardado ✔');
 }
 
@@ -128,11 +128,12 @@ const PROD_FIELDS = [{ k: 'img', label: 'Foto', t: 'img' }, { k: 'nombre', label
 function renderCatalog() {
   const list = store.get('catalog') || [];
   $('#catalog').innerHTML = `
-  <div class="hero"><div><h1>Catálogo</h1><p>Agrega productos (también desde cualquier herramienta con “＋ Catálogo”) y exporta una página para compartir con tus clientes.${Settings.wa ? '' : ' <b>Configura tu WhatsApp en Ajustes</b> para el botón de pedido.'}</p></div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="cPrev">👁 Vista previa</button><button class="btn ghost" id="cExp">⬇ Descargar página</button><button class="btn acc" id="cNew">＋ Producto</button></div></div>
+  <div class="hero"><div><h1>Catálogo y tienda</h1><p>Agrega productos (también desde cualquier herramienta con “＋ Catálogo”) y exporta una página para compartir con tus clientes.${Settings.wa ? '' : ' <b>Configura tu WhatsApp en Ajustes</b> para el botón de pedido.'}</p></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="note">Descuentos (unidades:%) <input id="cTiers" value="${esc(store.get('catalogTiers') || '5:10, 10:15')}" style="width:110px;border:1px solid var(--line);border-radius:8px;padding:5px"></label><button class="btn ghost" id="cPrev">👁 Vista previa</button><button class="btn ghost" id="cExp">⬇ Descargar tienda</button><button class="btn acc" id="cNew">＋ Producto</button></div></div>
   ${list.length ? `<div class="grid">${list.map(p => `<div class="pcard">${p.img ? `<img src="${p.img}">` : '<img alt="">'}<div class="pb"><small style="color:var(--muted)">${esc(p.cat)}</small><h4>${esc(p.nombre)}</h4><div class="pr">${money(p.precio)}</div><p class="note" style="margin:0 0 8px">${esc(p.desc)}</p><button class="ibtn" data-ce="${p.id}">✏️ Editar</button><button class="ibtn" data-cd="${p.id}">🗑</button></div></div>`).join('')}</div>`
       : '<div class="box" style="text-align:center;color:var(--muted)">Tu catálogo está vacío. Abre una herramienta, diseña un producto y pulsa “＋ Catálogo”.</div>'}`;
   const save = l => { if (saveList('catalog', l)) renderCatalog(); };
+  $('#cTiers').onchange = e => store.set('catalogTiers', e.target.value);
   $('#cNew').onclick = async () => { const p = await formDialog('Nuevo producto', PROD_FIELDS); if (p) save([...list, { ...p, id: uid() }]); };
   $('#catalog').querySelectorAll('[data-ce]').forEach(b => b.onclick = async () => { const i = list.findIndex(x => x.id === b.dataset.ce); const p = await formDialog('Editar producto', PROD_FIELDS, list[i]); if (p) { list[i] = p; save(list); } });
   $('#catalog').querySelectorAll('[data-cd]').forEach(b => b.onclick = () => { const p = list.find(x => x.id === b.dataset.cd); if (confirm(`¿Quitar "${p.nombre}" del catálogo?`)) save(list.filter(x => x !== p)); });
@@ -140,21 +141,43 @@ function renderCatalog() {
   $('#cExp').onclick = () => download(new Blob([catalogHTML(list)], { type: 'text/html' }), `catalogo_${slug(Settings.brand)}.html`);
 }
 function catalogHTML(list) {
-  const cats = [...new Set(list.map(p => p.cat).filter(Boolean))];
-  const wa = p => Settings.wa ? `https://wa.me/${Settings.wa}?text=${encodeURIComponent(`¡Hola ${Settings.brand}! Quiero pedir: ${p.nombre} (${money(p.precio)})`)}` : '';
-  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Catálogo · ${esc(Settings.brand)}</title><style>
+  const cats = [...new Set(list.map(p => p.cat).filter(Boolean))], tiers = (store.get('catalogTiers') || '5:10, 10:15').split(',').map(t => t.split(':').map(Number)).filter(t => t[0] > 0 && t[1] > 0).sort((a, b) => a[0] - b[0]);
+  const data = { brand: Settings.brand, wa: Settings.wa || '', cur: Settings.currency, tiers, items: list.map(p => ({ id: p.id, n: p.nombre, p: +p.precio || 0 })) };
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tienda · ${esc(Settings.brand)}</title><style>
   body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:#f4f5f8;color:#1d1f2b}header{background:#1d1f2b;color:#fff;padding:34px 20px;text-align:center}
-  header img{max-height:80px;background:#fff;border-radius:12px;padding:6px}header h1{margin:10px 0 4px}header p{margin:0;opacity:.75}
+  header img{max-height:80px;background:#fff;border-radius:12px;padding:6px}header h1{margin:10px 0 4px}header p{margin:0;opacity:.75}.promo{margin-top:10px;display:inline-block;background:#ff6a3d;border-radius:99px;padding:5px 12px;font-weight:700;font-size:13px}
   .chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:18px}.chips button{border:1px solid #ddd;background:#fff;border-radius:99px;padding:7px 14px;font-weight:700;cursor:pointer}.chips button.on{background:#ff6a3d;color:#fff;border-color:#ff6a3d}
-  main{max-width:1100px;margin:auto;padding:0 18px 50px;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
+  main{max-width:1100px;margin:auto;padding:0 18px 110px;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
   .p{background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.07);display:flex;flex-direction:column}.p img{width:100%;aspect-ratio:4/3;object-fit:cover;background:#eee}
   .b{padding:14px 16px;display:flex;flex-direction:column;flex:1}.b h3{margin:0}.pr{color:#ff6a3d;font-size:20px;font-weight:800;margin:6px 0}.b p{color:#6b7080;font-size:14px;margin:0 0 12px;flex:1}
-  .wa{display:block;text-align:center;background:#25d366;color:#fff;text-decoration:none;font-weight:800;padding:10px;border-radius:10px}footer{text-align:center;color:#6b7080;padding:20px;font-size:13px}</style></head><body>
-  <header>${Settings.logo ? `<img src="${Settings.logo}">` : ''}<h1>${esc(Settings.brand)}</h1><p>Productos impresos en 3D, hechos a pedido${Settings.ig ? ' · ' + esc(Settings.ig) : ''}</p></header>
+  .row{display:flex;gap:8px;align-items:center}.q{display:flex;border:1px solid #ddd;border-radius:10px;overflow:hidden}.q button{border:0;background:#f3f4f8;width:32px;font-size:18px;cursor:pointer}.q span{min-width:30px;text-align:center;align-self:center;font-weight:700}
+  .add{flex:1;border:0;background:#1d1f2b;color:#fff;font-weight:800;padding:10px;border-radius:10px;cursor:pointer}
+  .fab{position:fixed;right:18px;bottom:18px;background:#25d366;color:#fff;border:0;border-radius:99px;padding:14px 20px;font-weight:800;font-size:16px;box-shadow:0 8px 24px rgba(0,0,0,.2);cursor:pointer}
+  .drawer{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none}.drawer.on{display:block}.dp{position:absolute;right:0;top:0;bottom:0;width:min(420px,100%);background:#fff;padding:20px;overflow:auto;display:flex;flex-direction:column}
+  .it{display:flex;gap:10px;align-items:center;border-bottom:1px solid #eee;padding:10px 0}.it b{flex:1}.tot{font-size:22px;font-weight:800;margin:14px 0}.mut{color:#6b7080;font-size:13px}input{width:100%;border:1px solid #ddd;border-radius:10px;padding:10px;font:inherit;box-sizing:border-box;margin:6px 0}
+  .send{border:0;background:#25d366;color:#fff;font-weight:800;padding:14px;border-radius:12px;font-size:16px;cursor:pointer;margin-top:8px}footer{text-align:center;color:#6b7080;padding:20px;font-size:13px}</style></head><body>
+  <header>${Settings.logo ? `<img src="${Settings.logo}">` : ''}<h1>${esc(Settings.brand)}</h1><p>Productos impresos en 3D, hechos a pedido${Settings.ig ? ' · ' + esc(Settings.ig) : ''}</p>${tiers.length ? `<div class="promo">${tiers.map(t => `${t[1]}% off desde ${t[0]} unidades`).join(' · ')}</div>` : ''}</header>
   ${cats.length > 1 ? `<div class="chips"><button class="on" data-c="">Todo</button>${cats.map(c => `<button data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : '<div style="height:20px"></div>'}
-  <main>${list.map(p => `<div class="p" data-cat="${esc(p.cat)}">${p.img ? `<img src="${p.img}" alt="${esc(p.nombre)}">` : ''}<div class="b"><h3>${esc(p.nombre)}</h3><div class="pr">${money(p.precio)}</div><p>${esc(p.desc)}</p>${wa(p) ? `<a class="wa" target="_blank" href="${wa(p)}">Pedir por WhatsApp</a>` : ''}</div></div>`).join('')}</main>
+  <main>${list.map(p => `<div class="p" data-cat="${esc(p.cat)}">${p.img ? `<img src="${p.img}" alt="${esc(p.nombre)}">` : ''}<div class="b"><h3>${esc(p.nombre)}</h3><div class="pr">${money(p.precio)}</div><p>${esc(p.desc)}</p>
+    <div class="row"><div class="q"><button data-m="${p.id}">−</button><span id="q_${p.id}">1</span><button data-p="${p.id}">+</button></div><button class="add" data-add="${p.id}">Agregar</button></div></div></div>`).join('')}</main>
+  <button class="fab" id="fab">🛒 Mi pedido (<span id="cnt">0</span>)</button>
+  <div class="drawer" id="dr"><div class="dp"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Mi pedido</h2><button id="cl" style="border:0;background:none;font-size:24px;cursor:pointer">×</button></div><div id="items" style="flex:1"></div>
+    <div id="sum"></div><input id="nm" placeholder="Tu nombre"><input id="nt" placeholder="Notas: colores, nombres a personalizar, fecha…"><button class="send" id="send">Enviar pedido por WhatsApp</button><p class="mut">Te respondemos para confirmar detalles, envío y forma de pago.</p></div></div>
   <footer>Precios sujetos a cambios · ${new Date().toLocaleDateString('es')}</footer>
-  <script>document.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.chips button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.p').forEach(p=>p.style.display=!b.dataset.c||p.dataset.cat===b.dataset.c?'':'none')})<\/script></body></html>`;
+  <script>const D=${JSON.stringify(data).replace(/</g, '\\u003c')};const cart={},qs={};const $=s=>document.querySelector(s);
+  const m=x=>D.cur+' '+x.toLocaleString('es',{minimumFractionDigits:2,maximumFractionDigits:2});
+  document.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.chips button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.p').forEach(p=>p.style.display=!b.dataset.c||p.dataset.cat===b.dataset.c?'':'none')});
+  document.addEventListener('click',e=>{const t=e.target;if(t.dataset.p||t.dataset.m){const id=t.dataset.p||t.dataset.m;qs[id]=Math.max(1,(qs[id]||1)+(t.dataset.p?1:-1));$('#q_'+id).textContent=qs[id];}
+  if(t.dataset.add){const id=t.dataset.add;cart[id]=(cart[id]||0)+(qs[id]||1);qs[id]=1;$('#q_'+id).textContent=1;draw();t.textContent='¡Agregado!';setTimeout(()=>t.textContent='Agregar',900);}
+  if(t.dataset.r){delete cart[t.dataset.r];draw();}});
+  function calc(){let u=0,s=0;for(const[id,q]of Object.entries(cart)){const it=D.items.find(i=>i.id===id);u+=q;s+=q*it.p;}let pct=0;for(const t of D.tiers)if(u>=t[0])pct=t[1];return{u,s,pct,tot:s*(1-pct/100)};}
+  function draw(){const c=calc();$('#cnt').textContent=c.u;$('#items').innerHTML=Object.entries(cart).map(([id,q])=>{const it=D.items.find(i=>i.id===id);return '<div class="it"><b>'+it.n+'</b><span>'+q+' × '+m(it.p)+'</span><button data-r="'+id+'" style="border:0;background:#f3f4f8;border-radius:8px;cursor:pointer">✕</button></div>'}).join('')||'<p class="mut">Todavía no agregaste productos.</p>';
+  const nx=D.tiers.find(t=>c.u<t[0]);$('#sum').innerHTML=(c.pct?'<div class="mut">Subtotal '+m(c.s)+' · descuento '+c.pct+'%</div>':'')+'<div class="tot">Total: '+m(c.tot)+'</div>'+(nx?'<div class="mut">Agrega '+(nx[0]-c.u)+' más y obtén '+nx[1]+'% de descuento</div>':'');}
+  $('#fab').onclick=()=>{draw();$('#dr').classList.add('on')};$('#cl').onclick=()=>$('#dr').classList.remove('on');$('#dr').onclick=e=>{if(e.target.id==='dr')$('#dr').classList.remove('on')};
+  $('#send').onclick=()=>{const c=calc();if(!c.u)return alert('Agrega al menos un producto');if(!D.wa)return alert('Esta tienda no tiene WhatsApp configurado');
+  const lines=Object.entries(cart).map(([id,q])=>{const it=D.items.find(i=>i.id===id);return '• '+q+' × '+it.n+' ('+m(it.p)+')'});
+  const msg='¡Hola '+D.brand+'! Quiero hacer este pedido:\n'+lines.join('\n')+(c.pct?'\nDescuento: '+c.pct+'%':'')+'\n*Total: '+m(c.tot)+'*'+($('#nm').value?'\nNombre: '+$('#nm').value:'')+($('#nt').value?'\nNotas: '+$('#nt').value:'');
+  open('https://wa.me/'+D.wa+'?text='+encodeURIComponent(msg),'_blank');};draw();<\/script></body></html>`;
 }
 $('#btnCat').addEventListener('click', async () => {
   if (!S.parts.length) return toast('No hay modelo', true);
