@@ -17,6 +17,12 @@ Todo funciona en el navegador: no necesita servidor ni cuentas.
 - Descarga en **3MF multicolor** (cada pieza ya asignada a su cabezal o ranura para Snapmaker Orca, Creality Print,
   Bambu Studio u Orca), **STL** completo o por piezas en ZIP.
 - En impresoras de un color, **guía de pausas** con la altura y la capa exactas para cambiar el filamento.
+- **Filamentos cargados**: indicas qué color hay en cada ranura del CFS o cabezal de la U1 y las piezas se asignan
+  solas al color más parecido; la vista previa puede mostrarse con tus colores reales.
+- **Estimación en vivo** de precio, gramos, tiempo, cambios de color y purga según la impresora elegida.
+- **Mis diseños**, deshacer/rehacer (Ctrl+Z / Ctrl+Y) y restablecer.
+- **Copia de seguridad**: exporta e importa pedidos, catálogo, filamentos, diseños y ajustes en un archivo.
+- **App instalable** (PWA) en computadora y celular; las herramientas sin mapas funcionan sin conexión.
 
 ## Cómo usarla
 
@@ -40,6 +46,8 @@ sh build.sh
 | `src/3-tools.js`, `src/3b-tools2.js` | Generadores |
 | `src/4-ui.js` | Interfaz, parámetros y cotizador |
 | `src/5-business.js` | Pedidos, catálogo, filamentos y PDF |
+| `src/6-extras.js` | Filamentos cargados, diseños, historial, estimación, copia de seguridad y PWA |
+| `sw.js`, `manifest.json`, `icon*` | App instalable y caché sin conexión |
 
 ## Créditos de datos
 

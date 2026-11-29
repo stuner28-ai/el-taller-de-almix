@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>El taller de Almix · Estudio de modelos</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ff6a3d">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="gfonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Pacifico&family=Lobster&family=Fredoka:wght@700&family=Baloo+2:wght@800&family=Bebas+Neue&family=Anton&family=Permanent+Marker&family=Dancing+Script:wght@700&family=Righteous&family=Bangers&family=Luckiest+Guy&family=Poppins:wght@800&family=Montserrat:wght@800&family=Great+Vibes&family=Sniglet:wght@800&family=Roboto+Slab:wght@700&display=swap">
@@ -25,6 +29,8 @@ html,body{margin:0;height:100%}
 body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select,textarea{font:inherit;color:inherit}
 .hidden{display:none!important}
+.pbar{display:flex;gap:6px;padding:8px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.swc{display:inline-block;width:12px;height:12px;border-radius:3px;margin-left:2px;border:1px solid rgba(0,0,0,.25);vertical-align:-2px}
 header.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;padding:10px 22px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;cursor:pointer}
 .brand .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;color:#fff;font-size:18px;box-shadow:0 4px 12px rgba(255,106,61,.35)}
@@ -168,6 +174,7 @@ dialog .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justi
     <button class="navbtn" data-go="orders">Pedidos</button>
     <button class="navbtn" data-go="catalog">Catálogo</button>
     <button class="navbtn" data-go="spools">Filamentos</button>
+    <button class="navbtn hidden" id="btnInstall">📲 Instalar</button>
     <button class="navbtn" id="btnSettings">Ajustes</button>
   </nav>
 </header>
@@ -190,6 +197,14 @@ dialog .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justi
         <button class="back" id="back" title="Volver">←</button>
         <div><h2 id="toolTitle"></h2><p id="toolDesc"></p></div>
       </div>
+      <div class="pbar">
+        <button class="btn ghost sm" id="bUndo" title="Deshacer (Ctrl+Z)">↶</button>
+        <button class="btn ghost sm" id="bRedo" title="Rehacer (Ctrl+Y)">↷</button>
+        <button class="btn ghost sm" id="bReset" title="Valores originales">Restablecer</button>
+        <span style="flex:1"></span>
+        <button class="btn ghost sm" id="bSave">💾 Guardar</button>
+        <button class="btn ghost sm" id="bDesigns">📂 Mis diseños</button>
+      </div>
       <div id="params"></div>
     </aside>
     <div class="stage">
@@ -197,9 +212,12 @@ dialog .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justi
       <div class="empty hidden" id="empty">Sube una imagen para empezar</div>
       <div class="hud-top">
         <div class="pill" id="dims">—</div>
+        <div class="pill hidden" id="estPill"></div>
         <div class="pill warn hidden" id="warn"></div>
         <div class="right">
           <select class="btn ghost sm" id="hudPrinter" title="Impresora"></select>
+          <button class="btn ghost sm" id="btnLoaded" title="Filamentos cargados en tu impresora">🎨 <span id="loadedSw"></span></button>
+          <label class="btn ghost sm hidden" id="realColWrap" title="Ver la vista previa con los filamentos que tienes cargados"><input type="checkbox" id="realCol"> Mis colores</label>
           <button class="btn ghost sm" id="btnFit" title="Centrar vista">⤢ Centrar</button>
           <button class="btn ghost sm" id="btnShot" title="Guardar imagen PNG">📷 PNG</button>
         </div>
@@ -231,6 +249,8 @@ dialog .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justi
   <div class="db">
     <div class="fld"><label class="l">Nombre de tu emprendimiento</label><input type="text" id="setBrand"></div>
     <div class="fld"><label class="l">Tu impresora</label><select id="setPrinter"></select></div>
+    <div class="fld"><label class="l">Copia de seguridad <em>pedidos, catálogo, filamentos, diseños y ajustes</em></label>
+      <div style="display:flex;gap:8px"><button type="button" class="btn ghost sm" id="bkExport">⬇ Exportar todo</button><label class="btn ghost sm">⬆ Importar copia<input type="file" accept=".json" id="bkImport" hidden></label></div></div>
     <div class="fld"><label class="l">Material para estimar peso</label>
       <select id="setDensity"><option value="1.24">PLA (1.24 g/cm³)</option><option value="1.27">PETG (1.27 g/cm³)</option><option value="1.04">ABS (1.04 g/cm³)</option><option value="1.21">TPU (1.21 g/cm³)</option></select></div>
     <div class="fld"><label class="l">Símbolo de moneda</label><input type="text" id="setCur" maxlength="4"></div>

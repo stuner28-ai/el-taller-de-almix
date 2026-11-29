@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>El taller de Almix · Estudio de modelos</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ff6a3d">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="gfonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Pacifico&family=Lobster&family=Fredoka:wght@700&family=Baloo+2:wght@800&family=Bebas+Neue&family=Anton&family=Permanent+Marker&family=Dancing+Script:wght@700&family=Righteous&family=Bangers&family=Luckiest+Guy&family=Poppins:wght@800&family=Montserrat:wght@800&family=Great+Vibes&family=Sniglet:wght@800&family=Roboto+Slab:wght@700&display=swap">
@@ -25,6 +29,8 @@ html,body{margin:0;height:100%}
 body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select,textarea{font:inherit;color:inherit}
 .hidden{display:none!important}
+.pbar{display:flex;gap:6px;padding:8px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.swc{display:inline-block;width:12px;height:12px;border-radius:3px;margin-left:2px;border:1px solid rgba(0,0,0,.25);vertical-align:-2px}
 header.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;padding:10px 22px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;cursor:pointer}
 .brand .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;color:#fff;font-size:18px;box-shadow:0 4px 12px rgba(255,106,61,.35)}
@@ -168,6 +174,7 @@ dialog .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justi
     <button class="navbtn" data-go="orders">Pedidos</button>
     <button class="navbtn" data-go="catalog">Catálogo</button>
     <button class="navbtn" data-go="spools">Filamentos</button>
+    <button class="navbtn hidden" id="btnInstall">📲 Instalar</button>
     <button class="navbtn" id="btnSettings">Ajustes</button>
   </nav>
 </header>
@@ -190,6 +197,14 @@ dialog .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justi
         <button class="back" id="back" title="Volver">←</button>
         <div><h2 id="toolTitle"></h2><p id="toolDesc"></p></div>
       </div>
+      <div class="pbar">
+        <button class="btn ghost sm" id="bUndo" title="Deshacer (Ctrl+Z)">↶</button>
+        <button class="btn ghost sm" id="bRedo" title="Rehacer (Ctrl+Y)">↷</button>
+        <button class="btn ghost sm" id="bReset" title="Valores originales">Restablecer</button>
+        <span style="flex:1"></span>
+        <button class="btn ghost sm" id="bSave">💾 Guardar</button>
+        <button class="btn ghost sm" id="bDesigns">📂 Mis diseños</button>
+      </div>
       <div id="params"></div>
     </aside>
     <div class="stage">
@@ -197,9 +212,12 @@ dialog .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justi
       <div class="empty hidden" id="empty">Sube una imagen para empezar</div>
       <div class="hud-top">
         <div class="pill" id="dims">—</div>
+        <div class="pill hidden" id="estPill"></div>
         <div class="pill warn hidden" id="warn"></div>
         <div class="right">
           <select class="btn ghost sm" id="hudPrinter" title="Impresora"></select>
+          <button class="btn ghost sm" id="btnLoaded" title="Filamentos cargados en tu impresora">🎨 <span id="loadedSw"></span></button>
+          <label class="btn ghost sm hidden" id="realColWrap" title="Ver la vista previa con los filamentos que tienes cargados"><input type="checkbox" id="realCol"> Mis colores</label>
           <button class="btn ghost sm" id="btnFit" title="Centrar vista">⤢ Centrar</button>
           <button class="btn ghost sm" id="btnShot" title="Guardar imagen PNG">📷 PNG</button>
         </div>
@@ -231,6 +249,8 @@ dialog .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justi
   <div class="db">
     <div class="fld"><label class="l">Nombre de tu emprendimiento</label><input type="text" id="setBrand"></div>
     <div class="fld"><label class="l">Tu impresora</label><select id="setPrinter"></select></div>
+    <div class="fld"><label class="l">Copia de seguridad <em>pedidos, catálogo, filamentos, diseños y ajustes</em></label>
+      <div style="display:flex;gap:8px"><button type="button" class="btn ghost sm" id="bkExport">⬇ Exportar todo</button><label class="btn ghost sm">⬆ Importar copia<input type="file" accept=".json" id="bkImport" hidden></label></div></div>
     <div class="fld"><label class="l">Material para estimar peso</label>
       <select id="setDensity"><option value="1.24">PLA (1.24 g/cm³)</option><option value="1.27">PETG (1.27 g/cm³)</option><option value="1.04">ABS (1.04 g/cm³)</option><option value="1.21">TPU (1.21 g/cm³)</option></select></div>
     <div class="fld"><label class="l">Símbolo de moneda</label><input type="text" id="setCur" maxlength="4"></div>
@@ -2154,7 +2174,7 @@ function openTool(t) {
   S.state = Object.assign(defaults(t), saved);
   for (const f of t.params) if (f.t === 'img') S.state[f.k] = S.images[t.id + '.' + f.k] || (f.sample ? SAMPLES[f.sample]() : null);
   $('#toolTitle').textContent = t.name; $('#toolDesc').textContent = t.desc;
-  renderParams(); rebuild(true);
+  renderParams(); histReset(); updateDesignCount(); $('#realCol').checked = S.realColors = !!store.get('realColors'); rebuild(true);
 }
 function fontOptions(v) { return [...FONTS, ...customFonts].map(([f]) => `<option value="${f}" style="font-family:'${f}'"${f === v ? ' selected' : ''}>${f}</option>`).join('') + '<option value="__upload">＋ Subir mi fuente (.ttf/.otf)…</option>'; }
 function renderParams() {
@@ -2197,7 +2217,7 @@ function setParam(i, v, rerender) {
   const save = {}; for (const g of S.tool.params) if (g.k && g.t !== 'img') save[g.k] = S.state[g.k]; store.set('tool.' + S.tool.id, save);
   const vis = S.tool.params.map(g => !g.if || g.if(S.state)).join();
   if (rerender || vis !== S._vis) renderParams(); S._vis = vis;
-  rebuild();
+  histPush(); rebuild();
 }
 $('#params').addEventListener('input', e => {
   const fld = e.target.closest('.fld'); if (!fld) return; const i = +fld.dataset.i, f = S.tool.params[i];
@@ -2256,14 +2276,15 @@ function updateHud(sz) {
   $('#warn').style.cssText = over ? '' : 'border-color:var(--line);background:rgba(255,255,255,.94);color:var(--ink);max-width:520px';
   assignSlots();
   const multi = PR.colors > 1, many = parts.length > 1;
-  $('#parts').innerHTML = `<div class="hdr" style="margin:0 0 4px">Piezas${multi && many ? ' · ' + PR.slot : ''}</div>` + parts.map((p, i) => `<div class="pt"><span class="sw" style="background:${p.geo.attributes.color ? 'linear-gradient(135deg,#222,#fff)' : p.color}"></span>${p.name}${multi && many ? `<select data-slot="${i}">${Array.from({ length: Math.max(PR.colors, ...S.slots) }, (_, k) => `<option value="${k + 1}"${S.slots[i] === k + 1 ? ' selected' : ''}>${PR.short}${k + 1}</option>`).join('')}</select>` : ''}<a data-dl="${i}" title="Descargar esta pieza">STL</a></div>`).join('');
+  $('#parts').innerHTML = `<div class="hdr" style="margin:0 0 4px">Piezas${multi && many ? ' · ' + PR.slot : ''}</div>` + parts.map((p, i) => `<div class="pt"><span class="sw" style="background:${p.geo.attributes.color ? 'linear-gradient(135deg,#222,#fff)' : p.color}"></span>${p.name}${multi && many ? `<select data-slot="${i}">${Array.from({ length: Math.max(slotCount(), ...S.slots) }, (_, k) => `<option value="${k + 1}"${S.slots[i] === k + 1 ? ' selected' : ''}>${PR.short}${k + 1}${loadedInfo() && loadedInfo().names[k] ? ' · ' + loadedInfo().names[k] : ''}</option>`).join('')}</select>` : ''}<a data-dl="${i}" title="Descargar esta pieza">STL</a></div>`).join('');
   const usados = new Set(S.slots).size, b3 = $('#btn3mf'), bs = $('#btnStl'), m3 = many && multi;
   b3.textContent = m3 ? '⬇ 3MF multicolor' : '⬇ 3MF'; b3.classList.toggle('acc', m3); b3.classList.toggle('ghost', !m3); bs.classList.toggle('acc', !m3); bs.classList.toggle('ghost', m3);
   let extra = S.out.html || '';
-  if (m3 && usados > PR.colors) extra = `<b style="color:#c2341a">Este diseño usa ${usados} colores y la ${PR.name} carga ${PR.colors} a la vez.</b> Repite números (${PR.short}1–${PR.short}${PR.colors}) para que varias piezas compartan filamento.<br>` + extra;
+  if (m3 && usados > slotCount()) extra = `<b style="color:#c2341a">Este diseño usa ${usados} colores y la ${PR.name} carga ${slotCount()} a la vez.</b> Repite números (${PR.short}1–${PR.short}${PR.colors}) para que varias piezas compartan filamento.<br>` + extra;
   if (many && !multi) extra = pauseGuide(parts) + extra;
   $('#btnZip').classList.toggle('hidden', parts.length < 2 && !S.out.zip);
   $('#extra').classList.toggle('hidden', !extra); $('#extra').innerHTML = extra;
+  applyRealColors(); updateEstimate(); renderLoadedSwatches();
 }
 const fname = (extra = '') => `${slug(Settings.brand)}_${S.tool.id}${extra ? '_' + slug(extra) : ''}_${new Date().toISOString().slice(0, 10)}`;
 $('#parts').addEventListener('click', e => { const a = e.target.closest('[data-dl]'); if (!a) return; const p = S.parts[+a.dataset.dl]; download(new Blob([stlBuffer([p.geo])], { type: 'model/stl' }), fname(p.name) + '.stl'); });
@@ -2272,6 +2293,7 @@ function slotKey() { return S.tool.id + ':' + S.parts.map(p => p.name).join('|')
 function assignSlots() {
   const saved = (store.get('slots') || {})[slotKey()];
   if (saved && saved.length === S.parts.length) { S.slots = saved; return; }
+  const L = loadedInfo(); if (L) { S.slots = S.parts.map(p => p.geo.attributes.color ? 1 : nearestSlot(String(p.color), L.cols)); return; }
   const cols = []; S.slots = S.parts.map(p => { const c = (p.geo.attributes.color ? '#vc' : String(p.color)).toLowerCase(); let k = cols.indexOf(c); if (k < 0) { cols.push(c); k = cols.length - 1; } return k + 1; });
 }
 const hudSize = () => new THREE.Box3().setFromObject(Viewer.group).getSize(new THREE.Vector3());
@@ -2294,7 +2316,7 @@ function pauseGuide(parts) {
   return n ? h + '</table>Descarga el STL completo (todas las piezas juntas).<br>' : '';
 }
 function fillPrinterSelects() { const o = Object.entries(PRINTERS).map(([k, p]) => `<option value="${k}"${k === Settings.printer ? ' selected' : ''}>${p.name}</option>`).join(''); $('#hudPrinter').innerHTML = o; $('#setPrinter').innerHTML = o; }
-$('#hudPrinter').addEventListener('change', e => { Settings.printer = e.target.value; saveSettings(); fillPrinterSelects(); Viewer.buildPlate(); if (S.parts.length) updateHud(hudSize()); toast(printer().name + ' · ' + printer().note); });
+$('#hudPrinter').addEventListener('change', e => { Settings.printer = e.target.value; saveSettings(); fillPrinterSelects(); Viewer.buildPlate(); if (S.parts.length) updateHud(hudSize()); renderLoadedSwatches(); toast(printer().name + ' · ' + printer().note); });
 $('#btn3mf').addEventListener('click', () => {
   if (!S.parts.length) return toast('No hay modelo para descargar', true);
   download(new Blob([threeMF(S.parts, S.slots, S.tool.name)], { type: 'model/3mf' }), fname() + '.3mf');
@@ -2304,7 +2326,7 @@ $('#btnStl').addEventListener('click', () => { if (!S.parts.length) return toast
 $('#btnZip').addEventListener('click', () => { const files = {}; if (S.out.zip) for (const [k, g] of Object.entries(S.out.zip)) files[k] = new Uint8Array(stlBuffer([g])); else S.parts.forEach((p, i) => files[`${String(i + 1).padStart(2, '0')}_${slug(p.name)}.stl`] = new Uint8Array(stlBuffer([p.geo]))); download(new Blob([zipSync(files, { level: 6 })], { type: 'application/zip' }), fname() + '_piezas.zip'); toast('ZIP con piezas descargado ✔'); });
 $('#btnFit').addEventListener('click', () => Viewer.fit());
 $('#btnShot').addEventListener('click', () => { const a = document.createElement('a'); a.href = Viewer.shot(); a.download = fname() + '.png'; a.click(); });
-$('#btnQuote').addEventListener('click', () => { if (S.vol) { const q = Object.assign(quoteDefaults(), store.get('quote') || {}); q.grams = Math.max(1, Math.round(S.vol * Settings.density * q.fill / 100)); q.name = S.tool.name; store.set('quote', q); } location.hash = '#/quote'; });
+$('#btnQuote').addEventListener('click', () => { const e = estimate(); if (e) { const q = Object.assign(quoteDefaults(), store.get('quote') || {}), pp = printProfile(); q.grams = Math.max(1, Math.round(e.grams)); q.hours = Math.floor(e.hours); q.mins = Math.round((e.hours % 1) * 60); q.watts = pp.watts; q.name = S.tool.name; store.set('quote', q); } location.hash = '#/quote'; });
 
 /* ---------- Ajustes ---------- */
 function applyBrand() { $('#brandName').textContent = Settings.brand; document.title = Settings.brand + ' · Estudio de modelos'; }
@@ -2321,6 +2343,7 @@ $('#setSave').addEventListener('click', () => {
 function quoteDefaults() { return { name: 'Pedido', grams: 50, hours: 3, mins: 0, qty: 1, kgPrice: 20, watts: 150, kwh: 0.15, printer: 600, life: 5000, maint: 5, fail: 10, labor: 15, rate: 10, post: 0, pack: 0.5, margin: 60, tax: 0, fill: 45, gph: 18 }; }
 function renderQuote() {
   const q = Object.assign(quoteDefaults(), store.get('quote') || {}), cur = Settings.currency;
+  const pp = printProfile(), PF = (k, label, step, suf) => `<div class="fld"><label class="l">${label} <em>${suf}</em></label><input type="number" data-pp="${k}" step="${step}" value="${pp[k]}"></div>`;
   const F = (k, label, step = 1, suf = '') => `<div class="fld"><label class="l">${label}${suf ? ` <em>${suf}</em>` : ''}</label><input type="number" data-q="${k}" step="${step}" value="${q[k]}"></div>`;
   $('#quote').innerHTML = `
   <div class="hero"><div><h1>Cotizador de impresión</h1><p>Calcula el costo real de cada pieza y un precio de venta sugerido. Tus valores se guardan en este navegador.</p></div></div>
@@ -2335,6 +2358,10 @@ function renderQuote() {
           <label class="drop" id="qstl"><span>📐</span><div><b>Elegir STL</b>Calcula volumen, gramos y tiempo aproximados</div><input type="file" accept=".stl" hidden></label>
           <p class="note" id="qstlInfo"></p>
         </details>
+      </div>
+      <div class="box" style="margin-top:18px"><h3>Perfil de tu impresora · ${esc(printer().name)}</h3><p class="sub">Se usa para estimar tiempo, purga y precio en cada herramienta. Valores aproximados: ajústalos con lo que ves en tu laminador.</p>
+        <div class="two">${PF('gph', 'Velocidad media', 1, 'g/hora')}${PF('watts', 'Consumo medio', 5, 'W')}</div>
+        ${printer().colors > 1 ? `<div class="two">${PF('swap', 'Tiempo por cambio de color', 1, 'segundos')}${PF('purge', 'Purga por cambio', 0.05, 'g')}</div>` : ''}
       </div>
       <div class="box" style="margin-top:18px"><h3>Costos de tu taller</h3><p class="sub">Configúralos una vez.</p>
         <div class="three">${F('kgPrice', 'Filamento', 0.5, cur + '/kg')}${F('watts', 'Consumo impresora', 5, 'W')}${F('kwh', 'Electricidad', 0.01, cur + '/kWh')}</div>
@@ -2369,7 +2396,7 @@ function renderQuote() {
     $('#qorder').onclick = () => { addOrderFromQuote(q, n, final); };
     $('#qcopy').onclick = () => { navigator.clipboard.writeText(`${Settings.brand} — Presupuesto\n${q.name}\nCantidad: ${n}\nPrecio por unidad: ${m(final)}\nTotal: ${m(final * n)}`).then(() => toast('Presupuesto copiado')); };
   };
-  $('#quote').oninput = (e => { const k = e.target.dataset.q; if (!k) return; q[k] = e.target.type === 'number' ? +e.target.value : e.target.value; store.set('quote', q); calc(); });
+  $('#quote').oninput = (e => { const kp = e.target.dataset.pp; if (kp) { const all = store.get('printProf') || {}; all[Settings.printer] = { ...(all[Settings.printer] || {}), [kp]: +e.target.value }; store.set('printProf', all); return; } const k = e.target.dataset.q; if (!k) return; q[k] = e.target.type === 'number' ? +e.target.value : e.target.value; store.set('quote', q); calc(); });
   const qs = $('#qstl'), qi = qs.querySelector('input');
   qi.addEventListener('change', async () => {
     const f = qi.files[0]; if (!f) return; const g = parseSTL(await f.arrayBuffer()); const vol = Math.abs(signedVolume(g)) / 1000;
@@ -2567,8 +2594,139 @@ function renderSpools() {
   $('#spools').querySelectorAll('[data-se]').forEach(b => b.onclick = async () => { const i = list.findIndex(x => x.id === b.dataset.se); const s = await formDialog('Editar carrete', SPOOL_FIELDS, list[i]); if (s) { list[i] = s; save(list); } });
   $('#spools').querySelectorAll('[data-sd]').forEach(b => b.onclick = () => { const s = list.find(x => x.id === b.dataset.sd); if (confirm('¿Borrar este carrete?')) save(list.filter(x => x !== s)); });
 }
+
+/* ============================== FILAMENTOS CARGADOS ============================== */
+/* Settings.loaded[impresora] = { n: ranuras, cols: ['#hex', ...], names: [...] } */
+function loadedInfo() { const PR = printer(); if (PR.colors < 2) return null; const L = (Settings.loaded || {})[Settings.printer]; return L && L.cols && L.cols.length ? L : null; }
+function slotCount() { const L = loadedInfo(); return Math.max(printer().colors, L ? L.n : 0); }
+function rgbOf(h) { const n = parseInt(String(h).slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function colorDist(a, b) { const [r1, g1, b1] = rgbOf(a), [r2, g2, b2] = rgbOf(b), rm = (r1 + r2) / 2; return Math.sqrt((2 + rm / 256) * (r1 - r2) ** 2 + 4 * (g1 - g2) ** 2 + (2 + (255 - rm) / 256) * (b1 - b2) ** 2); }
+function nearestSlot(hex, cols) { let best = 0, bd = 1e9; cols.forEach((c, k) => { const d = colorDist(hex, c); if (d < bd) { bd = d; best = k; } }); return best + 1; }
+function renderLoadedSwatches() {
+  const L = loadedInfo(), PR = printer(), b = $('#btnLoaded');
+  b.classList.toggle('hidden', PR.colors < 2); $('#realColWrap').classList.toggle('hidden', !L);
+  $('#loadedSw').innerHTML = L ? L.cols.slice(0, 8).map(c => `<span class="swc" style="background:${c}"></span>`).join('') : '<em style="font-style:normal;color:var(--muted)">configurar</em>';
+}
+async function openLoaded() {
+  const PR = printer(); if (PR.colors < 2) return toast('Tu impresora es de un color: no hay ranuras que configurar');
+  const cur = (Settings.loaded || {})[Settings.printer] || { n: PR.colors, cols: ['#ffffff', '#111111', '#e63946', '#f4c430'], names: [] };
+  const spools = store.get('spools') || [];
+  const isCFS = /CFS|AMS/.test(PR.slot || '');
+  if (isCFS) { const r = await formDialog(`¿Cuántos ${PR.slot.includes('CFS') ? 'CFS' : 'AMS'} tienes?`, [{ k: 'n', label: 'Cantidad (4 ranuras cada uno)', t: 'sel', opts: [['4', '1'], ['8', '2'], ['12', '3'], ['16', '4']], v: String(cur.n || 4) }]); if (!r) return; cur.n = +r.n; }
+  else cur.n = PR.colors;
+  const fields = [];
+  for (let k = 0; k < cur.n; k++) {
+    fields.push({ k: 'c' + k, label: `${PR.short}${k + 1} · color`, t: 'color', v: cur.cols[k] || '#cccccc', half: true });
+    fields.push({ k: 's' + k, label: 'Del inventario (opcional)', t: 'sel', opts: [['', '—'], ...spools.map(s => [s.id, `${s.nombre || s.color} · ${s.material}`])], v: (cur.spool || [])[k] || '', half: true });
+  }
+  const r = await formDialog(`Filamentos cargados · ${PR.name}`, fields); if (!r) return;
+  const out = { n: cur.n, cols: [], names: [], spool: [] };
+  for (let k = 0; k < cur.n; k++) { const sp = spools.find(s => s.id === r['s' + k]); out.cols.push(sp ? sp.color : r['c' + k]); out.names.push(sp ? (sp.nombre || sp.material) : ''); out.spool.push(r['s' + k] || ''); }
+  Settings.loaded = { ...(Settings.loaded || {}), [Settings.printer]: out }; saveSettings(); store.set('slots', {});
+  renderLoadedSwatches(); if (S.parts.length) updateHud(hudSize()); toast('Filamentos guardados: las piezas se asignan al color más parecido');
+}
+$('#btnLoaded').addEventListener('click', openLoaded);
+$('#realCol').addEventListener('change', e => { S.realColors = e.target.checked; store.set('realColors', S.realColors); if (S.parts.length) updateHud(hudSize()); });
+function applyRealColors() {
+  const L = loadedInfo(), on = S.realColors && L;
+  Viewer.group.children.forEach((m, i) => { const p = S.parts[i]; if (!p || p.geo.attributes.color || !m.material.color) return; m.material.color.set(on ? (L.cols[(S.slots[i] || 1) - 1] || p.color) : p.color); });
+}
+
+/* ============================== HISTORIAL Y DISEÑOS ============================== */
+const Hist = { past: [], future: [], last: null };
+function histSnapshot() { const o = {}; for (const f of S.tool.params) if (f.k && f.t !== 'img') o[f.k] = S.state[f.k]; return JSON.stringify(o); }
+function histReset() { Hist.past = []; Hist.future = []; Hist.last = histSnapshot(); histButtons(); }
+function histPush() { clearTimeout(Hist.t); Hist.t = setTimeout(() => { const s = histSnapshot(); if (s === Hist.last) return; Hist.past.push(Hist.last); if (Hist.past.length > 60) Hist.past.shift(); Hist.future = []; Hist.last = s; histButtons(); }, 450); }
+function histApply(s) { Object.assign(S.state, JSON.parse(s)); Hist.last = s; const save = JSON.parse(s); store.set('tool.' + S.tool.id, save); renderParams(); rebuild(); histButtons(); }
+function histButtons() { $('#bUndo').disabled = !Hist.past.length; $('#bRedo').disabled = !Hist.future.length; }
+$('#bUndo').addEventListener('click', () => { if (!Hist.past.length) return; clearTimeout(Hist.t); Hist.future.push(Hist.last); histApply(Hist.past.pop()); });
+$('#bRedo').addEventListener('click', () => { if (!Hist.future.length) return; Hist.past.push(Hist.last); histApply(Hist.future.pop()); });
+$('#bReset').addEventListener('click', () => { if (!confirm('¿Volver a los valores originales de esta herramienta?')) return; Hist.past.push(Hist.last); const d = {}; for (const f of S.tool.params) if (f.k && f.t !== 'img') d[f.k] = f.v; histApply(JSON.stringify(d)); });
+document.addEventListener('keydown', e => { if ($('#tool').classList.contains('hidden') || !(e.ctrlKey || e.metaKey) || ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return; if (e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); $('#bUndo').click(); } else if (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey)) { e.preventDefault(); $('#bRedo').click(); } });
+
+/* Base de datos local (IndexedDB) para diseños con imágenes */
+const IDB = {
+  db: null,
+  open() { return this.db ? Promise.resolve(this.db) : new Promise((res, rej) => { const r = indexedDB.open('almix', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(this.db = r.result); r.onerror = () => rej(r.error); }); },
+  async get(k) { const db = await this.open(); return new Promise(res => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => res(undefined); }); },
+  async set(k, v) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); },
+};
+const imgToData = im => { if (!im) return null; const s = Math.min(1, 1200 / Math.max(im.width, im.height)), [c, x] = R.canvas(Math.round(im.width * s), Math.round(im.height * s), 'rgba(0,0,0,0)'); x.drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/png'); };
+const dataToImg = d => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = d; });
+$('#bSave').addEventListener('click', async () => {
+  const r = await formDialog('Guardar diseño', [{ k: 'name', label: 'Nombre del diseño', req: true, v: S.tool.name + ' ' + new Date().toLocaleDateString('es') }]); if (!r) return;
+  const st = {}, imgs = {}; for (const f of S.tool.params) { if (!f.k) continue; if (f.t === 'img') { if (S.images[S.tool.id + '.' + f.k]) imgs[f.k] = imgToData(S.state[f.k]); } else st[f.k] = S.state[f.k]; }
+  const list = (await IDB.get('designs')) || []; list.unshift({ id: uid(), tool: S.tool.id, name: r.name, date: today(), state: st, imgs, thumb: await resizeImage(Viewer.shot(), 320), printer: Settings.printer });
+  await IDB.set('designs', list); toast('Diseño guardado ✔'); updateDesignCount();
+});
+async function updateDesignCount() { const list = (await IDB.get('designs')) || []; const n = list.filter(d => d.tool === S.tool?.id).length; $('#bDesigns').textContent = `📂 Mis diseños${n ? ' (' + n + ')' : ''}`; }
+async function loadDesign(d) {
+  const t = TOOLS.find(x => x.id === d.tool); if (!t) return;
+  for (const [k, v] of Object.entries(d.imgs || {})) { const im = await dataToImg(v); if (im) S.images[t.id + '.' + k] = im; }
+  store.set('tool.' + t.id, d.state);
+  if (location.hash === '#/tool/' + t.id) openTool(t); else location.hash = '#/tool/' + t.id;
+  toast('Diseño cargado: ' + d.name);
+}
+$('#bDesigns').addEventListener('click', () => openDesigns(S.tool.id));
+async function openDesigns(toolId) {
+  const all = (await IDB.get('designs')) || [], list = toolId ? all.filter(d => d.tool === toolId) : all, d = $('#formDlg');
+  $('#formTitle').textContent = toolId ? 'Mis diseños · ' + S.tool.name : 'Mis diseños';
+  $('#formBody').innerHTML = list.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;max-height:60vh;overflow:auto;padding:6px 0">${list.map(x => `<div class="pcard" style="cursor:pointer" data-load="${x.id}"><img src="${x.thumb}" style="aspect-ratio:1"><div class="pb" style="padding:8px"><b style="font-size:12px">${esc(x.name)}</b><br><small style="color:var(--muted)">${esc((TOOLS.find(t => t.id === x.tool) || {}).name || '')}</small><br><button class="ibtn" style="margin:4px 0 0" data-deld="${x.id}">🗑 Borrar</button></div></div>`).join('')}</div>` : '<p class="note">Todavía no guardaste diseños. Usa “💾 Guardar” mientras editas.</p>';
+  $('#formBody').onclick = async e => {
+    const del = e.target.closest('[data-deld]'); if (del) { e.stopPropagation(); if (!confirm('¿Borrar este diseño?')) return; await IDB.set('designs', all.filter(x => x.id !== del.dataset.deld)); d.close(); openDesigns(toolId); updateDesignCount(); return; }
+    const c = e.target.closest('[data-load]'); if (c) { d.close(); loadDesign(all.find(x => x.id === c.dataset.load)); }
+  };
+  d.onclose = () => { $('#formBody').onclick = null; }; d.returnValue = ''; d.showModal();
+}
+
+/* ============================== ESTIMACIÓN SEGÚN IMPRESORA ============================== */
+/* Valores aproximados y editables en el Cotizador → "Perfil de tu impresora" */
+const PRINT_DEF = { u1: { gph: 22, watts: 160, swap: 6, purge: 0.15 }, k1: { gph: 20, watts: 150, swap: 0, purge: 0 }, k1cfs: { gph: 20, watts: 150, swap: 45, purge: 0.7 }, k1max: { gph: 24, watts: 180, swap: 0, purge: 0 }, k1maxcfs: { gph: 24, watts: 180, swap: 45, purge: 0.7 }, bambu: { gph: 20, watts: 140, swap: 40, purge: 0.6 }, gen220: { gph: 12, watts: 130, swap: 0, purge: 0 } };
+function printProfile() { return Object.assign({}, PRINT_DEF[Settings.printer] || PRINT_DEF.gen220, (store.get('printProf') || {})[Settings.printer] || {}); }
+function estimate() {
+  if (!S.parts.length) return null;
+  const q = Object.assign(quoteDefaults(), store.get('quote') || {}), pp = printProfile(), multi = printer().colors > 1, lay = 0.2;
+  const rows = S.parts.map((p, i) => { p.geo.computeBoundingBox(); return { z0: p.geo.boundingBox.min.z, z1: p.geo.boundingBox.max.z, s: S.slots[i] || 1, v: partVolume(p.geo) }; });
+  const top = Math.max(...rows.map(r => r.z1)); let changes = 0;
+  if (multi) for (let z = lay / 2; z < top; z += lay) { const n = new Set(rows.filter(r => r.z0 <= z && r.z1 > z).map(r => r.s)).size; if (n > 1) changes += n; }
+  const grams = rows.reduce((a, r) => a + r.v, 0) * Settings.density * q.fill / 100, purge = changes * pp.purge, g = grams + purge;
+  const hours = g / Math.max(1, pp.gph) + changes * pp.swap / 3600;
+  const mat = g / 1000 * q.kgPrice, elec = pp.watts / 1000 * hours * q.kwh, dep = (q.printer / Math.max(1, q.life)) * hours * (1 + q.maint / 100);
+  const cost = (mat + elec + dep) * (1 + q.fail / 100) + q.labor / 60 * q.rate + q.post + q.pack, price = cost * (1 + q.margin / 100) * (1 + q.tax / 100);
+  return { grams: g, purge, changes, hours, price };
+}
+function updateEstimate() {
+  const e = estimate(), el = $('#estPill'); if (!e) return el.classList.add('hidden');
+  const h = Math.floor(e.hours), m = Math.round((e.hours - h) * 60);
+  el.innerHTML = `💲 <b>${money(e.price)}</b> · ≈ ${Math.round(e.grams)} g · ${h ? h + ' h ' : ''}${m} min${e.changes ? ` · ${e.changes} cambios (${e.purge.toFixed(1)} g purga)` : ''}`;
+  el.title = `Estimación para ${printer().name} con tus costos del Cotizador. Para un precio exacto usa los gramos y el tiempo del laminador.`;
+  el.classList.remove('hidden');
+}
+
+/* ============================== COPIA DE SEGURIDAD ============================== */
+$('#bkExport').addEventListener('click', async () => {
+  const data = { app: 'el-taller-de-almix', version: 1, fecha: new Date().toISOString(), settings: Settings, local: {}, designs: (await IDB.get('designs')) || [] };
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('t3d.') && k !== 't3d.settings') data.local[k] = localStorage.getItem(k); }
+  download(new Blob([JSON.stringify(data)], { type: 'application/json' }), `copia_${slug(Settings.brand)}_${today()}.json`); toast('Copia de seguridad descargada ✔');
+});
+$('#bkImport').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text()); if (data.app !== 'el-taller-de-almix') throw new Error('formato');
+    if (!confirm(`Esto reemplaza tus pedidos, catálogo, filamentos, diseños y ajustes por los de la copia del ${new Date(data.fecha).toLocaleDateString('es')}. ¿Continuar?`)) return;
+    for (const [k, v] of Object.entries(data.local || {})) localStorage.setItem(k, v);
+    Object.assign(Settings, data.settings || {}); saveSettings(); await IDB.set('designs', data.designs || []);
+    toast('Copia restaurada ✔'); setTimeout(() => location.reload(), 900);
+  } catch (er) { toast('Ese archivo no es una copia válida', true); }
+});
+
+/* ============================== APP INSTALABLE ============================== */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) navigator.serviceWorker.register('sw.js').catch(() => { });
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('#btnInstall').classList.remove('hidden'); });
+$('#btnInstall').addEventListener('click', async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('#btnInstall').classList.add('hidden'); });
 /* ============================== INICIO ============================== */
-applyBrand(); fillPrinterSelects(); route();
+applyBrand(); fillPrinterSelects(); renderLoadedSwatches(); route();
 document.fonts.ready.then(() => { if (S.tool && !$('#tool').classList.contains('hidden')) rebuild(); });
 </script>
 </body>

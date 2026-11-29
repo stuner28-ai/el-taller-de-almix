@@ -44,7 +44,7 @@ function openTool(t) {
   S.state = Object.assign(defaults(t), saved);
   for (const f of t.params) if (f.t === 'img') S.state[f.k] = S.images[t.id + '.' + f.k] || (f.sample ? SAMPLES[f.sample]() : null);
   $('#toolTitle').textContent = t.name; $('#toolDesc').textContent = t.desc;
-  renderParams(); rebuild(true);
+  renderParams(); histReset(); updateDesignCount(); $('#realCol').checked = S.realColors = !!store.get('realColors'); rebuild(true);
 }
 function fontOptions(v) { return [...FONTS, ...customFonts].map(([f]) => `<option value="${f}" style="font-family:'${f}'"${f === v ? ' selected' : ''}>${f}</option>`).join('') + '<option value="__upload">＋ Subir mi fuente (.ttf/.otf)…</option>'; }
 function renderParams() {
@@ -87,7 +87,7 @@ function setParam(i, v, rerender) {
   const save = {}; for (const g of S.tool.params) if (g.k && g.t !== 'img') save[g.k] = S.state[g.k]; store.set('tool.' + S.tool.id, save);
   const vis = S.tool.params.map(g => !g.if || g.if(S.state)).join();
   if (rerender || vis !== S._vis) renderParams(); S._vis = vis;
-  rebuild();
+  histPush(); rebuild();
 }
 $('#params').addEventListener('input', e => {
   const fld = e.target.closest('.fld'); if (!fld) return; const i = +fld.dataset.i, f = S.tool.params[i];
@@ -146,14 +146,15 @@ function updateHud(sz) {
   $('#warn').style.cssText = over ? '' : 'border-color:var(--line);background:rgba(255,255,255,.94);color:var(--ink);max-width:520px';
   assignSlots();
   const multi = PR.colors > 1, many = parts.length > 1;
-  $('#parts').innerHTML = `<div class="hdr" style="margin:0 0 4px">Piezas${multi && many ? ' · ' + PR.slot : ''}</div>` + parts.map((p, i) => `<div class="pt"><span class="sw" style="background:${p.geo.attributes.color ? 'linear-gradient(135deg,#222,#fff)' : p.color}"></span>${p.name}${multi && many ? `<select data-slot="${i}">${Array.from({ length: Math.max(PR.colors, ...S.slots) }, (_, k) => `<option value="${k + 1}"${S.slots[i] === k + 1 ? ' selected' : ''}>${PR.short}${k + 1}</option>`).join('')}</select>` : ''}<a data-dl="${i}" title="Descargar esta pieza">STL</a></div>`).join('');
+  $('#parts').innerHTML = `<div class="hdr" style="margin:0 0 4px">Piezas${multi && many ? ' · ' + PR.slot : ''}</div>` + parts.map((p, i) => `<div class="pt"><span class="sw" style="background:${p.geo.attributes.color ? 'linear-gradient(135deg,#222,#fff)' : p.color}"></span>${p.name}${multi && many ? `<select data-slot="${i}">${Array.from({ length: Math.max(slotCount(), ...S.slots) }, (_, k) => `<option value="${k + 1}"${S.slots[i] === k + 1 ? ' selected' : ''}>${PR.short}${k + 1}${loadedInfo() && loadedInfo().names[k] ? ' · ' + loadedInfo().names[k] : ''}</option>`).join('')}</select>` : ''}<a data-dl="${i}" title="Descargar esta pieza">STL</a></div>`).join('');
   const usados = new Set(S.slots).size, b3 = $('#btn3mf'), bs = $('#btnStl'), m3 = many && multi;
   b3.textContent = m3 ? '⬇ 3MF multicolor' : '⬇ 3MF'; b3.classList.toggle('acc', m3); b3.classList.toggle('ghost', !m3); bs.classList.toggle('acc', !m3); bs.classList.toggle('ghost', m3);
   let extra = S.out.html || '';
-  if (m3 && usados > PR.colors) extra = `<b style="color:#c2341a">Este diseño usa ${usados} colores y la ${PR.name} carga ${PR.colors} a la vez.</b> Repite números (${PR.short}1–${PR.short}${PR.colors}) para que varias piezas compartan filamento.<br>` + extra;
+  if (m3 && usados > slotCount()) extra = `<b style="color:#c2341a">Este diseño usa ${usados} colores y la ${PR.name} carga ${slotCount()} a la vez.</b> Repite números (${PR.short}1–${PR.short}${PR.colors}) para que varias piezas compartan filamento.<br>` + extra;
   if (many && !multi) extra = pauseGuide(parts) + extra;
   $('#btnZip').classList.toggle('hidden', parts.length < 2 && !S.out.zip);
   $('#extra').classList.toggle('hidden', !extra); $('#extra').innerHTML = extra;
+  applyRealColors(); updateEstimate(); renderLoadedSwatches();
 }
 const fname = (extra = '') => `${slug(Settings.brand)}_${S.tool.id}${extra ? '_' + slug(extra) : ''}_${new Date().toISOString().slice(0, 10)}`;
 $('#parts').addEventListener('click', e => { const a = e.target.closest('[data-dl]'); if (!a) return; const p = S.parts[+a.dataset.dl]; download(new Blob([stlBuffer([p.geo])], { type: 'model/stl' }), fname(p.name) + '.stl'); });
@@ -162,6 +163,7 @@ function slotKey() { return S.tool.id + ':' + S.parts.map(p => p.name).join('|')
 function assignSlots() {
   const saved = (store.get('slots') || {})[slotKey()];
   if (saved && saved.length === S.parts.length) { S.slots = saved; return; }
+  const L = loadedInfo(); if (L) { S.slots = S.parts.map(p => p.geo.attributes.color ? 1 : nearestSlot(String(p.color), L.cols)); return; }
   const cols = []; S.slots = S.parts.map(p => { const c = (p.geo.attributes.color ? '#vc' : String(p.color)).toLowerCase(); let k = cols.indexOf(c); if (k < 0) { cols.push(c); k = cols.length - 1; } return k + 1; });
 }
 const hudSize = () => new THREE.Box3().setFromObject(Viewer.group).getSize(new THREE.Vector3());
@@ -184,7 +186,7 @@ function pauseGuide(parts) {
   return n ? h + '</table>Descarga el STL completo (todas las piezas juntas).<br>' : '';
 }
 function fillPrinterSelects() { const o = Object.entries(PRINTERS).map(([k, p]) => `<option value="${k}"${k === Settings.printer ? ' selected' : ''}>${p.name}</option>`).join(''); $('#hudPrinter').innerHTML = o; $('#setPrinter').innerHTML = o; }
-$('#hudPrinter').addEventListener('change', e => { Settings.printer = e.target.value; saveSettings(); fillPrinterSelects(); Viewer.buildPlate(); if (S.parts.length) updateHud(hudSize()); toast(printer().name + ' · ' + printer().note); });
+$('#hudPrinter').addEventListener('change', e => { Settings.printer = e.target.value; saveSettings(); fillPrinterSelects(); Viewer.buildPlate(); if (S.parts.length) updateHud(hudSize()); renderLoadedSwatches(); toast(printer().name + ' · ' + printer().note); });
 $('#btn3mf').addEventListener('click', () => {
   if (!S.parts.length) return toast('No hay modelo para descargar', true);
   download(new Blob([threeMF(S.parts, S.slots, S.tool.name)], { type: 'model/3mf' }), fname() + '.3mf');
@@ -194,7 +196,7 @@ $('#btnStl').addEventListener('click', () => { if (!S.parts.length) return toast
 $('#btnZip').addEventListener('click', () => { const files = {}; if (S.out.zip) for (const [k, g] of Object.entries(S.out.zip)) files[k] = new Uint8Array(stlBuffer([g])); else S.parts.forEach((p, i) => files[`${String(i + 1).padStart(2, '0')}_${slug(p.name)}.stl`] = new Uint8Array(stlBuffer([p.geo]))); download(new Blob([zipSync(files, { level: 6 })], { type: 'application/zip' }), fname() + '_piezas.zip'); toast('ZIP con piezas descargado ✔'); });
 $('#btnFit').addEventListener('click', () => Viewer.fit());
 $('#btnShot').addEventListener('click', () => { const a = document.createElement('a'); a.href = Viewer.shot(); a.download = fname() + '.png'; a.click(); });
-$('#btnQuote').addEventListener('click', () => { if (S.vol) { const q = Object.assign(quoteDefaults(), store.get('quote') || {}); q.grams = Math.max(1, Math.round(S.vol * Settings.density * q.fill / 100)); q.name = S.tool.name; store.set('quote', q); } location.hash = '#/quote'; });
+$('#btnQuote').addEventListener('click', () => { const e = estimate(); if (e) { const q = Object.assign(quoteDefaults(), store.get('quote') || {}), pp = printProfile(); q.grams = Math.max(1, Math.round(e.grams)); q.hours = Math.floor(e.hours); q.mins = Math.round((e.hours % 1) * 60); q.watts = pp.watts; q.name = S.tool.name; store.set('quote', q); } location.hash = '#/quote'; });
 
 /* ---------- Ajustes ---------- */
 function applyBrand() { $('#brandName').textContent = Settings.brand; document.title = Settings.brand + ' · Estudio de modelos'; }
@@ -211,6 +213,7 @@ $('#setSave').addEventListener('click', () => {
 function quoteDefaults() { return { name: 'Pedido', grams: 50, hours: 3, mins: 0, qty: 1, kgPrice: 20, watts: 150, kwh: 0.15, printer: 600, life: 5000, maint: 5, fail: 10, labor: 15, rate: 10, post: 0, pack: 0.5, margin: 60, tax: 0, fill: 45, gph: 18 }; }
 function renderQuote() {
   const q = Object.assign(quoteDefaults(), store.get('quote') || {}), cur = Settings.currency;
+  const pp = printProfile(), PF = (k, label, step, suf) => `<div class="fld"><label class="l">${label} <em>${suf}</em></label><input type="number" data-pp="${k}" step="${step}" value="${pp[k]}"></div>`;
   const F = (k, label, step = 1, suf = '') => `<div class="fld"><label class="l">${label}${suf ? ` <em>${suf}</em>` : ''}</label><input type="number" data-q="${k}" step="${step}" value="${q[k]}"></div>`;
   $('#quote').innerHTML = `
   <div class="hero"><div><h1>Cotizador de impresión</h1><p>Calcula el costo real de cada pieza y un precio de venta sugerido. Tus valores se guardan en este navegador.</p></div></div>
@@ -225,6 +228,10 @@ function renderQuote() {
           <label class="drop" id="qstl"><span>📐</span><div><b>Elegir STL</b>Calcula volumen, gramos y tiempo aproximados</div><input type="file" accept=".stl" hidden></label>
           <p class="note" id="qstlInfo"></p>
         </details>
+      </div>
+      <div class="box" style="margin-top:18px"><h3>Perfil de tu impresora · ${esc(printer().name)}</h3><p class="sub">Se usa para estimar tiempo, purga y precio en cada herramienta. Valores aproximados: ajústalos con lo que ves en tu laminador.</p>
+        <div class="two">${PF('gph', 'Velocidad media', 1, 'g/hora')}${PF('watts', 'Consumo medio', 5, 'W')}</div>
+        ${printer().colors > 1 ? `<div class="two">${PF('swap', 'Tiempo por cambio de color', 1, 'segundos')}${PF('purge', 'Purga por cambio', 0.05, 'g')}</div>` : ''}
       </div>
       <div class="box" style="margin-top:18px"><h3>Costos de tu taller</h3><p class="sub">Configúralos una vez.</p>
         <div class="three">${F('kgPrice', 'Filamento', 0.5, cur + '/kg')}${F('watts', 'Consumo impresora', 5, 'W')}${F('kwh', 'Electricidad', 0.01, cur + '/kWh')}</div>
@@ -259,7 +266,7 @@ function renderQuote() {
     $('#qorder').onclick = () => { addOrderFromQuote(q, n, final); };
     $('#qcopy').onclick = () => { navigator.clipboard.writeText(`${Settings.brand} — Presupuesto\n${q.name}\nCantidad: ${n}\nPrecio por unidad: ${m(final)}\nTotal: ${m(final * n)}`).then(() => toast('Presupuesto copiado')); };
   };
-  $('#quote').oninput = (e => { const k = e.target.dataset.q; if (!k) return; q[k] = e.target.type === 'number' ? +e.target.value : e.target.value; store.set('quote', q); calc(); });
+  $('#quote').oninput = (e => { const kp = e.target.dataset.pp; if (kp) { const all = store.get('printProf') || {}; all[Settings.printer] = { ...(all[Settings.printer] || {}), [kp]: +e.target.value }; store.set('printProf', all); return; } const k = e.target.dataset.q; if (!k) return; q[k] = e.target.type === 'number' ? +e.target.value : e.target.value; store.set('quote', q); calc(); });
   const qs = $('#qstl'), qi = qs.querySelector('input');
   qi.addEventListener('change', async () => {
     const f = qi.files[0]; if (!f) return; const g = parseSTL(await f.arrayBuffer()); const vol = Math.abs(signedVolume(g)) / 1000;
