@@ -417,7 +417,7 @@ const Viewer = {
   init(el) {
     this.el = el;
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    r.setPixelRatio(Math.min(devicePixelRatio, 2)); el.appendChild(r.domElement);
+    r.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 860 ? 1.5 : 2)); el.appendChild(r.domElement);
     const s = this.scene = new THREE.Scene(); s.background = new THREE.Color(0xeef1f6);
     const cam = this.camera = new THREE.PerspectiveCamera(38, 1, 0.5, 8000); cam.up.set(0, 0, 1); cam.position.set(140, -220, 160);
     this.controls = new OrbitControls(cam, r.domElement); this.controls.enableDamping = true; this.controls.dampingFactor = 0.12;

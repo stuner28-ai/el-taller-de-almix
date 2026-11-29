@@ -181,6 +181,46 @@ body.dark .card .go{border-color:var(--ink)}body.dark .pill.warn{background:#3a1
   .qgrid{grid-template-columns:1fr}
   header nav .navbtn{padding:8px 8px}
 }
+
+/* ===== Celular ===== */
+@media (max-width:860px){
+  header.top{padding:8px 10px;gap:8px}
+  .brand{font-size:15px;gap:8px}.brand small{display:none}.brand .logo{width:30px;height:30px;font-size:15px}
+  header nav{gap:2px;overflow-x:auto;scrollbar-width:none;flex:1;justify-content:flex-end}header nav::-webkit-scrollbar{display:none}
+  .navbtn{padding:7px 8px;font-size:13px;white-space:nowrap}.hsel{padding:5px 4px}
+  #hub,#quote,.page{padding:16px 12px 90px}
+  .hero{gap:10px}.hero h1{font-size:23px}.hero p{font-size:13px}.search{min-width:0;width:100%}
+  .chips{flex-wrap:nowrap;overflow-x:auto;margin:4px -12px 14px;padding:0 12px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}.chip{white-space:nowrap;padding:6px 12px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .card .art{height:105px}.card .art .emo{font-size:44px}.card .body{padding:10px 11px 12px}.card h3{font-size:13px}
+  .card p{font-size:11.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.card .go{display:none}
+  #tool{display:flex;flex-direction:column;height:auto}
+  .stage{height:auto;overflow:visible;order:-1}
+  #viewer{position:relative;height:52vh}
+  .hud-top{top:8px;left:8px;right:8px;gap:5px}
+  .hud-top .pill{font-size:10.5px;padding:5px 8px}.hud-top .pill b{font-size:11px}
+  #warn:not(.over-bed),#hudPrinter,#btnLoaded,#realColWrap,#btnFit,.layersim{display:none!important}
+  #btnShot{padding:5px 8px}
+  .hud-bottom{position:static;padding:10px 12px 0;background:var(--bg);flex-direction:column;align-items:stretch}
+  .parts,.extra{max-width:none;max-height:none;min-width:0}
+  .actions{position:fixed;left:0;right:0;bottom:0;z-index:35;margin:0;background:var(--card);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom));flex-wrap:nowrap;overflow-x:auto;gap:6px;box-shadow:0 -6px 20px rgba(0,0,0,.08)}
+  .actions .btn{padding:9px 11px;font-size:13px;flex:none}
+  .busy,.empty{height:52vh;bottom:auto}
+  .panel{border-right:0;overflow:visible}.panel-head{position:static;padding:12px 14px}
+  .toolref-wrap{margin:8px 14px 0}.toolref-wrap img{height:110px}
+  .pbar{padding:8px 14px}#params{padding:4px 14px 100px}
+  .fld input[type=text],.fld textarea,.fld select,.fld input[type=number],dialog input,dialog select,dialog textarea{font-size:16px}
+  .rng input[type=range]{height:28px}.seg button{padding:9px 4px}
+  .cards4{grid-template-columns:repeat(2,1fr);gap:8px}.stat b{font-size:17px}
+  .toolbar .search{width:100%}
+  dialog{width:96vw}dialog .db{max-height:68vh;overflow:auto}
+  .qgrid{grid-template-columns:1fr!important}
+  #qres{position:static!important}
+}
+body.tool-open{padding-bottom:0}
+@media (max-width:860px){ header nav{justify-content:flex-start} #btnOrder{order:-4} #btn3mf{order:-3} #btnStl{order:-2} #btnSvg{order:-1} }
+@media (max-width:520px){ #brandName{display:none} .brand .logo{flex:none} }
+@media (max-width:860px){ .hero > div[style]{flex-wrap:wrap;width:100%} .hero > div[style] .btn{flex:1 1 auto;justify-content:center} }
 </style>
 </head>
 <body>
@@ -273,6 +313,7 @@ body.dark .card .go{border-color:var(--ink)}body.dark .pill.warn{background:#3a1
   <section id="spools" class="page hidden"></section>
   <section id="stats" class="page hidden"></section>
   <section id="plan" class="page hidden"></section>
+  <section id="medir" class="page hidden"></section>
 </main>
 <div id="toast"></div>
 <dialog id="formDlg"><form method="dialog"><div class="dh" id="formTitle"></div><div class="db" id="formBody"></div><div class="df"><button class="btn ghost" value="cancel" formnovalidate>Cancelar</button><button class="btn acc" value="ok">Guardar</button></div></form></dialog>
@@ -713,7 +754,7 @@ const Viewer = {
   init(el) {
     this.el = el;
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    r.setPixelRatio(Math.min(devicePixelRatio, 2)); el.appendChild(r.domElement);
+    r.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 860 ? 1.5 : 2)); el.appendChild(r.domElement);
     const s = this.scene = new THREE.Scene(); s.background = new THREE.Color(0xeef1f6);
     const cam = this.camera = new THREE.PerspectiveCamera(38, 1, 0.5, 8000); cam.up.set(0, 0, 1); cam.position.set(140, -220, 160);
     this.controls = new OrbitControls(cam, r.domElement); this.controls.enableDamping = true; this.controls.dampingFactor = 0.12;
@@ -2644,6 +2685,214 @@ tool({
   }
 });
 
+/* ============================== HERRAMIENTAS (4) ============================== */
+/* Permuta ejes de una geometría dibujada en el plano (y,z) y extruida en x */
+const YZ_TO_X = () => new THREE.Matrix4().set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1);
+function sideExtrude(pts, width, x0 = 0) { const g = extrude([polyShape(pts)], 0, width, 4); g.applyMatrix4(YZ_TO_X()); g.translate(x0, 0, 0); return g; }
+/* Texto vertical pegado a una cara frontal (mirando hacia -y) */
+async function frontText(text, fam, size, depth, cx, yFace, cz) { const g = await textGeo(text, fam, size, -0.3, depth + 0.3); if (!g) return null; g.rotateX(Math.PI / 2); g.translate(cx, yFace, cz); return g; }
+
+/* ---------- TROFEO ---------- */
+tool({
+  id: 'trofeo', name: 'Trofeos personalizados', cat: 'juegos', emo: '🏆', grad: ['#fff1a8', '#c9962b'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Trofeo con base escalonada, columna y copa, estrella o adorno arriba, y placa con texto al frente.',
+  params: [
+    P.sel('cima', 'Figura de arriba', 'copa', [['copa', 'Copa'], ['estrella', 'Estrella'], ['adorno', 'Adorno a elección'], ['texto', 'Número o texto']]),
+    P.sel('adorno', 'Adorno', 'corazon', ORN_OPTS.filter(o => o[0] !== 'ninguno'), { if: p => p.cima === 'adorno' }), ADIMG(),
+    P.text('cimaTxt', 'Número o texto de arriba', '1°', { if: p => p.cima === 'texto' }),
+    P.text('placa', 'Texto de la placa', 'CAMPEÓN 2026'), P.font('font', 'Tipografía', 'Bebas Neue'),
+    P.num('alto', 'Alto total (mm)', 150, 80, 250, 1), P.num('ancho', 'Ancho de la base (mm)', 70, 40, 140, 1),
+    P.seg('columna', 'Columna', 'redonda', [['redonda', 'Redonda'], ['cuadrada', 'Cuadrada'], ['hexagonal', 'Hexagonal']]),
+    P.hdr('Colores'), P.color('c1', 'Base', '#2b2d42'), P.color('c2', 'Columna y figura', '#e0b13a'), P.color('c3', 'Placa', '#ffffff'),
+  ],
+  async build(p) {
+    const W = p.ancho, h1 = 14, h2 = 10, rest = p.alto - h1 - h2, colH = rest * 0.45, topH = rest * 0.55, cr = W * 0.08;
+    const base = merge([extrude([rrShape(0, 0, W, W * 0.75, 4)], 0, h1, 8), extrude([rrShape(0, 0, W * 0.72, W * 0.54, 3)], h1 - 0.01, h2, 8)]);
+    const z0 = h1 + h2 - 0.01, sides = { redonda: 40, cuadrada: 4, hexagonal: 6 }[p.columna];
+    const col = sides === 40 ? extrude([circleShape(0, 0, cr)], z0, colH, 40) : extrude([polyShape(Array.from({ length: sides }, (_, k) => [cr * 1.2 * Math.cos(k * 2 * Math.PI / sides + Math.PI / 4), cr * 1.2 * Math.sin(k * 2 * Math.PI / sides + Math.PI / 4)]))], z0, colH);
+    const zt = z0 + colH - 0.5, geos = [col];
+    if (p.cima === 'copa') {
+      const R1 = topH * 0.42, prof = [[0, 0], [cr * 1.6, 0], [cr * 1.6, 3], [cr * 0.7, 8], [cr * 0.7, topH * 0.3], [R1 * 0.7, topH * 0.45], [R1, topH * 0.75], [R1 * 1.05, topH], [R1 * 1.05 - 2.2, topH], [R1 - 2.2, topH * 0.77], [R1 * 0.7 - 2.2, topH * 0.5], [0, topH * 0.38]].map(q => new THREE.Vector2(q[0], q[1]));
+      const g = new THREE.LatheGeometry(prof, 64); g.deleteAttribute('uv'); g.rotateX(Math.PI / 2); g.translate(0, 0, zt); fixOrientation(g); geos.push(g);
+      for (const sx of [-1, 1]) { const t = new THREE.TorusGeometry(topH * 0.13, 2.2, 10, 24, Math.PI); t.deleteAttribute('uv'); t.rotateX(Math.PI / 2); t.rotateY(sx * Math.PI / 2); t.translate(sx * R1 * 0.95, 0, zt + topH * 0.62); geos.push(t); }
+    } else {
+      const s = topH * 0.9, px = 6, n = Math.ceil(s * 1.4 * px), f = drawField(n, n, x => {
+        if (p.cima === 'estrella') { starPath(x, n / 2, n / 2, s * px * 0.5, s * px * 0.22); x.fill(); }
+        else if (p.cima === 'adorno') ORNAMENTS[p.adorno][1](x, n / 2, n / 2, s * px);
+        else drawText(x, p.cimaTxt || '1', p.font, s * px * 0.85, n / 2, n / 2);
+      });
+      const g = R.geo(f, n, n, px, -4, 8); if (g) { g.translate(-n / 2 / px, -n / 2 / px, 0); g.rotateX(Math.PI / 2); g.computeBoundingBox(); g.translate(0, 0, zt - g.boundingBox.min.z - 2); geos.push(g); }
+    }
+    const parts = [part('Base', base, p.c1), part('Columna y figura', merge(geos), p.c2)];
+    if (p.placa.trim()) { await ensureFont(p.font); const pw = W * 0.85; const pl = merge([extrude([rrShape(0, 0, pw, h1 - 4, 1.5)], -0.01, 1.2, 4)]); pl.rotateX(Math.PI / 2); pl.translate(0, -W * 0.375 + 0.01, h1 / 2); const tg = await frontText(p.placa, p.font, Math.min(h1 - 6, fitText(p.placa, p.font, pw - 6, h1 - 6)), 0.8, 0, -W * 0.375 - 1.2, h1 / 2); parts.push(part('Placa', merge([pl, tg]), p.c3)); }
+    return { parts, note: 'Imprime base, columna y figura por separado si tu impresora es de un color, y pégalas. La copa necesita soportes en árbol.' };
+  }
+});
+
+/* ---------- SOPORTE PARA CELULAR / TABLET ---------- */
+tool({
+  id: 'soporte', name: 'Soporte para celular o tablet', cat: 'org', emo: '📱', grad: ['#d9e7ff', '#5b7bd5'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Soporte inclinado a medida con ranura para el grosor de tu equipo, hueco para el cable y nombre al frente.',
+  params: [
+    P.seg('equipo', 'Equipo', 'celular', [['celular', 'Celular'], ['tablet', 'Tablet']]),
+    P.num('ancho', 'Ancho (mm)', 70, 30, 200, 1), P.num('angulo', 'Inclinación (°)', 65, 45, 80, 1), P.num('grosorEq', 'Grosor del equipo con funda (mm)', 11, 5, 25, 0.5),
+    P.chk('cable', 'Hueco para el cable de carga', true),
+    P.text('texto', 'Texto al frente', 'Almix'), P.font('font', 'Tipografía', 'Righteous'),
+    P.hdr('Colores'), P.color('c1', 'Soporte', '#3a86ff'), P.color('c2', 'Texto', '#ffffff'),
+  ],
+  async build(p) {
+    const tab = p.equipo === 'tablet', L = tab ? 110 : 80, H = tab ? 120 : 95, lip = tab ? 16 : 14, t = 5, g = p.grosorEq + 0.6, a = (90 - p.angulo) * Math.PI / 180, W = p.ancho;
+    const bx = 5 + g, ex = bx + Math.sin(a) * H, ez = 5 + Math.cos(a) * H, nx = Math.cos(a) * t, nz = -Math.sin(a) * t;
+    const profs = [[[0, 0], [L, 0], [L, 5], [0, 5]], [[0, 0], [5, 0], [5, lip], [0, lip]], [[bx, 2], [bx + nx, 2 + nz + 3], [ex + nx, ez + nz], [ex, ez]], [[bx + H * 0.45 * Math.sin(a) + nx, 5 + H * 0.45 * Math.cos(a)], [L, 2], [L, 5], [bx + H * 0.45 * Math.sin(a) + nx + 3, 5 + H * 0.45 * Math.cos(a) + 3]]];
+    const geos = [];
+    for (const pr of profs) { const pts = pr.map(([y, z]) => [y - L / 2, z]); if (p.cable && pr === profs[1]) { const half = (W - 14) / 2; geos.push(sideExtrude(pts, half, -W / 2), sideExtrude(pts, half, 7)); } else geos.push(sideExtrude(pts, W, -W / 2)); }
+    const parts = [part('Soporte', merge(geos), p.c1)];
+    if (p.texto.trim()) { await ensureFont(p.font); const tg = await frontText(p.texto, p.font, Math.min(lip - 5, fitText(p.texto, p.font, p.cable ? (W - 18) / 2 : W - 8, lip - 5)), 0.8, p.cable ? -W / 4 - 3.5 : 0, -L / 2, lip / 2); if (tg) parts.push(part('Texto', tg, p.c2)); }
+    return { parts, note: 'Se imprime acostado de costado sin soportes si lo giras 90° en el laminador, o tal cual con soportes mínimos.' };
+  }
+});
+
+/* ---------- CARTEL DE LETRAS CON LUZ LED ---------- */
+tool({
+  id: 'neon', name: 'Cartel con luz LED', cat: 'luz', emo: '🌟', grad: ['#ff9de2', '#5b2a86'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Letras tipo canal con paredes y tapa difusora para poner tira LED adentro. Para locales, eventos y habitaciones.',
+  params: [
+    P.text('texto', 'Texto', 'Almix'), P.font('font', 'Tipografía', 'Pacifico'), P.num('tam', 'Tamaño de letra (mm)', 55, 30, 200, 1),
+    P.num('engrosar', 'Engrosar letras para la tira (mm)', 4, 0, 12, 0.5), P.num('pared', 'Pared (mm)', 1.6, 1, 3, 0.1), P.num('prof', 'Profundidad del canal (mm)', 18, 8, 40, 1),
+    P.seg('fondo', 'Fondo', 'placa', [['placa', 'Placa trasera'], ['letras', 'Solo letras']]), P.num('margen', 'Margen de la placa (mm)', 10, 3, 40, 1, { if: p => p.fondo === 'placa' }),
+    P.hdr('Colores'), P.color('c1', 'Paredes', '#222222'), P.color('c2', 'Tapa difusora (blanco o natural)', '#fff6fb'), P.color('c3', 'Placa trasera', '#111111', { if: p => p.fondo === 'placa' }),
+  ],
+  async build(p) {
+    if (!p.texto.trim()) throw new Error('Escribe un texto'); await ensureFont(p.font);
+    const m = measureText(p.texto, p.font, 100), Wmm = m.w / 100 * p.tam + 2 * (p.engrosar + p.margen + 10), Hmm = m.h / 100 * p.tam + 2 * (p.engrosar + p.margen + 10), pxmm = clamp(Math.sqrt(3e6 / (Wmm * Hmm)), 2, 8);
+    const w = Math.ceil(Wmm * pxmm), h = Math.ceil(Hmm * pxmm), txt = drawField(w, h, x => drawText(x, p.texto, p.font, p.tam * pxmm, w / 2, h / 2));
+    const inner = p.engrosar > 0 ? R.dilate(R.bin(txt), w, h, p.engrosar * pxmm) : txt, outer = R.dilate(R.bin(inner), w, h, p.pared * pxmm), wall = R.sub(outer, inner), back = 2.4;
+    const parts = [];
+    if (p.fondo === 'placa') { const bb = R.bbox(outer, w, h), mg = p.margen * pxmm; parts.push(part('Placa trasera', R.geo(drawField(w, h, x => { x.beginPath(); x.roundRect(bb.x0 - mg, bb.y0 - mg, bb.w + 2 * mg, bb.h + 2 * mg, 6 * pxmm); x.fill(); }), w, h, pxmm, 0, back), p.c3)); }
+    else parts.push(part('Fondo de las letras', R.geo(outer, w, h, pxmm, 0, back), p.c3 || p.c1));
+    parts.push(part('Paredes del canal', R.geo(wall, w, h, pxmm, back - 0.01, p.prof), p.c1));
+    const cap = R.geo(R.dilate(R.bin(inner), w, h, 0.5), w, h, pxmm, 0, 1.6); if (cap) { cap.translate(0, -(R.bbox(outer, w, h).h / pxmm) - 12 - (p.fondo === 'placa' ? 2 * p.margen : 0), 0); parts.push(part('Tapa difusora (imprimir aparte)', cap, p.c2)); }
+    return { parts, note: 'Imprime la tapa en PLA blanco o natural (2 capas) para que difunda la luz. Pega la tira LED en el fondo del canal y saca el cable por un agujero que perfores atrás.' };
+  }
+});
+
+/* ---------- RELOJ DE PARED ---------- */
+const ROMAN = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+tool({
+  id: 'reloj', name: 'Reloj de pared', cat: 'deco', emo: '🕰️', grad: ['#f5f0e6', '#8a6f4d'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Esfera de reloj personalizada con números, rayas o puntos, texto y agujero para la máquina de reloj estándar.',
+  params: [
+    P.sel('forma', 'Forma', 'circulo', [['circulo', 'Círculo'], ['hexagono', 'Hexágono'], ['cuadrado', 'Cuadrado redondeado'], ['insignia', 'Insignia ondulada']]),
+    P.num('diam', 'Diámetro (mm)', 200, 100, 300, 1), P.sel('marcas', 'Marcas de las horas', 'arabes', [['arabes', 'Números 1–12'], ['romanos', 'Números romanos'], ['cuartos', 'Solo 12, 3, 6, 9'], ['rayas', 'Rayas'], ['puntos', 'Puntos']]),
+    P.chk('minutos', 'Marcas de minutos', true), P.text('texto', 'Texto', 'El taller de Almix'), P.font('font', 'Tipografía', 'Montserrat'),
+    P.num('eje', 'Agujero para el eje (mm)', 8, 5, 12, 0.5), P.num('gbase', 'Grosor (mm)', 4, 2.5, 8, 0.5), P.num('rel', 'Relieve (mm)', 1.2, 0.4, 3, 0.1),
+    P.hdr('Colores'), P.color('c1', 'Esfera', '#f5f0e6'), P.color('c2', 'Números y marcas', '#2b2d42'),
+  ],
+  async build(p) {
+    await ensureFont(p.font); const D = p.diam, pxmm = clamp(Math.sqrt(3e6 / (D * D)), 3, 8), n = Math.ceil((D + 4) * pxmm), c = n / 2, R0 = D / 2 * pxmm;
+    const face = drawField(n, n, x => { if (p.forma === 'cuadrado') { x.beginPath(); x.roundRect(c - R0, c - R0, 2 * R0, 2 * R0, R0 * 0.18); x.fill(); } else medalShape(x, p.forma, c, c, R0); });
+    const hole = drawField(n, n, x => { x.beginPath(); x.arc(c, c, (p.eje / 2 + 0.2) * pxmm, 0, 7); x.fill(); });
+    const top = drawField(n, n, x => {
+      const rN = R0 * 0.78, fs = R0 * 0.16;
+      for (let k = 0; k < 12; k++) { const a = -Math.PI / 2 + k * Math.PI / 6, X = c + Math.cos(a) * rN, Y = c + Math.sin(a) * rN;
+        if (p.marcas === 'rayas') { x.save(); x.translate(c + Math.cos(a) * R0 * 0.82, c + Math.sin(a) * R0 * 0.82); x.rotate(a); x.fillRect(-R0 * 0.07, -R0 * (k % 3 ? 0.012 : 0.022), R0 * 0.14, R0 * (k % 3 ? 0.024 : 0.044)); x.restore(); }
+        else if (p.marcas === 'puntos') { x.beginPath(); x.arc(c + Math.cos(a) * R0 * 0.82, c + Math.sin(a) * R0 * 0.82, R0 * (k % 3 ? 0.025 : 0.045), 0, 7); x.fill(); }
+        else if (p.marcas !== 'cuartos' || k % 3 === 0) drawText(x, p.marcas === 'romanos' ? ROMAN[k] : String(k || 12), p.font, fs * (p.marcas === 'romanos' ? 0.8 : 1), X, Y); }
+      if (p.minutos) for (let k = 0; k < 60; k++) if (k % 5) { const a = k * Math.PI / 30; x.beginPath(); x.arc(c + Math.cos(a) * R0 * 0.93, c + Math.sin(a) * R0 * 0.93, Math.max(R0 * 0.008, 1.2 * pxmm / 2), 0, 7); x.fill(); }
+      if (p.texto.trim()) drawText(x, p.texto, p.font, Math.min(R0 * 0.09, fitText(p.texto, p.font, D * 0.5, D * 0.08) * pxmm), c, c + R0 * 0.4);
+    });
+    return { parts: [part('Esfera', R.geo(R.sub(face, hole), n, n, pxmm, 0, p.gbase), p.c1), part('Números y marcas', R.geo(R.sub(R.inter(top, face), R.dilate(R.bin(hole), n, n, 4 * pxmm)), n, n, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 2 }), p.c2)], note: `Usa una máquina de reloj de eje largo (agujero de ${p.eje} mm, esfera de ${p.gbase} mm de grosor). Si no entra en tu cama, baja el diámetro.` };
+  }
+});
+
+/* ---------- ROMPECABEZAS DE FOTO ---------- */
+tool({
+  id: 'fotopuzzle', name: 'Rompecabezas de foto', cat: 'juegos', emo: '🧩', grad: ['#ffe0c2', '#d1683c'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Tu foto en piezas de rompecabezas encastrables: como litofanía (se ve a contraluz) o con la foto en relieve.',
+  params: [
+    P.img('img', 'Foto', 'scene'), P.seg('estilo', 'Estilo', 'lito', [['lito', 'Litofanía (a contraluz)'], ['relieve', 'Relieve']]),
+    P.num('ancho', 'Ancho (mm)', 150, 60, 250, 1), P.num('cols', 'Columnas', 4, 2, 10, 1), P.num('filas', 'Filas', 3, 2, 10, 1), P.num('seed', 'Variación de cortes', 5, 1, 999, 1),
+    P.num('tmin', 'Grosor mínimo (mm)', 1, 0.6, 3, 0.1), P.num('tmax', 'Grosor máximo (mm)', 3.2, 1.5, 6, 0.1), P.chk('separar', 'Mostrar piezas separadas', true), P.chk('luz', 'Vista con luz', true, { if: p => p.estilo === 'lito' }),
+    P.hdr('Colores'), P.color('c1', 'Piezas A', '#f4efe6'), P.color('c2', 'Piezas B', '#eae2d3'),
+  ],
+  async build(p) {
+    if (!p.img) throw new Error('Sube una foto');
+    const res = 0.3, nu = Math.round(p.ancho / res) + 1, nv = Math.round((nu - 1) * p.img.height / p.img.width) + 1, cw = nu - 1, ch = nv - 1;
+    const g = adjustGray(imageGray(p.img, nu, nv), { contrast: 1.1 }), lito = p.estilo === 'lito';
+    const Z = k => { const j = Math.floor(k / nu), i = k % nu, v = g[(nv - 1 - j) * nu + i]; return lito ? p.tmin + (1 - v) * (p.tmax - p.tmin) : p.tmin + v * (p.tmax - p.tmin); };
+    const C = p.cols, F = p.filas, pw = cw / C, ph = ch / F, r = rng(p.seed), vS = [], hS = [];
+    for (let f = 0; f < F; f++) for (let c = 0; c < C - 1; c++) vS.push(r() < 0.5 ? 1 : -1); for (let f = 0; f < F - 1; f++) for (let c = 0; c < C; c++) hS.push(r() < 0.5 ? 1 : -1);
+    const A = [], B = [], col = lito && p.luz ? k => lightCol(Z(k), p.tmin, p.tmax) : null;
+    for (let f = 0; f < F; f++) for (let c = 0; c < C; c++) {
+      const x0 = c * pw, y0 = f * ph, x1 = x0 + pw, y1 = y0 + ph, sT = f > 0 ? -hS[(f - 1) * C + c] : 0, sB = f < F - 1 ? hS[f * C + c] : 0, sL = c > 0 ? -vS[f * (C - 1) + c - 1] : 0, sR = c < C - 1 ? vS[f * (C - 1) + c] : 0;
+      const [cv, x] = R.canvas(cw, ch); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(x0, y0); jigsawEdge(x, [x0, y0], [x1, y0], sT); jigsawEdge(x, [x1, y0], [x1, y1], sR); jigsawEdge(x, [x1, y1], [x0, y1], sB); jigsawEdge(x, [x0, y1], [x0, y0], sL); x.closePath(); x.fill(); x.strokeStyle = '#000'; x.lineWidth = Math.max(1, 0.35 / res); x.stroke();
+      const fd = R.field(x), mask = new Uint8Array(cw * ch); for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) mask[j * cw + i] = fd[(ch - 1 - j) * cw + i] > 0.5 ? 1 : 0;
+      const geo = maskedHeightSolid(mask, nu, nv, res, Z, null, col); if (!geo) continue; if (p.separar) geo.translate(c * 5, -f * 5, 0); ((c + f) % 2 ? B : A).push(geo);
+    }
+    const mg = list => col ? mergeColored(list) : merge(list);
+    return { parts: [part('Piezas A', mg(A), p.c1, { smooth: true, unlit: !!col }), part('Piezas B', mg(B), p.c2, { smooth: true, unlit: !!col })], note: lito ? 'Imprime en blanco al 100 % de relleno con la cara lisa sobre la cama. Arma el rompecabezas sobre una ventana o caja de luz.' : 'Imprime con capa fina para ver más detalle.' };
+  }
+});
+
+/* ---------- PORTARRETRATOS CON CAJA DE LUZ ---------- */
+tool({
+  id: 'litobox', name: 'Portarretratos con luz', cat: 'luz', emo: '🖼️', grad: ['#fff4d6', '#d9a441'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Litofanía de tu foto que encastra sobre una caja con lugar para una luz LED a pilas o USB.',
+  params: [
+    P.img('img', 'Foto', 'scene'), P.num('ancho', 'Ancho de la foto (mm)', 120, 60, 200, 1),
+    P.num('tmin', 'Grosor mínimo (mm)', 0.8, 0.4, 2, 0.1), P.num('tmax', 'Grosor máximo (mm)', 3, 1.5, 5, 0.1), P.num('altoCaja', 'Alto de la caja (mm)', 28, 18, 60, 1),
+    P.text('texto', 'Texto en la caja', 'Nuestro lugar'), P.font('font', 'Tipografía', 'Dancing Script'), P.chk('luz', 'Vista con luz', true),
+    P.hdr('Colores'), P.color('c1', 'Caja', '#3b2f2a'), P.color('c2', 'Texto', '#f2d38b'),
+  ],
+  async build(p) {
+    const lt = TOOLS.find(t => t.id === 'litofania');
+    const o = await lt.build({ img: p.img, forma: 'plana', silueta: 'rect', ancho: p.ancho, tmin: p.tmin, tmax: p.tmax, marco: 3, res: '0.3', brillo: 0, contraste: 1.1, suave: 0, invertir: false, luz: p.luz, soporte: false });
+    const lit = o.parts[0]; lit.geo.computeBoundingBox(); const bb = lit.geo.boundingBox, W = p.ancho + 14, D = 34, H = p.altoCaja, w = 2.4, g = p.tmax + 0.5;
+    lit.geo.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, H - 4 - bb.min.z);
+    const ring = rrShape(0, 0, W, D, 4); ring.holes.push(rrHole(0, 0, W - 2 * w, D - 2 * w, 2));
+    const top = rrShape(0, 0, W, D, 4); top.holes.push(rrHole(0, 0, p.ancho + 1, g, 0.3));
+    const box = merge([extrude([ring], 0, H - 2.4, 8), extrude([top], H - 2.4 - 0.01, 2.4, 8)]);
+    const parts = [part('Litofanía', lit.geo, '#f4efe6', { smooth: true, unlit: p.luz }), part('Caja (abierta abajo)', box, p.c1)];
+    if (p.texto.trim()) { await ensureFont(p.font); const tg = await frontText(p.texto, p.font, Math.min(H * 0.45, fitText(p.texto, p.font, W - 16, H * 0.5)), 0.8, 0, -D / 2, H * 0.45); if (tg) parts.push(part('Texto', tg, p.c2)); }
+    return { parts, note: 'La caja queda abierta abajo: mete una luz LED a pilas o un "puck" USB y apoya la caja encima. La litofanía encastra en la ranura de arriba.' };
+  }
+});
+
+/* ---------- RECUERDOS PARA EVENTOS ---------- */
+tool({
+  id: 'recuerdos', name: 'Recuerdos para eventos', cat: 'negocio', emo: '🎉', grad: ['#ffd3e8', '#b05c8a'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Souvenirs en lote para bodas, 15 años, bautismos y cumpleaños: un nombre por pieza más la frase del evento.',
+  params: [
+    P.area('nombres', 'Invitados (uno por línea)', 'Sofía\nMateo\nValentina\nLucas\nEmma\nBenjamín'), P.text('evento', 'Frase del evento', 'Boda Ana & Luis · 12.10.26'),
+    P.font('font', 'Tipografía del nombre', 'Pacifico'), P.font('font2', 'Tipografía de la frase', 'Poppins'), P.num('tam', 'Tamaño del nombre (mm)', 13, 6, 30, 0.5),
+    P.sel('adorno', 'Adorno', 'corazon', ORN_OPTS), P.sel('formaBase', 'Forma', 'redondeado', BASE_SHAPES), P.seg('uso', 'Uso', 'llavero', [['llavero', 'Llavero'], ['iman', 'Imán / marcasitio'], ['tarjeta', 'Tarjeta de mesa']]),
+    P.num('gbase', 'Grosor (mm)', 3, 1.6, 6, 0.2), P.num('rel', 'Relieve (mm)', 1, 0.4, 3, 0.1),
+    P.hdr('Colores'), P.color('c1', 'Base', '#ffffff'), P.color('c2', 'Texto', '#b05c8a'),
+  ],
+  async build(p) {
+    const names = p.nombres.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 60); if (!names.length) throw new Error('Escribe al menos un invitado');
+    await ensureFont(p.font); await ensureFont(p.font2);
+    const bases = [], tops = [], zip = {}, P0 = printer().bed[0] - 10; let X = 0, Y = 0, rowH = 0;
+    for (let i = 0; i < names.length; i++) {
+      const n = names[i], mN = measureText(n, p.font, 100), es = p.tam * 0.42, mE = measureText(p.evento || ' ', p.font2, 100);
+      const Wmm = Math.max(mN.w / 100 * p.tam, mE.w / 100 * es) + p.tam * 3.5 + 20, Hmm = mN.h / 100 * p.tam + es * 2 + p.tam * 1.5 + 20, pxmm = clamp(Math.sqrt(1.2e6 / (Wmm * Hmm)), 4, 10), w = Math.ceil(Wmm * pxmm), h = Math.ceil(Hmm * pxmm);
+      const [c, x] = R.canvas(w, h); drawText(x, n, p.font, p.tam * pxmm, w / 2, h / 2 - es * 0.6 * pxmm); if (p.adorno !== 'ninguno') drawOrnament(x, p.adorno, 'izquierda', p.tam * 0.9 * pxmm);
+      if (p.evento.trim()) { const b0 = R.bbox(R.field(x), w, h); drawText(x, p.evento, p.font2, es * pxmm, w / 2, b0.y1 + es * 1.1 * pxmm); }
+      const top = R.field(x), bb = R.bbox(top, w, h); let base = p.formaBase === 'contorno' ? R.dilate(R.bin(top), w, h, 2.5 * pxmm) : drawField(w, h, xx => drawBaseShape(xx, p.formaBase, bb, 3 * pxmm, 3 * pxmm));
+      if (p.uso === 'llavero') { const b2 = R.bbox(base, w, h), ring = drawField(w, h, xx => { xx.beginPath(); xx.arc(b2.x0 + 1.5 * pxmm, b2.y0 + 1.5 * pxmm, 4.6 * pxmm, 0, 7); xx.fill(); }), hole = drawField(w, h, xx => { xx.beginPath(); xx.arc(b2.x0 + 1.5 * pxmm, b2.y0 + 1.5 * pxmm, 2.2 * pxmm, 0, 7); xx.fill(); }); base = R.sub(R.union(base, ring), hole); }
+      const gB = R.geo(base, w, h, pxmm, 0, p.gbase), gT = R.geo(R.inter(top, base), w, h, pxmm, p.gbase - 0.01, p.rel + 0.01);
+      if (p.uso === 'tarjeta') { for (const g of [gB, gT]) { g.rotateX(Math.PI / 2 - 0.26); } }
+      const box = new THREE.Box3(); for (const g of [gB, gT]) { g.computeBoundingBox(); box.union(g.boundingBox); } const sz = box.getSize(new THREE.Vector3());
+      if (X > 0 && X + sz.x > P0) { X = 0; Y -= rowH + 5; rowH = 0; }
+      for (const g of [gB, gT]) g.translate(X - box.min.x, Y - box.max.y, -box.min.z);
+      if (p.uso === 'tarjeta') { const ft = extrude([rrShape(X + sz.x / 2, Y - sz.y + 4, sz.x, 8, 2)], 0, 2.4); bases.push(ft); }
+      bases.push(gB); tops.push(gT); zip[`${String(i + 1).padStart(2, '0')}_${slug(n)}_base.stl`] = gB; zip[`${String(i + 1).padStart(2, '0')}_${slug(n)}_texto.stl`] = gT;
+      X += sz.x + 5; rowH = Math.max(rowH, sz.y);
+    }
+    return { parts: [part(`Bases (${names.length})`, merge(bases), p.c1), part(`Textos (${names.length})`, merge(tops), p.c2)], zip, note: `${names.length} recuerdos. El ZIP trae base y texto de cada invitado por separado.` };
+  }
+});
+
 /* ============================== INTERFAZ ============================== */
 const CATS = [['all', 'Todas'], ['luz', 'Litofanías y luz'], ['texto', 'Nombres y texto'], ['imagen', 'De imagen a 3D'], ['org', 'Organización'], ['deco', 'Hogar y deco'], ['juegos', 'Juegos'], ['negocio', 'Negocio']];
 tool({ id: 'cotizador', name: 'Cotizador de impresión', cat: 'negocio', emo: '💲', grad: ['#43e97b', '#1a8f5a'], desc: 'Calcula costo y precio de venta: filamento, luz, desgaste, mano de obra y margen.', link: 'quote' });
@@ -2664,7 +2913,7 @@ $('#q').addEventListener('input', renderHub);
 $('#grid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) location.hash = '#/' + (TOOLS.find(t => t.id === c.dataset.id).link || 'tool/' + c.dataset.id); });
 
 function show(view) {
-  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools', 'stats', 'plan']) $('#' + v).classList.toggle('hidden', v !== view);
+  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools', 'stats', 'plan', 'medir']) $('#' + v).classList.toggle('hidden', v !== view);
   document.querySelectorAll('.navbtn[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === view || (view === 'tool' && b.dataset.go === 'hub')));
   $('#ddBiz').classList.toggle('on', ['quote', 'orders', 'plan', 'stats', 'catalog', 'spools'].includes(view)); $('#dd').classList.remove('open');
 }
@@ -2680,7 +2929,7 @@ function route() {
   if (CUSTOMER && !h.startsWith('tool/')) { show('hub'); renderHub(); return; }
   if (h.startsWith('tool/')) { const t = TOOLS.find(x => x.id === h.slice(5)); if (t && !t.link) return openTool(t); }
   if (h === 'quote') { show('quote'); renderQuote(); return; }
-  if (['orders', 'catalog', 'spools', 'stats', 'plan'].includes(h)) { show(h); ({ orders: renderOrders, catalog: renderCatalog, spools: renderSpools, stats: renderStats, plan: renderPlan })[h](); window.scrollTo(0, 0); return; }
+  if (['orders', 'catalog', 'spools', 'stats', 'plan', 'medir'].includes(h)) { show(h); ({ orders: renderOrders, catalog: renderCatalog, spools: renderSpools, stats: renderStats, plan: renderPlan, medir: renderMedir })[h](); window.scrollTo(0, 0); return; }
   show('hub'); renderHub(); window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
@@ -2800,6 +3049,7 @@ function updateHud(sz) {
   $('#dims').innerHTML = `<b>${sz.x.toFixed(1)} × ${sz.y.toFixed(1)} × ${sz.z.toFixed(1)} mm</b> &nbsp;·&nbsp; ${vol.toFixed(1)} cm³ &nbsp;·&nbsp; ≈ ${Math.round(vol * Settings.density)} g sólido &nbsp;·&nbsp; ${(tris / 1000).toFixed(0)}k triángulos`;
   const PR = printer(), [BX, BY, BZ] = PR.bed, over = !((sz.x <= BX && sz.y <= BY) || (sz.x <= BY && sz.y <= BX)) || sz.z > BZ;
   $('#warn').classList.toggle('hidden', !over && !S.out.note);
+  $('#warn').classList.toggle('over-bed', !!over);
   $('#warn').innerHTML = over ? `⚠️ No cabe en la ${PR.name} (${BX} × ${BY} × ${BZ} mm). Reduce el tamaño o gíralo.` : (S.out.note ? 'ℹ️ ' + S.out.note : '');
   $('#warn').style.cssText = over ? '' : 'border-color:var(--line);background:rgba(255,255,255,.94);color:var(--ink);max-width:520px';
   assignSlots();
@@ -4075,6 +4325,43 @@ tool({
   }
 });
 $('#btnSvg').addEventListener('click', () => { if (!S.out?.svg) return; download(new Blob([S.out.svg], { type: 'image/svg+xml' }), fname() + '.svg'); toast('SVG descargado ✔'); });
+
+/* ============================== MEDIDOR CON OBJETO DE REFERENCIA ============================== */
+tool({ id: 'medidor', name: 'Medidor con foto', cat: 'negocio', emo: '📏', grad: ['#e0f7fa', '#26838f'], tags: ['Nuevo'], desc: 'Saca una foto del objeto con una moneda o tarjeta al lado y mide cualquier distancia en milímetros. Ideal para repuestos y encastres.', link: 'medir' });
+const REFS = [['85.6', 'Tarjeta de crédito/débito (85,6 mm de ancho)'], ['23.25', 'Moneda de 1 euro (23,25 mm)'], ['24.26', 'Moneda de 25 centavos USA (24,26 mm)'], ['210', 'Hoja A4 (210 mm de ancho)'], ['custom', 'Otro (escribir medida)']];
+const MD = { img: null, ref: [], pts: [], scale: 0, refMM: 85.6 };
+function renderMedir() {
+  $('#medir').innerHTML = `<div class="hero"><div><h1>Medidor con foto</h1><p>1) Sube una foto tomada desde arriba con una tarjeta o moneda al lado del objeto. 2) Toca los dos extremos de la referencia. 3) Toca pares de puntos para medir.</p></div></div>
+  <div class="qgrid" style="grid-template-columns:1fr 300px">
+    <div class="box" style="padding:10px"><canvas id="mdCv" style="width:100%;border-radius:10px;background:#eef1f6;touch-action:none;cursor:crosshair"></canvas></div>
+    <div class="box"><label class="drop" id="mdDrop"><span>📷</span><div><b>Elegir foto</b>Desde arriba, sin ángulo</div><input type="file" accept="image/*" hidden></label>
+      <div class="fld"><label class="l">Referencia</label><select id="mdRef">${REFS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>
+      <div class="fld hidden" id="mdCustomW"><label class="l">Medida real de la referencia (mm)</label><input type="number" id="mdCustom" value="50" step="0.1"></div>
+      <p class="note" id="mdStep"></p><div id="mdList"></div>
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost sm" id="mdUndo">↶ Deshacer</button><button class="btn ghost sm" id="mdClear">Borrar todo</button></div></div>
+  </div>`;
+  const cv = $('#mdCv'), x = cv.getContext('2d');
+  const draw = () => {
+    if (!MD.img) { cv.width = 800; cv.height = 500; x.fillStyle = '#9aa0b4'; x.font = '600 20px sans-serif'; x.textAlign = 'center'; x.fillText('Sube una foto para empezar', 400, 250); }
+    else { const s = Math.min(1, 1400 / Math.max(MD.img.width, MD.img.height)); cv.width = Math.round(MD.img.width * s); cv.height = Math.round(MD.img.height * s); MD.k = s; x.drawImage(MD.img, 0, 0, cv.width, cv.height); }
+    const lw = Math.max(2, cv.width / 400), seg = (a, b, col, label) => { x.strokeStyle = col; x.fillStyle = col; x.lineWidth = lw; x.beginPath(); x.moveTo(a[0] * MD.k, a[1] * MD.k); x.lineTo(b[0] * MD.k, b[1] * MD.k); x.stroke(); for (const q of [a, b]) { x.beginPath(); x.arc(q[0] * MD.k, q[1] * MD.k, lw * 2.5, 0, 7); x.fill(); } if (label) { const mx = (a[0] + b[0]) / 2 * MD.k, my = (a[1] + b[1]) / 2 * MD.k; x.font = `800 ${lw * 9}px sans-serif`; x.textAlign = 'center'; x.lineWidth = lw * 2.5; x.strokeStyle = '#fff'; x.strokeText(label, mx, my - lw * 4); x.fillText(label, mx, my - lw * 4); } };
+    const dot = (q, col) => { x.fillStyle = col; x.beginPath(); x.arc(q[0] * MD.k, q[1] * MD.k, lw * 2.5, 0, 7); x.fill(); };
+    if (MD.ref.length === 2) seg(MD.ref[0], MD.ref[1], '#ff6a3d', 'referencia'); else if (MD.ref.length === 1) dot(MD.ref[0], '#ff6a3d');
+    const ref = MD.ref.length === 2 ? Math.hypot(MD.ref[1][0] - MD.ref[0][0], MD.ref[1][1] - MD.ref[0][1]) : 0; MD.scale = ref ? MD.refMM / ref : 0;
+    const list = [];
+    for (let i = 0; i + 1 < MD.pts.length; i += 2) { const a = MD.pts[i], b = MD.pts[i + 1], mm = Math.hypot(b[0] - a[0], b[1] - a[1]) * MD.scale; seg(a, b, '#3a86ff', mm.toFixed(1) + ' mm'); list.push(mm); }
+    if (MD.pts.length % 2) dot(MD.pts[MD.pts.length - 1], '#3a86ff');
+    $('#mdStep').innerHTML = !MD.img ? '' : MD.ref.length < 2 ? `<b>Paso 2:</b> toca los dos extremos de la referencia (${MD.refMM} mm).` : '<b>Paso 3:</b> toca dos puntos para medir. Puedes medir varias veces.';
+    $('#mdList').innerHTML = list.length ? '<table class="tbl" style="box-shadow:none">' + list.map((v, i) => `<tr><td>Medida ${i + 1}</td><td style="text-align:right"><b>${v.toFixed(1)} mm</b></td></tr>`).join('') + '</table><p class="note">Precisión aproximada: depende de que la foto esté tomada de frente y la referencia esté a la misma altura que el objeto.</p>' : '';
+  };
+  cv.addEventListener('pointerdown', e => { if (!MD.img) return; const r = cv.getBoundingClientRect(), q = [(e.clientX - r.left) / r.width * cv.width / MD.k, (e.clientY - r.top) / r.height * cv.height / MD.k]; if (MD.ref.length < 2) MD.ref.push(q); else MD.pts.push(q); draw(); });
+  const inp = $('#mdDrop input'); inp.onchange = async () => { const f = inp.files[0]; if (!f) return; MD.img = await loadImageFile(f); MD.ref = []; MD.pts = []; draw(); };
+  $('#mdRef').onchange = e => { const v = e.target.value; $('#mdCustomW').classList.toggle('hidden', v !== 'custom'); MD.refMM = v === 'custom' ? +$('#mdCustom').value || 50 : +v; draw(); };
+  $('#mdCustom').oninput = e => { MD.refMM = +e.target.value || 50; draw(); };
+  $('#mdUndo').onclick = () => { if (MD.pts.length) MD.pts.pop(); else MD.ref.pop(); draw(); };
+  $('#mdClear').onclick = () => { MD.ref = []; MD.pts = []; draw(); };
+  draw();
+}
 /* ============================== INICIO ============================== */
 applyBrand(); fillPrinterSelects(); renderLoadedSwatches(); applyTheme(); $('#langSel').value = Settings.lang || 'es'; route(); if (Settings.lang && Settings.lang !== 'es') translateAll();
 document.fonts.ready.then(() => { if (S.tool && !$('#tool').classList.contains('hidden')) rebuild(); });

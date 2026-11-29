@@ -19,7 +19,7 @@ $('#q').addEventListener('input', renderHub);
 $('#grid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) location.hash = '#/' + (TOOLS.find(t => t.id === c.dataset.id).link || 'tool/' + c.dataset.id); });
 
 function show(view) {
-  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools', 'stats', 'plan']) $('#' + v).classList.toggle('hidden', v !== view);
+  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools', 'stats', 'plan', 'medir']) $('#' + v).classList.toggle('hidden', v !== view);
   document.querySelectorAll('.navbtn[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === view || (view === 'tool' && b.dataset.go === 'hub')));
   $('#ddBiz').classList.toggle('on', ['quote', 'orders', 'plan', 'stats', 'catalog', 'spools'].includes(view)); $('#dd').classList.remove('open');
 }
@@ -35,7 +35,7 @@ function route() {
   if (CUSTOMER && !h.startsWith('tool/')) { show('hub'); renderHub(); return; }
   if (h.startsWith('tool/')) { const t = TOOLS.find(x => x.id === h.slice(5)); if (t && !t.link) return openTool(t); }
   if (h === 'quote') { show('quote'); renderQuote(); return; }
-  if (['orders', 'catalog', 'spools', 'stats', 'plan'].includes(h)) { show(h); ({ orders: renderOrders, catalog: renderCatalog, spools: renderSpools, stats: renderStats, plan: renderPlan })[h](); window.scrollTo(0, 0); return; }
+  if (['orders', 'catalog', 'spools', 'stats', 'plan', 'medir'].includes(h)) { show(h); ({ orders: renderOrders, catalog: renderCatalog, spools: renderSpools, stats: renderStats, plan: renderPlan, medir: renderMedir })[h](); window.scrollTo(0, 0); return; }
   show('hub'); renderHub(); window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
@@ -155,6 +155,7 @@ function updateHud(sz) {
   $('#dims').innerHTML = `<b>${sz.x.toFixed(1)} × ${sz.y.toFixed(1)} × ${sz.z.toFixed(1)} mm</b> &nbsp;·&nbsp; ${vol.toFixed(1)} cm³ &nbsp;·&nbsp; ≈ ${Math.round(vol * Settings.density)} g sólido &nbsp;·&nbsp; ${(tris / 1000).toFixed(0)}k triángulos`;
   const PR = printer(), [BX, BY, BZ] = PR.bed, over = !((sz.x <= BX && sz.y <= BY) || (sz.x <= BY && sz.y <= BX)) || sz.z > BZ;
   $('#warn').classList.toggle('hidden', !over && !S.out.note);
+  $('#warn').classList.toggle('over-bed', !!over);
   $('#warn').innerHTML = over ? `⚠️ No cabe en la ${PR.name} (${BX} × ${BY} × ${BZ} mm). Reduce el tamaño o gíralo.` : (S.out.note ? 'ℹ️ ' + S.out.note : '');
   $('#warn').style.cssText = over ? '' : 'border-color:var(--line);background:rgba(255,255,255,.94);color:var(--ink);max-width:520px';
   assignSlots();
