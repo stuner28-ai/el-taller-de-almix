@@ -1,0 +1,44 @@
+# Mi Taller 3D
+
+Estudio web para crear modelos listos para imprimir en 3D y gestionar un emprendimiento de impresiones.
+Todo funciona en el navegador: no necesita servidor ni cuentas.
+
+## Qué incluye
+
+- **30 generadores 3D**: litofanías y lámparas, letreros, llaveros (también en lote), sellos, cortadores,
+  relieves, lienzo de color, QR, bandejas, cajas, organizadores, jarrones, marcos, dados, pixel art,
+  shadowbox, lightbox, terreno 3D y rompecabezas de terreno, mapa estelar, tarjeta de canción,
+  placa de nacimiento, topper de torta, cuenco para mascota, señalética, horizonte de ciudad,
+  abanico de litofanía y camiseta personalizada.
+- **Negocio**: cotizador con presupuesto en PDF, gestor de pedidos, catálogo para clientes con pedido
+  por WhatsApp e inventario de filamentos.
+- Descarga en **STL** (completo o por piezas en ZIP para multicolor).
+
+## Cómo usarla
+
+Abre `index.html` en Chrome o Edge (necesita internet para cargar el motor 3D y las tipografías),
+o entra a la versión publicada en GitHub Pages.
+
+Los pedidos, el catálogo y los filamentos se guardan solo en el navegador donde los cargues.
+
+## Cómo editarla
+
+El código está separado en `src/`. Después de editar, regenera la página:
+
+```sh
+sh build.sh
+```
+
+| Archivo | Contenido |
+|---|---|
+| `src/1-head.html` | Estructura y estilos |
+| `src/2-core.js` | Motor 3D: visor, geometría, contornos, texto, exportar STL |
+| `src/3-tools.js`, `src/3b-tools2.js` | Generadores |
+| `src/4-ui.js` | Interfaz, parámetros y cotizador |
+| `src/5-business.js` | Pedidos, catálogo, filamentos y PDF |
+
+## Créditos de datos
+
+- Elevación: Mapzen Terrain Tiles (AWS Open Data)
+- Mapas y edificios: © colaboradores de OpenStreetMap (Nominatim, Overpass)
+- Estrellas y constelaciones: d3-celestial (Yale Bright Star Catalog)

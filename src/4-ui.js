@@ -1,0 +1,231 @@
+
+/* ============================== INTERFAZ ============================== */
+const CATS = [['all', 'Todas'], ['luz', 'Litofanías y luz'], ['texto', 'Nombres y texto'], ['imagen', 'De imagen a 3D'], ['org', 'Organización'], ['deco', 'Hogar y deco'], ['juegos', 'Juegos'], ['negocio', 'Negocio']];
+tool({ id: 'cotizador', name: 'Cotizador de impresión', cat: 'negocio', emo: '💲', grad: ['#43e97b', '#1a8f5a'], desc: 'Calcula costo y precio de venta: filamento, luz, desgaste, mano de obra y margen.', link: 'quote' });
+
+const S = { tool: null, state: {}, images: {}, parts: [], seq: 0, lastSize: 0, cat: 'all' };
+const store = { get: k => { try { return JSON.parse(localStorage.getItem('t3d.' + k)); } catch (e) { return null; } }, set: (k, v) => localStorage.setItem('t3d.' + k, JSON.stringify(v)) };
+
+function renderHub() {
+  $('#chips').innerHTML = CATS.map(([k, l]) => `<button class="chip${S.cat === k ? ' on' : ''}" data-c="${k}">${l}</button>`).join('');
+  const q = $('#q').value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const list = TOOLS.filter(t => (S.cat === 'all' || t.cat === S.cat) && (!q || (t.name + ' ' + t.desc).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q)));
+  $('#grid').innerHTML = list.map(t => `<div class="card" data-id="${t.id}">
+    <div class="art" style="background:linear-gradient(135deg,${t.grad[0]},${t.grad[1]})"><div class="tag">${(t.tags || []).map(x => `<span class="${x === 'Multicolor' ? 'mc' : ''}">${x === 'Multicolor' ? '🎨 ' : ''}${x}</span>`).join('')}</div><div class="emo">${t.emo}</div></div>
+    <div class="body"><div><h3>${t.name}</h3><p>${t.desc}</p></div><div class="go">→</div></div></div>`).join('') || '<p style="color:var(--muted)">No hay herramientas con ese nombre.</p>';
+}
+$('#chips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { S.cat = c.dataset.c; renderHub(); } });
+$('#q').addEventListener('input', renderHub);
+$('#grid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) location.hash = '#/' + (TOOLS.find(t => t.id === c.dataset.id).link || 'tool/' + c.dataset.id); });
+
+function show(view) {
+  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools']) $('#' + v).classList.toggle('hidden', v !== view);
+  document.querySelectorAll('.navbtn[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === view || (view === 'tool' && b.dataset.go === 'hub')));
+}
+document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => location.hash = '#/' + (b.dataset.go === 'hub' ? '' : b.dataset.go)));
+$('#brand').addEventListener('click', () => location.hash = '#/');
+$('#back').addEventListener('click', () => location.hash = '#/');
+
+function route() {
+  const h = location.hash.replace(/^#\/?/, '');
+  if (h.startsWith('tool/')) { const t = TOOLS.find(x => x.id === h.slice(5)); if (t && !t.link) return openTool(t); }
+  if (h === 'quote') { show('quote'); renderQuote(); return; }
+  if (['orders', 'catalog', 'spools'].includes(h)) { show(h); ({ orders: renderOrders, catalog: renderCatalog, spools: renderSpools })[h](); window.scrollTo(0, 0); return; }
+  show('hub'); renderHub(); window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+
+/* ---------- Panel de parámetros ---------- */
+function defaults(t) { const o = {}; for (const f of t.params) if (f.k) o[f.k] = f.v; return o; }
+function openTool(t) {
+  show('tool'); if (!Viewer.renderer) Viewer.init($('#viewer'));
+  S.tool = t; S.lastSize = 0;
+  const saved = store.get('tool.' + t.id) || {};
+  S.state = Object.assign(defaults(t), saved);
+  for (const f of t.params) if (f.t === 'img') S.state[f.k] = S.images[t.id + '.' + f.k] || (f.sample ? SAMPLES[f.sample]() : null);
+  $('#toolTitle').textContent = t.name; $('#toolDesc').textContent = t.desc;
+  renderParams(); rebuild(true);
+}
+function fontOptions(v) { return [...FONTS, ...customFonts].map(([f]) => `<option value="${f}" style="font-family:'${f}'"${f === v ? ' selected' : ''}>${f}</option>`).join('') + '<option value="__upload">＋ Subir mi fuente (.ttf/.otf)…</option>'; }
+function renderParams() {
+  const t = S.tool, st = S.state, box = $('#params'); let html = '';
+  t.params.forEach((f, i) => {
+    if (f.if && !f.if(st)) return;
+    const id = 'f' + i;
+    if (f.t === 'hdr') { html += `<div class="hdr">${f.label}</div>`; return; }
+    if (f.t === 'note') { html += `<p class="note">${f.label}</p>`; return; }
+    html += `<div class="fld" data-i="${i}">`;
+    if (f.t === 'chk') html += `<label class="chk"><input type="checkbox" id="${id}"${st[f.k] ? ' checked' : ''}> ${f.label}</label>`;
+    else {
+      html += `<label class="l" for="${id}">${f.label}</label>`;
+      if (f.t === 'num') html += `<div class="rng"><input type="range" id="${id}" min="${f.min}" max="${f.max}" step="${f.step}" value="${st[f.k]}"><input type="number" data-n="${i}" min="${f.min}" max="${f.max}" step="${f.step}" value="${st[f.k]}"></div>`;
+      else if (f.t === 'sel') html += `<select id="${id}">${f.opts.map(([v, l]) => `<option value="${v}"${String(st[f.k]) === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+      else if (f.t === 'seg') html += `<div class="seg" id="${id}">${f.opts.map(([v, l]) => `<button data-v="${v}" class="${st[f.k] === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+      else if (f.t === 'text') html += `<input type="text" id="${id}" value="${String(st[f.k]).replace(/"/g, '&quot;')}">`;
+      else if (f.t === 'area') html += `<textarea id="${id}" rows="2">${String(st[f.k]).replace(/</g, '&lt;')}</textarea>`;
+      else if (f.t === 'color') html += `<div class="colr"><input type="color" id="${id}" value="${st[f.k]}"><span class="note">${st[f.k]}</span></div>`;
+      else if (f.t === 'font') html += `<select id="${id}" style="font-family:'${st[f.k]}';font-size:16px">${fontOptions(st[f.k])}</select>`;
+      else if (f.t === 'img') html += `<label class="drop" id="${id}"><span class="thumb"></span><div><b>Arrastra o elige una imagen</b>JPG, PNG o WebP. ${f.sample ? 'Mostrando ejemplo.' : ''}</div><input type="file" accept="image/*" hidden></label>`;
+    }
+    html += '</div>';
+  });
+  box.innerHTML = html;
+  t.params.forEach((f, i) => {
+    if (f.t !== 'img' || (f.if && !f.if(st))) return;
+    const el = $('#f' + i), im = st[f.k], th = el.querySelector('.thumb');
+    if (im) { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d'); const s = Math.max(64 / im.width, 64 / im.height); x.drawImage(im, (64 - im.width * s) / 2, (64 - im.height * s) / 2, im.width * s, im.height * s); th.replaceWith(c); }
+    const inp = el.querySelector('input');
+    const take = async file => { if (!file) return; try { const img = await loadImageFile(file); S.images[t.id + '.' + f.k] = img; st[f.k] = img; renderParams(); rebuild(true); } catch (e) { toast(e.message, true); } };
+    inp.addEventListener('change', () => take(inp.files[0]));
+    el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('over'); });
+    el.addEventListener('dragleave', () => el.classList.remove('over'));
+    el.addEventListener('drop', e => { e.preventDefault(); el.classList.remove('over'); take(e.dataTransfer.files[0]); });
+  });
+}
+function setParam(i, v, rerender) {
+  const f = S.tool.params[i]; S.state[f.k] = v;
+  const save = {}; for (const g of S.tool.params) if (g.k && g.t !== 'img') save[g.k] = S.state[g.k]; store.set('tool.' + S.tool.id, save);
+  const vis = S.tool.params.map(g => !g.if || g.if(S.state)).join();
+  if (rerender || vis !== S._vis) renderParams(); S._vis = vis;
+  rebuild();
+}
+$('#params').addEventListener('input', e => {
+  const fld = e.target.closest('.fld'); if (!fld) return; const i = +fld.dataset.i, f = S.tool.params[i];
+  if (f.t === 'num') { const v = clamp(+e.target.value, f.min, f.max); if (isNaN(v)) return; fld.querySelectorAll('input').forEach(x => { if (x !== e.target) x.value = v; }); setParam(i, v); }
+  else if (f.t === 'text' || f.t === 'area') setParam(i, e.target.value);
+  else if (f.t === 'color') { fld.querySelector('.note').textContent = e.target.value; setParam(i, e.target.value); }
+});
+$('#params').addEventListener('change', async e => {
+  const fld = e.target.closest('.fld'); if (!fld) return; const i = +fld.dataset.i, f = S.tool.params[i];
+  if (f.t === 'chk') setParam(i, e.target.checked);
+  else if (f.t === 'sel') setParam(i, e.target.value);
+  else if (f.t === 'font') {
+    if (e.target.value === '__upload') {
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.ttf,.otf,.woff,.woff2';
+      inp.onchange = async () => { const file = inp.files[0]; if (!file) return renderParams(); try { const name = file.name.replace(/\.[^.]+$/, ''); const ff = new FontFace(name, await file.arrayBuffer()); await ff.load(); document.fonts.add(ff); customFonts.push([name, 400]); setParam(i, name, true); toast('Fuente añadida: ' + name); } catch (er) { toast('No se pudo cargar la fuente', true); renderParams(); } };
+      inp.click(); return;
+    }
+    e.target.style.fontFamily = `'${e.target.value}'`; setParam(i, e.target.value);
+  }
+});
+$('#params').addEventListener('click', e => { const b = e.target.closest('.seg button'); if (!b) return; const i = +b.closest('.fld').dataset.i; setParam(i, b.dataset.v, true); });
+
+/* ---------- Generación ---------- */
+let rbTimer = 0;
+function rebuild(now = false) { clearTimeout(rbTimer); rbTimer = setTimeout(doBuild, now ? 10 : 380); }
+async function doBuild() {
+  const t = S.tool, seq = ++S.seq; const busyT = setTimeout(() => $('#busy').classList.remove('hidden'), 120);
+  await nextFrame();
+  try {
+    const out = await t.build({ ...S.state });
+    if (seq !== S.seq) return;
+    const parts = out.parts.filter(Boolean).filter(p => p.geo && p.geo.attributes.position.count);
+    const box = new THREE.Box3(); for (const p of parts) { p.geo.computeBoundingBox(); box.union(p.geo.boundingBox); }
+    if (!box.isEmpty()) { const c = box.getCenter(new THREE.Vector3()); for (const p of parts) { p.geo.translate(-c.x, -c.y, -box.min.z); p.geo.computeBoundingBox(); } box.translate(new THREE.Vector3(-c.x, -c.y, -box.min.z)); }
+    for (const old of S.parts) if (!parts.includes(old)) old.geo.dispose?.();
+    S.parts = parts; S.out = out; Viewer.setParts(parts);
+    const sz = box.getSize(new THREE.Vector3()); const mag = sz.length();
+    if (!S.lastSize || Math.abs(mag - S.lastSize) / S.lastSize > 0.35) Viewer.fit(); S.lastSize = mag;
+    updateHud(sz); $('#empty').classList.add('hidden');
+  } catch (e) {
+    if (seq !== S.seq) return; console.error(e);
+    Viewer.setParts([]); S.parts = []; updateHud(null);
+    $('#empty').textContent = e.message || 'Error'; $('#empty').classList.remove('hidden');
+  } finally { clearTimeout(busyT); if (seq === S.seq) $('#busy').classList.add('hidden'); }
+}
+function partVolume(g) { return Math.abs(signedVolume(g)) / 1000; }
+function updateHud(sz) {
+  const parts = S.parts;
+  if (!sz || !parts.length) { $('#dims').innerHTML = '—'; $('#parts').innerHTML = ''; $('#warn').classList.add('hidden'); $('#extra').classList.add('hidden'); $('#btnZip').classList.add('hidden'); return; }
+  let vol = 0, tris = 0; for (const p of parts) { vol += partVolume(p.geo); tris += triCount(p.geo); }
+  S.vol = vol;
+  $('#dims').innerHTML = `<b>${sz.x.toFixed(1)} × ${sz.y.toFixed(1)} × ${sz.z.toFixed(1)} mm</b> &nbsp;·&nbsp; ${vol.toFixed(1)} cm³ &nbsp;·&nbsp; ≈ ${Math.round(vol * Settings.density)} g sólido &nbsp;·&nbsp; ${(tris / 1000).toFixed(0)}k triángulos`;
+  const P = +Settings.plate, over = sz.x > P || sz.y > P;
+  $('#warn').classList.toggle('hidden', !over && !S.out.note);
+  $('#warn').innerHTML = over ? `⚠️ No cabe en tu cama de ${P} mm. Reduce el tamaño o gíralo.` : (S.out.note ? 'ℹ️ ' + S.out.note : '');
+  $('#warn').style.cssText = over ? '' : 'border-color:var(--line);background:rgba(255,255,255,.94);color:var(--ink);max-width:520px';
+  $('#parts').innerHTML = '<div class="hdr" style="margin:0 0 4px">Piezas</div>' + parts.map((p, i) => `<div class="pt"><span class="sw" style="background:${p.geo.attributes.color ? 'linear-gradient(135deg,#222,#fff)' : p.color}"></span>${p.name}<a data-dl="${i}" title="Descargar esta pieza">STL</a></div>`).join('');
+  $('#btnZip').classList.toggle('hidden', parts.length < 2 && !S.out.zip);
+  $('#extra').classList.toggle('hidden', !S.out.html); $('#extra').innerHTML = S.out.html || '';
+}
+const fname = (extra = '') => `${slug(Settings.brand)}_${S.tool.id}${extra ? '_' + slug(extra) : ''}_${new Date().toISOString().slice(0, 10)}`;
+$('#parts').addEventListener('click', e => { const a = e.target.closest('[data-dl]'); if (!a) return; const p = S.parts[+a.dataset.dl]; download(new Blob([stlBuffer([p.geo])], { type: 'model/stl' }), fname(p.name) + '.stl'); });
+$('#btnStl').addEventListener('click', () => { if (!S.parts.length) return toast('No hay modelo para descargar', true); download(new Blob([stlBuffer(S.parts.map(p => p.geo))], { type: 'model/stl' }), fname() + '.stl'); toast('STL descargado ✔'); });
+$('#btnZip').addEventListener('click', () => { const files = {}; if (S.out.zip) for (const [k, g] of Object.entries(S.out.zip)) files[k] = new Uint8Array(stlBuffer([g])); else S.parts.forEach((p, i) => files[`${String(i + 1).padStart(2, '0')}_${slug(p.name)}.stl`] = new Uint8Array(stlBuffer([p.geo]))); download(new Blob([zipSync(files, { level: 6 })], { type: 'application/zip' }), fname() + '_piezas.zip'); toast('ZIP con piezas descargado ✔'); });
+$('#btnFit').addEventListener('click', () => Viewer.fit());
+$('#btnShot').addEventListener('click', () => { const a = document.createElement('a'); a.href = Viewer.shot(); a.download = fname() + '.png'; a.click(); });
+$('#btnQuote').addEventListener('click', () => { if (S.vol) { const q = Object.assign(quoteDefaults(), store.get('quote') || {}); q.grams = Math.max(1, Math.round(S.vol * Settings.density * q.fill / 100)); q.name = S.tool.name; store.set('quote', q); } location.hash = '#/quote'; });
+
+/* ---------- Ajustes ---------- */
+function applyBrand() { $('#brandName').textContent = Settings.brand; document.title = Settings.brand + ' · Estudio de modelos'; }
+$('#btnSettings').addEventListener('click', () => { $('#setWa').value = Settings.wa || ''; $('#setIg').value = Settings.ig || ''; $('#setLogoImg').src = Settings.logo || ''; $('#setBrand').value = Settings.brand; $('#setPlate').value = Settings.plate; $('#setDensity').value = Settings.density; $('#setCur').value = Settings.currency; $('#settingsDlg').showModal(); });
+$('#setCancel').addEventListener('click', () => $('#settingsDlg').close());
+$('#setSave').addEventListener('click', () => {
+  Settings.brand = $('#setBrand').value.trim() || 'Mi Taller 3D'; Settings.plate = +$('#setPlate').value; Settings.density = +$('#setDensity').value; Settings.currency = $('#setCur').value || '$'; Settings.wa = $('#setWa').value.replace(/\D/g, ''); Settings.ig = $('#setIg').value.trim(); if ($('#setLogoImg').dataset.new) { Settings.logo = $('#setLogoImg').src; delete $('#setLogoImg').dataset.new; }
+  saveSettings(); applyBrand(); if (Viewer.renderer) Viewer.buildPlate(); $('#settingsDlg').close(); toast('Ajustes guardados');
+  if (!$('#tool').classList.contains('hidden') && S.parts.length) updateHud(new THREE.Box3().setFromObject(Viewer.group).getSize(new THREE.Vector3()));
+  if (!$('#quote').classList.contains('hidden')) renderQuote();
+});
+
+/* ============================== COTIZADOR ============================== */
+function quoteDefaults() { return { name: 'Pedido', grams: 50, hours: 3, mins: 0, qty: 1, kgPrice: 20, watts: 150, kwh: 0.15, printer: 600, life: 5000, maint: 5, fail: 10, labor: 15, rate: 10, post: 0, pack: 0.5, margin: 60, tax: 0, fill: 45, gph: 18 }; }
+function renderQuote() {
+  const q = Object.assign(quoteDefaults(), store.get('quote') || {}), cur = Settings.currency;
+  const F = (k, label, step = 1, suf = '') => `<div class="fld"><label class="l">${label}${suf ? ` <em>${suf}</em>` : ''}</label><input type="number" data-q="${k}" step="${step}" value="${q[k]}"></div>`;
+  $('#quote').innerHTML = `
+  <div class="hero"><div><h1>Cotizador de impresión</h1><p>Calcula el costo real de cada pieza y un precio de venta sugerido. Tus valores se guardan en este navegador.</p></div></div>
+  <div class="qgrid">
+    <div>
+      <div class="box"><h3>Pedido</h3><p class="sub">Copia gramos y tiempo de tu laminador para mayor precisión.</p>
+        <div class="fld"><label class="l">Nombre del pedido / cliente</label><input type="text" data-q="name" value="${String(q.name).replace(/"/g, '&quot;')}"></div>
+        <div class="three">${F('grams', 'Filamento', 1, 'g')}${F('hours', 'Tiempo', 1, 'horas')}${F('mins', '&nbsp;', 1, 'minutos')}</div>
+        <div class="two">${F('qty', 'Cantidad de unidades', 1)}${F('post', 'Postprocesado / insumos extra', 0.1, cur + ' por unidad')}</div>
+        <details style="margin-top:6px"><summary class="note" style="cursor:pointer;font-weight:700">Estimar desde un archivo STL</summary>
+          <div class="two" style="margin-top:8px">${F('fill', 'Material efectivo', 1, '% del volumen')}${F('gph', 'Velocidad de tu impresora', 1, 'g/hora')}</div>
+          <label class="drop" id="qstl"><span>📐</span><div><b>Elegir STL</b>Calcula volumen, gramos y tiempo aproximados</div><input type="file" accept=".stl" hidden></label>
+          <p class="note" id="qstlInfo"></p>
+        </details>
+      </div>
+      <div class="box" style="margin-top:18px"><h3>Costos de tu taller</h3><p class="sub">Configúralos una vez.</p>
+        <div class="three">${F('kgPrice', 'Filamento', 0.5, cur + '/kg')}${F('watts', 'Consumo impresora', 5, 'W')}${F('kwh', 'Electricidad', 0.01, cur + '/kWh')}</div>
+        <div class="three">${F('printer', 'Precio impresora', 10, cur)}${F('life', 'Vida útil', 100, 'horas')}${F('maint', 'Mantenimiento', 1, '% extra')}</div>
+        <div class="three">${F('fail', 'Tasa de fallos', 1, '%')}${F('labor', 'Mano de obra', 1, 'min/unidad')}${F('rate', 'Tu tarifa', 0.5, cur + '/hora')}</div>
+        <div class="three">${F('pack', 'Empaque', 0.1, cur + '/unidad')}${F('margin', 'Margen de ganancia', 1, '%')}${F('tax', 'Impuestos', 1, '%')}</div>
+      </div>
+    </div>
+    <div class="box" id="qres" style="position:sticky;top:76px"></div>
+  </div>`;
+  const calc = () => {
+    const v = k => +q[k] || 0, h = v('hours') + v('mins') / 60, n = Math.max(1, v('qty'));
+    const mat = v('grams') / 1000 * v('kgPrice'), elec = v('watts') / 1000 * h * v('kwh'), dep = (v('printer') / Math.max(1, v('life'))) * h * (1 + v('maint') / 100);
+    const machine = (mat + elec + dep) * (1 + v('fail') / 100), labor = v('labor') / 60 * v('rate'), extra = v('post') + v('pack');
+    const cost = machine + labor + extra, price = cost * (1 + v('margin') / 100), final = price * (1 + v('tax') / 100);
+    const m = x => cur + ' ' + x.toLocaleString('es', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    $('#qres').innerHTML = `<h3>${String(q.name).replace(/</g, '&lt;') || 'Pedido'}</h3><p class="sub">Precio sugerido por unidad</p>
+      <div class="price-big">${m(final)}</div><p class="note">${n > 1 ? `Total ${n} unidades: <b>${m(final * n)}</b>` : '&nbsp;'}</p>
+      <div class="res-row"><span>Filamento (${v('grams')} g)</span><span>${m(mat)}</span></div>
+      <div class="res-row"><span>Electricidad (${h.toFixed(1)} h)</span><span>${m(elec)}</span></div>
+      <div class="res-row"><span>Desgaste y mantenimiento</span><span>${m(dep)}</span></div>
+      <div class="res-row"><span>Margen por fallos (${v('fail')}%)</span><span>${m((mat + elec + dep) * v('fail') / 100)}</span></div>
+      <div class="res-row"><span>Mano de obra</span><span>${m(labor)}</span></div>
+      <div class="res-row"><span>Insumos y empaque</span><span>${m(extra)}</span></div>
+      <div class="res-row"><b>Costo total</b><b>${m(cost)}</b></div>
+      <div class="res-row"><span>Ganancia (${v('margin')}%)</span><span>${m(price - cost)}</span></div>
+      ${v('tax') ? `<div class="res-row"><span>Impuestos (${v('tax')}%)</span><span>${m(final - price)}</span></div>` : ''}
+      <div class="res-row tot"><span>Precio</span><span>${m(final)}</span></div>
+      <button class="btn acc" id="qpdf" style="width:100%;justify-content:center;margin-top:10px">📄 Presupuesto en PDF</button>
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost" id="qorder" style="flex:1;justify-content:center">📋 Guardar como pedido</button><button class="btn ghost" id="qcopy" style="flex:1;justify-content:center">Copiar texto</button></div>`;
+    $('#qpdf').onclick = () => quotePDF(q, n, final);
+    $('#qorder').onclick = () => { addOrderFromQuote(q, n, final); };
+    $('#qcopy').onclick = () => { navigator.clipboard.writeText(`${Settings.brand} — Presupuesto\n${q.name}\nCantidad: ${n}\nPrecio por unidad: ${m(final)}\nTotal: ${m(final * n)}`).then(() => toast('Presupuesto copiado')); };
+  };
+  $('#quote').oninput = (e => { const k = e.target.dataset.q; if (!k) return; q[k] = e.target.type === 'number' ? +e.target.value : e.target.value; store.set('quote', q); calc(); });
+  const qs = $('#qstl'), qi = qs.querySelector('input');
+  qi.addEventListener('change', async () => {
+    const f = qi.files[0]; if (!f) return; const g = parseSTL(await f.arrayBuffer()); const vol = Math.abs(signedVolume(g)) / 1000;
+    q.grams = Math.max(1, Math.round(vol * Settings.density * q.fill / 100)); const hh = q.grams / Math.max(1, q.gph); q.hours = Math.floor(hh); q.mins = Math.round((hh % 1) * 60); q.name = f.name.replace(/\.stl$/i, '');
+    store.set('quote', q); renderQuote(); $('#qstlInfo').textContent = `Volumen sólido: ${vol.toFixed(1)} cm³. Estimación aproximada; tu laminador da el dato exacto.`;
+  });
+  calc();
+}
+

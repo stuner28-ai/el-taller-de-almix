@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi Taller 3D · Estudio de modelos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link id="gfonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Pacifico&family=Lobster&family=Fredoka:wght@700&family=Baloo+2:wght@800&family=Bebas+Neue&family=Anton&family=Permanent+Marker&family=Dancing+Script:wght@700&family=Righteous&family=Bangers&family=Luckiest+Guy&family=Poppins:wght@800&family=Montserrat:wght@800&family=Great+Vibes&family=Sniglet:wght@800&family=Roboto+Slab:wght@700&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+:root{
+  --bg:#f3f4f8; --card:#fff; --ink:#1d1f2b; --muted:#6b7080; --line:#e3e5ec;
+  --accent:#ff6a3d; --accent2:#ff9a3d; --dark:#23263a; --ok:#18a058; --radius:16px;
+  --shadow:0 1px 2px rgba(20,22,40,.06),0 6px 24px rgba(20,22,40,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+.hidden{display:none!important}
+header.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;padding:10px 22px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;cursor:pointer}
+.brand .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;color:#fff;font-size:18px;box-shadow:0 4px 12px rgba(255,106,61,.35)}
+.brand small{display:block;font-weight:600;font-size:11px;color:var(--muted);letter-spacing:.02em}
+header nav{margin-left:auto;display:flex;gap:6px}
+.navbtn{border:0;background:transparent;padding:8px 14px;border-radius:10px;font-weight:700;cursor:pointer;color:var(--muted)}
+.navbtn:hover,.navbtn.on{background:#f0f1f6;color:var(--ink)}
+main{min-height:calc(100% - 57px)}
+/* HUB */
+#hub{max-width:1280px;margin:0 auto;padding:26px 22px 60px}
+.hero{display:flex;flex-wrap:wrap;align-items:flex-end;gap:18px;justify-content:space-between;margin-bottom:18px}
+.hero h1{margin:0;font-size:30px;letter-spacing:-.02em}
+.hero p{margin:6px 0 0;color:var(--muted);max-width:620px}
+.search{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 12px;min-width:280px;box-shadow:var(--shadow)}
+.search input{border:0;outline:0;flex:1;background:transparent}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 20px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font-weight:700;cursor:pointer;color:var(--muted)}
+.chip.on{background:var(--dark);border-color:var(--dark);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+.card{background:var(--card);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);cursor:pointer;display:flex;flex-direction:column;transition:transform .15s,box-shadow .15s}
+.card:hover{transform:translateY(-3px);box-shadow:0 2px 4px rgba(20,22,40,.06),0 14px 34px rgba(20,22,40,.12)}
+.card .art{height:150px;position:relative;display:grid;place-items:center;overflow:hidden}
+.card .art .emo{font-size:64px;filter:drop-shadow(0 8px 14px rgba(0,0,0,.25));transition:transform .25s}
+.card:hover .art .emo{transform:scale(1.08) rotate(-4deg)}
+.card .art .tag{position:absolute;top:10px;left:10px;display:flex;gap:6px}
+.card .art .tag span{background:rgba(20,22,40,.82);color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px}
+.card .art .tag span.mc{background:#fff;color:var(--ink)}
+.card .body{padding:14px 16px 16px;display:flex;gap:10px;align-items:flex-end;flex:1}
+.card h3{margin:0 0 4px;font-size:15px}
+.card p{margin:0;color:var(--muted);font-size:12.5px;line-height:1.4}
+.card .go{margin-left:auto;flex:none;width:30px;height:30px;border-radius:50%;border:1.5px solid var(--ink);display:grid;place-items:center;font-weight:800}
+/* TOOL */
+#tool{display:grid;grid-template-columns:350px 1fr;height:calc(100vh - 57px)}
+.panel{background:#fff;border-right:1px solid var(--line);overflow:auto;display:flex;flex-direction:column}
+.panel-head{display:flex;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:2}
+.panel-head h2{margin:0;font-size:17px}
+.panel-head p{margin:3px 0 0;color:var(--muted);font-size:12.5px}
+.back{flex:none;width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:16px}
+#params{padding:8px 18px 30px}
+.hdr{margin:18px 0 8px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.fld{margin:10px 0}
+.fld label.l{display:flex;justify-content:space-between;font-weight:700;font-size:12.5px;margin-bottom:5px}
+.fld label.l em{font-style:normal;color:var(--muted);font-weight:600}
+.fld input[type=text],.fld textarea,.fld select,.fld input[type=number]{width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fafbfd;outline:0}
+.fld textarea{resize:vertical;min-height:58px}
+.fld input:focus,.fld textarea:focus,.fld select:focus{border-color:var(--accent);background:#fff}
+.rng{display:flex;gap:8px;align-items:center}
+.rng input[type=range]{flex:1;accent-color:var(--accent)}
+.rng input[type=number]{width:74px;flex:none;padding:6px 8px}
+.chk{display:flex;align-items:center;gap:8px;font-weight:700;font-size:12.5px;cursor:pointer}
+.chk input{accent-color:var(--accent);width:16px;height:16px}
+.colr{display:flex;align-items:center;gap:10px}
+.colr input[type=color]{width:42px;height:32px;border:1px solid var(--line);border-radius:8px;padding:2px;background:#fff}
+.seg{display:flex;background:#f0f1f6;border-radius:10px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:transparent;border-radius:8px;padding:7px 4px;font-weight:700;font-size:12px;cursor:pointer;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.drop{border:1.5px dashed #c9ccd8;border-radius:12px;padding:10px;display:flex;gap:10px;align-items:center;cursor:pointer;background:#fafbfd}
+.drop:hover,.drop.over{border-color:var(--accent);background:#fff6f2}
+.drop img,.drop canvas{width:64px;height:64px;object-fit:cover;border-radius:8px;background:#eee;flex:none}
+.drop div{font-size:12px;color:var(--muted)}
+.drop b{display:block;color:var(--ink);font-size:12.5px}
+.btn{border:0;border-radius:10px;padding:9px 14px;font-weight:800;cursor:pointer;background:var(--dark);color:#fff;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.btn.acc{background:linear-gradient(135deg,var(--accent),var(--accent2))}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.sm{padding:6px 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:default}
+.stage{position:relative;overflow:hidden;background:#eef1f6}
+#viewer{position:absolute;inset:0}
+#viewer canvas{display:block}
+.hud-top{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;pointer-events:none}
+.pill{pointer-events:auto;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:12px;box-shadow:var(--shadow)}
+.pill b{font-size:13px}
+.pill.warn{border-color:#f5b4a0;background:#fff4ef;color:#b0391b}
+.hud-top .right{margin-left:auto;display:flex;gap:6px;pointer-events:auto}
+.hud-bottom{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;pointer-events:none}
+.parts{pointer-events:auto;background:rgba(255,255,255,.95);border:1px solid var(--line);border-radius:12px;padding:8px 10px;box-shadow:var(--shadow);max-height:180px;overflow:auto;min-width:200px}
+.parts .pt{display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 0}
+.parts .sw{width:14px;height:14px;border-radius:4px;border:1px solid rgba(0,0,0,.15)}
+.parts .pt a{margin-left:auto;color:var(--accent);font-weight:800;cursor:pointer;text-decoration:none}
+.actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;pointer-events:auto}
+.extra{pointer-events:auto;background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:var(--shadow);font-size:12px;max-width:420px;max-height:240px;overflow:auto}
+.extra table{border-collapse:collapse;width:100%}
+.extra td{padding:3px 6px;border-bottom:1px solid var(--line)}
+.extra .dot{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;border:1px solid rgba(0,0,0,.2)}
+.busy{position:absolute;inset:0;display:grid;place-items:center;background:rgba(238,241,246,.35);pointer-events:none}
+.busy div{background:#fff;border-radius:12px;padding:10px 16px;font-weight:800;box-shadow:var(--shadow);display:flex;gap:10px;align-items:center}
+.spin{width:16px;height:16px;border-radius:50%;border:2.5px solid #ddd;border-top-color:var(--accent);animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-weight:700;pointer-events:none}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--dark);color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50;max-width:90vw}
+#toast.show{opacity:1}
+#toast.err{background:#c2341a}
+/* QUOTE */
+#quote,.page{max-width:1140px;margin:0 auto;padding:26px 22px 60px}
+.cards4{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:18px}
+.stat{background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:14px 16px}.stat small{color:var(--muted);font-weight:700}.stat b{display:block;font-size:22px;margin-top:4px}
+.tbl{width:100%;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+.tbl th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:10px 12px;background:#fafbfd;border-bottom:1px solid var(--line)}
+.tbl td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl select{border:1px solid var(--line);border-radius:8px;padding:4px 6px;font-weight:700}
+.ibtn{border:0;background:#f0f1f6;border-radius:8px;padding:6px 8px;cursor:pointer;margin-left:4px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.pcard{background:#fff;border-radius:14px;box-shadow:var(--shadow);overflow:hidden}.pcard img{width:100%;aspect-ratio:4/3;object-fit:cover;background:#eef1f6;display:block}.pcard .pb{padding:12px 14px}.pcard h4{margin:0}.pcard .pr{color:var(--accent);font-weight:800;margin:4px 0}
+.spool{background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:14px 16px;display:flex;gap:14px;align-items:center}
+.spool .disc{width:54px;height:54px;border-radius:50%;flex:none;border:6px solid rgba(0,0,0,.12);box-shadow:inset 0 0 0 9px #fff}
+.bar{height:8px;background:#eef0f5;border-radius:99px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;border-radius:99px}
+.badge{display:inline-block;padding:3px 8px;border-radius:99px;font-size:11px;font-weight:800;color:#fff}
+.qgrid{display:grid;grid-template-columns:1fr 380px;gap:18px;align-items:start}
+.box{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 20px}
+.box h3{margin:0 0 4px}
+.box .sub{color:var(--muted);font-size:12.5px;margin:0 0 10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 14px}
+.res-row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed var(--line)}
+.res-row.tot{border:0;font-size:20px;font-weight:800;padding-top:14px}
+.res-row.tot span:last-child{color:var(--accent)}
+.price-big{font-size:34px;font-weight:800;letter-spacing:-.02em;margin:6px 0 0}
+.note{font-size:12px;color:var(--muted);line-height:1.5}
+dialog{border:0;border-radius:16px;padding:0;box-shadow:0 20px 60px rgba(0,0,0,.25);width:min(440px,92vw)}
+dialog::backdrop{background:rgba(20,22,40,.4)}
+dialog .dh{padding:16px 20px;border-bottom:1px solid var(--line);font-weight:800;font-size:16px}
+dialog .db{padding:6px 20px 10px}
+dialog .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
+@media (max-width:860px){
+  #tool{grid-template-columns:1fr;grid-template-rows:55vh auto;height:auto}
+  .stage{order:-1;height:55vh}
+  .panel{border-right:0}
+  .qgrid{grid-template-columns:1fr}
+  header nav .navbtn{padding:8px 8px}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand" id="brand"><span class="logo">◆</span><div><span id="brandName">Mi Taller 3D</span><small>Estudio de modelos para imprimir</small></div></div>
+  <nav>
+    <button class="navbtn on" data-go="hub">Herramientas</button>
+    <button class="navbtn" data-go="quote">Cotizador</button>
+    <button class="navbtn" data-go="orders">Pedidos</button>
+    <button class="navbtn" data-go="catalog">Catálogo</button>
+    <button class="navbtn" data-go="spools">Filamentos</button>
+    <button class="navbtn" id="btnSettings">Ajustes</button>
+  </nav>
+</header>
+<main>
+  <section id="hub">
+    <div class="hero">
+      <div>
+        <h1>Crea modelos listos para imprimir</h1>
+        <p>Elige una herramienta, personaliza en vivo y descarga el STL para tu laminador (Bambu Studio, Orca, Prusa, Cura…). Todo se genera en tu navegador.</p>
+      </div>
+      <label class="search">🔎<input id="q" placeholder="Buscar herramienta…"></label>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section id="tool" class="hidden">
+    <aside class="panel">
+      <div class="panel-head">
+        <button class="back" id="back" title="Volver">←</button>
+        <div><h2 id="toolTitle"></h2><p id="toolDesc"></p></div>
+      </div>
+      <div id="params"></div>
+    </aside>
+    <div class="stage">
+      <div id="viewer"></div>
+      <div class="empty hidden" id="empty">Sube una imagen para empezar</div>
+      <div class="hud-top">
+        <div class="pill" id="dims">—</div>
+        <div class="pill warn hidden" id="warn"></div>
+        <div class="right">
+          <button class="btn ghost sm" id="btnFit" title="Centrar vista">⤢ Centrar</button>
+          <button class="btn ghost sm" id="btnShot" title="Guardar imagen PNG">📷 PNG</button>
+        </div>
+      </div>
+      <div class="hud-bottom">
+        <div class="parts" id="parts"></div>
+        <div class="extra hidden" id="extra"></div>
+        <div class="actions">
+          <button class="btn ghost" id="btnCat">＋ Catálogo</button>
+          <button class="btn ghost" id="btnQuote">💲 Cotizar</button>
+          <button class="btn ghost hidden" id="btnZip">🗂 Piezas (ZIP)</button>
+          <button class="btn acc" id="btnStl">⬇ Descargar STL</button>
+        </div>
+      </div>
+      <div class="busy hidden" id="busy"><div><span class="spin"></span>Generando…</div></div>
+    </div>
+  </section>
+
+  <section id="quote" class="hidden"></section>
+  <section id="orders" class="page hidden"></section>
+  <section id="catalog" class="page hidden"></section>
+  <section id="spools" class="page hidden"></section>
+</main>
+<div id="toast"></div>
+<dialog id="formDlg"><form method="dialog"><div class="dh" id="formTitle"></div><div class="db" id="formBody"></div><div class="df"><button class="btn ghost" value="cancel" formnovalidate>Cancelar</button><button class="btn acc" value="ok">Guardar</button></div></form></dialog>
+<dialog id="settingsDlg">
+  <div class="dh">Ajustes del taller</div>
+  <div class="db">
+    <div class="fld"><label class="l">Nombre de tu emprendimiento</label><input type="text" id="setBrand"></div>
+    <div class="fld"><label class="l">Tamaño de cama de impresión (mm)</label>
+      <select id="setPlate"><option value="180">180 × 180 (A1 mini)</option><option value="220">220 × 220 (Ender 3 / Prusa)</option><option value="256">256 × 256 (Bambu X1 / P1 / A1)</option><option value="350">350 × 350 (grande)</option></select></div>
+    <div class="fld"><label class="l">Material para estimar peso</label>
+      <select id="setDensity"><option value="1.24">PLA (1.24 g/cm³)</option><option value="1.27">PETG (1.27 g/cm³)</option><option value="1.04">ABS (1.04 g/cm³)</option><option value="1.21">TPU (1.21 g/cm³)</option></select></div>
+    <div class="fld"><label class="l">Símbolo de moneda</label><input type="text" id="setCur" maxlength="4"></div>
+    <div class="fld"><label class="l">WhatsApp del negocio <em>con código de país</em></label><input type="text" id="setWa" placeholder="5491122334455"></div>
+    <div class="fld"><label class="l">Instagram</label><input type="text" id="setIg" placeholder="@mitaller3d"></div>
+    <div class="fld"><label class="l">Logo (para presupuestos y catálogo)</label><label class="drop" id="setLogoDrop"><img id="setLogoImg" alt=""><div><b>Elegir imagen</b>PNG o JPG</div><input type="file" accept="image/*" hidden id="setLogo"></label></div>
+  </div>
+  <div class="df"><button class="btn ghost" id="setCancel">Cancelar</button><button class="btn acc" id="setSave">Guardar</button></div>
+</dialog>
