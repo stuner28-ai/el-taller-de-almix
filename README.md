@@ -1,4 +1,4 @@
-# Mi Taller 3D
+# El taller de Almix
 
 Estudio web para crear modelos listos para imprimir en 3D y gestionar un emprendimiento de impresiones.
 Todo funciona en el navegador: no necesita servidor ni cuentas.

@@ -418,7 +418,7 @@ tool({
   desc: 'QR para tu Instagram, WhatsApp, WiFi o menú. Con texto y agujero de llavero opcional.',
   params: [
     P.sel('tipo', 'Tipo de QR', 'url', [['url', 'Enlace / URL'], ['wa', 'WhatsApp'], ['wifi', 'Red WiFi'], ['texto', 'Texto libre']]),
-    P.text('url', 'Enlace', 'https://instagram.com/mitaller3d', { if: p => p.tipo === 'url' }),
+    P.text('url', 'Enlace', 'https://instagram.com/eltallerdealmix', { if: p => p.tipo === 'url' }),
     P.text('tel', 'Número (con código de país)', '5491122334455', { if: p => p.tipo === 'wa' }),
     P.text('msg', 'Mensaje inicial', 'Hola, quiero hacer un pedido', { if: p => p.tipo === 'wa' }),
     P.text('ssid', 'Nombre de la red', 'MiWiFi', { if: p => p.tipo === 'wifi' }),

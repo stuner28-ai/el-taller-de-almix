@@ -19,7 +19,7 @@ const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(
 function rng(seed) { let s = (seed * 2654435761) >>> 0 || 1; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
 function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; }
 
-const Settings = Object.assign({ brand: 'Mi Taller 3D', plate: 256, density: 1.24, currency: '$' },
+const Settings = Object.assign({ brand: 'El taller de Almix', plate: 256, density: 1.24, currency: '$' },
   JSON.parse(localStorage.getItem('t3d.settings') || '{}'));
 const saveSettings = () => localStorage.setItem('t3d.settings', JSON.stringify(Settings));
 

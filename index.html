@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mi Taller 3D · Estudio de modelos</title>
+<title>El taller de Almix · Estudio de modelos</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="gfonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Pacifico&family=Lobster&family=Fredoka:wght@700&family=Baloo+2:wght@800&family=Bebas+Neue&family=Anton&family=Permanent+Marker&family=Dancing+Script:wght@700&family=Righteous&family=Bangers&family=Luckiest+Guy&family=Poppins:wght@800&family=Montserrat:wght@800&family=Great+Vibes&family=Sniglet:wght@800&family=Roboto+Slab:wght@700&display=swap">
@@ -159,7 +159,7 @@ dialog .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justi
 </head>
 <body>
 <header class="top">
-  <div class="brand" id="brand"><span class="logo">◆</span><div><span id="brandName">Mi Taller 3D</span><small>Estudio de modelos para imprimir</small></div></div>
+  <div class="brand" id="brand"><span class="logo">◆</span><div><span id="brandName">El taller de Almix</span><small>Estudio de modelos para imprimir</small></div></div>
   <nav>
     <button class="navbtn on" data-go="hub">Herramientas</button>
     <button class="navbtn" data-go="quote">Cotizador</button>
@@ -232,7 +232,7 @@ dialog .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justi
       <select id="setDensity"><option value="1.24">PLA (1.24 g/cm³)</option><option value="1.27">PETG (1.27 g/cm³)</option><option value="1.04">ABS (1.04 g/cm³)</option><option value="1.21">TPU (1.21 g/cm³)</option></select></div>
     <div class="fld"><label class="l">Símbolo de moneda</label><input type="text" id="setCur" maxlength="4"></div>
     <div class="fld"><label class="l">WhatsApp del negocio <em>con código de país</em></label><input type="text" id="setWa" placeholder="5491122334455"></div>
-    <div class="fld"><label class="l">Instagram</label><input type="text" id="setIg" placeholder="@mitaller3d"></div>
+    <div class="fld"><label class="l">Instagram</label><input type="text" id="setIg" placeholder="@eltallerdealmix"></div>
     <div class="fld"><label class="l">Logo (para presupuestos y catálogo)</label><label class="drop" id="setLogoDrop"><img id="setLogoImg" alt=""><div><b>Elegir imagen</b>PNG o JPG</div><input type="file" accept="image/*" hidden id="setLogo"></label></div>
   </div>
   <div class="df"><button class="btn ghost" id="setCancel">Cancelar</button><button class="btn acc" id="setSave">Guardar</button></div>
@@ -258,7 +258,7 @@ const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(
 function rng(seed) { let s = (seed * 2654435761) >>> 0 || 1; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
 function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; }
 
-const Settings = Object.assign({ brand: 'Mi Taller 3D', plate: 256, density: 1.24, currency: '$' },
+const Settings = Object.assign({ brand: 'El taller de Almix', plate: 256, density: 1.24, currency: '$' },
   JSON.parse(localStorage.getItem('t3d.settings') || '{}'));
 const saveSettings = () => localStorage.setItem('t3d.settings', JSON.stringify(Settings));
 
@@ -1111,7 +1111,7 @@ tool({
   desc: 'QR para tu Instagram, WhatsApp, WiFi o menú. Con texto y agujero de llavero opcional.',
   params: [
     P.sel('tipo', 'Tipo de QR', 'url', [['url', 'Enlace / URL'], ['wa', 'WhatsApp'], ['wifi', 'Red WiFi'], ['texto', 'Texto libre']]),
-    P.text('url', 'Enlace', 'https://instagram.com/mitaller3d', { if: p => p.tipo === 'url' }),
+    P.text('url', 'Enlace', 'https://instagram.com/eltallerdealmix', { if: p => p.tipo === 'url' }),
     P.text('tel', 'Número (con código de país)', '5491122334455', { if: p => p.tipo === 'wa' }),
     P.text('msg', 'Mensaje inicial', 'Hola, quiero hacer un pedido', { if: p => p.tipo === 'wa' }),
     P.text('ssid', 'Nombre de la red', 'MiWiFi', { if: p => p.tipo === 'wifi' }),
@@ -2228,7 +2228,7 @@ function applyBrand() { $('#brandName').textContent = Settings.brand; document.t
 $('#btnSettings').addEventListener('click', () => { $('#setWa').value = Settings.wa || ''; $('#setIg').value = Settings.ig || ''; $('#setLogoImg').src = Settings.logo || ''; $('#setBrand').value = Settings.brand; $('#setPlate').value = Settings.plate; $('#setDensity').value = Settings.density; $('#setCur').value = Settings.currency; $('#settingsDlg').showModal(); });
 $('#setCancel').addEventListener('click', () => $('#settingsDlg').close());
 $('#setSave').addEventListener('click', () => {
-  Settings.brand = $('#setBrand').value.trim() || 'Mi Taller 3D'; Settings.plate = +$('#setPlate').value; Settings.density = +$('#setDensity').value; Settings.currency = $('#setCur').value || '$'; Settings.wa = $('#setWa').value.replace(/\D/g, ''); Settings.ig = $('#setIg').value.trim(); if ($('#setLogoImg').dataset.new) { Settings.logo = $('#setLogoImg').src; delete $('#setLogoImg').dataset.new; }
+  Settings.brand = $('#setBrand').value.trim() || 'El taller de Almix'; Settings.plate = +$('#setPlate').value; Settings.density = +$('#setDensity').value; Settings.currency = $('#setCur').value || '$'; Settings.wa = $('#setWa').value.replace(/\D/g, ''); Settings.ig = $('#setIg').value.trim(); if ($('#setLogoImg').dataset.new) { Settings.logo = $('#setLogoImg').src; delete $('#setLogoImg').dataset.new; }
   saveSettings(); applyBrand(); if (Viewer.renderer) Viewer.buildPlate(); $('#settingsDlg').close(); toast('Ajustes guardados');
   if (!$('#tool').classList.contains('hidden') && S.parts.length) updateHud(new THREE.Box3().setFromObject(Viewer.group).getSize(new THREE.Vector3()));
   if (!$('#quote').classList.contains('hidden')) renderQuote();

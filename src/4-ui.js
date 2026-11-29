@@ -161,7 +161,7 @@ function applyBrand() { $('#brandName').textContent = Settings.brand; document.t
 $('#btnSettings').addEventListener('click', () => { $('#setWa').value = Settings.wa || ''; $('#setIg').value = Settings.ig || ''; $('#setLogoImg').src = Settings.logo || ''; $('#setBrand').value = Settings.brand; $('#setPlate').value = Settings.plate; $('#setDensity').value = Settings.density; $('#setCur').value = Settings.currency; $('#settingsDlg').showModal(); });
 $('#setCancel').addEventListener('click', () => $('#settingsDlg').close());
 $('#setSave').addEventListener('click', () => {
-  Settings.brand = $('#setBrand').value.trim() || 'Mi Taller 3D'; Settings.plate = +$('#setPlate').value; Settings.density = +$('#setDensity').value; Settings.currency = $('#setCur').value || '$'; Settings.wa = $('#setWa').value.replace(/\D/g, ''); Settings.ig = $('#setIg').value.trim(); if ($('#setLogoImg').dataset.new) { Settings.logo = $('#setLogoImg').src; delete $('#setLogoImg').dataset.new; }
+  Settings.brand = $('#setBrand').value.trim() || 'El taller de Almix'; Settings.plate = +$('#setPlate').value; Settings.density = +$('#setDensity').value; Settings.currency = $('#setCur').value || '$'; Settings.wa = $('#setWa').value.replace(/\D/g, ''); Settings.ig = $('#setIg').value.trim(); if ($('#setLogoImg').dataset.new) { Settings.logo = $('#setLogoImg').src; delete $('#setLogoImg').dataset.new; }
   saveSettings(); applyBrand(); if (Viewer.renderer) Viewer.buildPlate(); $('#settingsDlg').close(); toast('Ajustes guardados');
   if (!$('#tool').classList.contains('hidden') && S.parts.length) updateHud(new THREE.Box3().setFromObject(Viewer.group).getSize(new THREE.Vector3()));
   if (!$('#quote').classList.contains('hidden')) renderQuote();
