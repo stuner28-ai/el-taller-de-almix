@@ -484,7 +484,7 @@ tool({
     const names = p.nombres.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 80); if (!names.length) throw new Error('Escribe al menos un nombre');
     const kc = TOOLS.find(t => t.id === 'llavero'), items = [];
     for (const n of names) { const o = await kc.build({ ...p, fuente: 'texto', texto: n }); const ps = o.parts.filter(Boolean); const b = new THREE.Box3(); ps.forEach(q => { q.geo.computeBoundingBox(); b.union(q.geo.boundingBox); }); items.push({ n, ps, b }); }
-    const P0 = +Settings.plate - 10; let x = 0, y = 0, rowH = 0; const bases = [], tops = [], zip = {};
+    const P0 = printer().bed[0] - 10; let x = 0, y = 0, rowH = 0; const bases = [], tops = [], zip = {};
     items.forEach((it, i) => {
       const s = it.b.getSize(new THREE.Vector3()); if (x > 0 && x + s.x > P0) { x = 0; y -= rowH + p.sepL; rowH = 0; }
       for (const q of it.ps) { q.geo.translate(x - it.b.min.x, y - it.b.max.y, 0); (q.name === 'Base' ? bases : tops).push(q.geo); zip[`${String(i + 1).padStart(2, '0')}_${slug(it.n)}_${slug(q.name)}.stl`] = q.geo; }

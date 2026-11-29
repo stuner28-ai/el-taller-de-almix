@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { zipSync } from 'https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js';
+import { zipSync, strToU8 } from 'https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js';
 function merge(geos) {
   const list = geos.filter(Boolean).map(g => { const h = g.index ? g.toNonIndexed() : g; const o = new THREE.BufferGeometry(); o.setAttribute('position', h.attributes.position); return o; });
   if (!list.length) return null; const m = list.length === 1 ? list[0] : mergeGeometries(list, false); m.computeVertexNormals(); return m;
@@ -19,8 +19,19 @@ const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(
 function rng(seed) { let s = (seed * 2654435761) >>> 0 || 1; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
 function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; }
 
-const Settings = Object.assign({ brand: 'El taller de Almix', plate: 256, density: 1.24, currency: '$' },
+/* Perfiles de impresora: cama X×Y×Z (mm), colores simultáneos y laminador recomendado */
+const PRINTERS = {
+  u1: { name: 'Snapmaker U1', bed: [270, 270, 270], colors: 4, slot: 'Cabezal', short: 'T', slicer: 'Snapmaker Orca', note: '4 cabezales: multicolor real sin torre de purga grande.' },
+  k1: { name: 'Creality K1 / K1C / K1 SE', bed: [220, 220, 250], colors: 1, slicer: 'Creality Print', note: 'Un color. Los diseños multicolor se imprimen con pausas para cambiar el filamento.' },
+  k1cfs: { name: 'Creality K1 / K1C / K1 SE + CFS', bed: [220, 215, 250], colors: 4, slot: 'Ranura CFS', short: 'R', slicer: 'Creality Print', note: 'CFS: 4 colores (hasta 16 con 4 CFS).' },
+  k1max: { name: 'Creality K1 Max', bed: [300, 300, 300], colors: 1, slicer: 'Creality Print', note: 'Un color. Los diseños multicolor se imprimen con pausas.' },
+  k1maxcfs: { name: 'Creality K1 Max + CFS', bed: [300, 295, 300], colors: 4, slot: 'Ranura CFS', short: 'R', slicer: 'Creality Print', note: 'CFS: 4 colores (hasta 16 con 4 CFS).' },
+  bambu: { name: 'Bambu Lab X1 / P1 / A1 + AMS', bed: [256, 256, 256], colors: 4, slot: 'Ranura AMS', short: 'A', slicer: 'Bambu Studio', note: 'AMS: 4 colores.' },
+  gen220: { name: 'Genérica 220 × 220 (un color)', bed: [220, 220, 250], colors: 1, slicer: 'Orca / Cura / Prusa', note: 'Un color.' },
+};
+const Settings = Object.assign({ brand: 'El taller de Almix', printer: 'u1', density: 1.24, currency: '$' },
   JSON.parse(localStorage.getItem('t3d.settings') || '{}'));
+const printer = () => PRINTERS[Settings.printer] || PRINTERS.u1;
 const saveSettings = () => localStorage.setItem('t3d.settings', JSON.stringify(Settings));
 
 function toast(msg, err = false) {
@@ -393,10 +404,12 @@ const Viewer = {
     const loop = () => { requestAnimationFrame(loop); this.controls.update(); r.render(s, cam); }; loop();
   },
   buildPlate() {
-    this.plateGroup.clear(); const P = +Settings.plate;
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(P, P), new THREE.MeshStandardMaterial({ color: 0x2c2f3a, roughness: 0.9 }));
+    this.plateGroup.clear(); const [X, Y] = printer().bed;
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(X, Y), new THREE.MeshStandardMaterial({ color: 0x2c2f3a, roughness: 0.9 }));
     plane.position.z = -0.6; this.plateGroup.add(plane);
-    const grid = new THREE.GridHelper(P, P / 16, 0x5a5f72, 0x3d4150); grid.rotation.x = Math.PI / 2; grid.position.z = -0.5; this.plateGroup.add(grid);
+    const pts = []; for (let x = -X / 2; x <= X / 2 + 0.01; x += X / 16) pts.push(x, -Y / 2, -0.5, x, Y / 2, -0.5); for (let y = -Y / 2; y <= Y / 2 + 0.01; y += Y / 16) pts.push(-X / 2, y, -0.5, X / 2, y, -0.5);
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    this.plateGroup.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x4a4f62 })));
   },
   resize() { const w = this.el.clientWidth, h = this.el.clientHeight; if (!w || !h) return; this.renderer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); },
   setParts(parts) {
@@ -437,6 +450,33 @@ function stlBuffer(geos) {
     }
   }
   return buf;
+}
+/* 3MF con todas las piezas como un solo objeto y cada pieza asignada a un filamento/cabezal
+   (formato de proyecto de OrcaSlicer, que usan Creality Print, Snapmaker Orca y Bambu Studio) */
+function threeMF(parts, slots, name) {
+  const [BX, BY] = printer().bed, f = v => (Math.round(v * 1e4) / 1e4).toString();
+  const xe = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const out = ['<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="es-ES" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n<metadata name="Application">' + xe(Settings.brand) + '</metadata>\n<resources>\n'];
+  parts.forEach((p, i) => {
+    const pos = p.geo.attributes.position.array, idx = p.geo.index ? p.geo.index.array : null, V = [], T = [];
+    if (idx) { for (let k = 0; k < pos.length; k += 3) V.push(`<vertex x="${f(pos[k])}" y="${f(pos[k + 1])}" z="${f(pos[k + 2])}"/>`); for (let k = 0; k < idx.length; k += 3) T.push(`<triangle v1="${idx[k]}" v2="${idx[k + 1]}" v3="${idx[k + 2]}"/>`); }
+    else {
+      const map = new Map(), id = k => { const key = f(pos[k]) + ',' + f(pos[k + 1]) + ',' + f(pos[k + 2]); let v = map.get(key); if (v === undefined) { v = map.size; map.set(key, v); const c = key.split(','); V.push(`<vertex x="${c[0]}" y="${c[1]}" z="${c[2]}"/>`); } return v; };
+      for (let k = 0; k < pos.length; k += 9) { const a = id(k), b = id(k + 3), c = id(k + 6); if (a !== b && b !== c && a !== c) T.push(`<triangle v1="${a}" v2="${b}" v3="${c}"/>`); }
+    }
+    out.push(`<object id="${i + 1}" type="model"><mesh><vertices>\n${V.join('\n')}\n</vertices><triangles>\n${T.join('\n')}\n</triangles></mesh></object>\n`);
+  });
+  const asm = parts.length + 1;
+  out.push(`<object id="${asm}" type="model"><components>${parts.map((p, i) => `<component objectid="${i + 1}"/>`).join('')}</components></object>\n</resources>\n<build><item objectid="${asm}" transform="1 0 0 0 1 0 0 0 1 ${BX / 2} ${BY / 2} 0" printable="1"/></build>\n</model>`);
+  const cfg = `<?xml version="1.0" encoding="UTF-8"?>\n<config>\n  <object id="${asm}">\n    <metadata key="name" value="${xe(name)}"/>\n    <metadata key="extruder" value="${slots[0] || 1}"/>\n` +
+    parts.map((p, i) => `    <part id="${i + 1}" subtype="normal_part">\n      <metadata key="name" value="${xe(p.name)}"/>\n      <metadata key="extruder" value="${slots[i] || 1}"/>\n    </part>\n`).join('') + '  </object>\n</config>\n';
+  const files = {
+    '[Content_Types].xml': strToU8('<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="config" ContentType="text/xml"/><Default Extension="png" ContentType="image/png"/></Types>'),
+    '_rels/.rels': strToU8('<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>'),
+    '3D/3dmodel.model': strToU8(out.join('')),
+    'Metadata/model_settings.config': strToU8(cfg),
+  };
+  return zipSync(files, { level: 6 });
 }
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
 const slug = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'pieza';

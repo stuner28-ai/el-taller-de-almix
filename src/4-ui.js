@@ -140,16 +140,56 @@ function updateHud(sz) {
   let vol = 0, tris = 0; for (const p of parts) { vol += partVolume(p.geo); tris += triCount(p.geo); }
   S.vol = vol;
   $('#dims').innerHTML = `<b>${sz.x.toFixed(1)} × ${sz.y.toFixed(1)} × ${sz.z.toFixed(1)} mm</b> &nbsp;·&nbsp; ${vol.toFixed(1)} cm³ &nbsp;·&nbsp; ≈ ${Math.round(vol * Settings.density)} g sólido &nbsp;·&nbsp; ${(tris / 1000).toFixed(0)}k triángulos`;
-  const P = +Settings.plate, over = sz.x > P || sz.y > P;
+  const PR = printer(), [BX, BY, BZ] = PR.bed, over = !((sz.x <= BX && sz.y <= BY) || (sz.x <= BY && sz.y <= BX)) || sz.z > BZ;
   $('#warn').classList.toggle('hidden', !over && !S.out.note);
-  $('#warn').innerHTML = over ? `⚠️ No cabe en tu cama de ${P} mm. Reduce el tamaño o gíralo.` : (S.out.note ? 'ℹ️ ' + S.out.note : '');
+  $('#warn').innerHTML = over ? `⚠️ No cabe en la ${PR.name} (${BX} × ${BY} × ${BZ} mm). Reduce el tamaño o gíralo.` : (S.out.note ? 'ℹ️ ' + S.out.note : '');
   $('#warn').style.cssText = over ? '' : 'border-color:var(--line);background:rgba(255,255,255,.94);color:var(--ink);max-width:520px';
-  $('#parts').innerHTML = '<div class="hdr" style="margin:0 0 4px">Piezas</div>' + parts.map((p, i) => `<div class="pt"><span class="sw" style="background:${p.geo.attributes.color ? 'linear-gradient(135deg,#222,#fff)' : p.color}"></span>${p.name}<a data-dl="${i}" title="Descargar esta pieza">STL</a></div>`).join('');
+  assignSlots();
+  const multi = PR.colors > 1, many = parts.length > 1;
+  $('#parts').innerHTML = `<div class="hdr" style="margin:0 0 4px">Piezas${multi && many ? ' · ' + PR.slot : ''}</div>` + parts.map((p, i) => `<div class="pt"><span class="sw" style="background:${p.geo.attributes.color ? 'linear-gradient(135deg,#222,#fff)' : p.color}"></span>${p.name}${multi && many ? `<select data-slot="${i}">${Array.from({ length: Math.max(PR.colors, ...S.slots) }, (_, k) => `<option value="${k + 1}"${S.slots[i] === k + 1 ? ' selected' : ''}>${PR.short}${k + 1}</option>`).join('')}</select>` : ''}<a data-dl="${i}" title="Descargar esta pieza">STL</a></div>`).join('');
+  const usados = new Set(S.slots).size, b3 = $('#btn3mf'), bs = $('#btnStl'), m3 = many && multi;
+  b3.textContent = m3 ? '⬇ 3MF multicolor' : '⬇ 3MF'; b3.classList.toggle('acc', m3); b3.classList.toggle('ghost', !m3); bs.classList.toggle('acc', !m3); bs.classList.toggle('ghost', m3);
+  let extra = S.out.html || '';
+  if (m3 && usados > PR.colors) extra = `<b style="color:#c2341a">Este diseño usa ${usados} colores y la ${PR.name} carga ${PR.colors} a la vez.</b> Repite números (${PR.short}1–${PR.short}${PR.colors}) para que varias piezas compartan filamento.<br>` + extra;
+  if (many && !multi) extra = pauseGuide(parts) + extra;
   $('#btnZip').classList.toggle('hidden', parts.length < 2 && !S.out.zip);
-  $('#extra').classList.toggle('hidden', !S.out.html); $('#extra').innerHTML = S.out.html || '';
+  $('#extra').classList.toggle('hidden', !extra); $('#extra').innerHTML = extra;
 }
 const fname = (extra = '') => `${slug(Settings.brand)}_${S.tool.id}${extra ? '_' + slug(extra) : ''}_${new Date().toISOString().slice(0, 10)}`;
 $('#parts').addEventListener('click', e => { const a = e.target.closest('[data-dl]'); if (!a) return; const p = S.parts[+a.dataset.dl]; download(new Blob([stlBuffer([p.geo])], { type: 'model/stl' }), fname(p.name) + '.stl'); });
+/* Asigna a cada pieza un cabezal/ranura: mismo color → mismo filamento. El usuario puede cambiarlo. */
+function slotKey() { return S.tool.id + ':' + S.parts.map(p => p.name).join('|'); }
+function assignSlots() {
+  const saved = (store.get('slots') || {})[slotKey()];
+  if (saved && saved.length === S.parts.length) { S.slots = saved; return; }
+  const cols = []; S.slots = S.parts.map(p => { const c = (p.geo.attributes.color ? '#vc' : String(p.color)).toLowerCase(); let k = cols.indexOf(c); if (k < 0) { cols.push(c); k = cols.length - 1; } return k + 1; });
+}
+const hudSize = () => new THREE.Box3().setFromObject(Viewer.group).getSize(new THREE.Vector3());
+$('#parts').addEventListener('change', e => { const s = e.target.closest('[data-slot]'); if (!s) return; S.slots[+s.dataset.slot] = +s.value; const all = store.get('slots') || {}; all[slotKey()] = S.slots; store.set('slots', all); updateHud(hudSize()); });
+/* Guía de pausas para impresoras de un color: cambia el filamento cuando empieza cada pieza superior */
+function pauseGuide(parts) {
+  const lay = 0.2, C = p => String(p.color).toLowerCase();
+  const rows = parts.map(p => { p.geo.computeBoundingBox(); const b = p.geo.boundingBox; return { p, z0: b.min.z, z1: b.max.z }; });
+  const groups = {}; for (const r of rows) (groups[Math.round(r.z0 * 20)] ||= []).push(r);
+  const ev = []; let conflict = false;
+  for (const g of Object.values(groups)) {
+    g.sort((a, b) => a.z1 - b.z1); ev.push({ z: g[0].z0, p: g[0].p });
+    for (let k = 1; k < g.length; k++) { if (C(g[k].p) === C(g[k - 1].p)) continue; if (g[k].z1 - g[k - 1].z1 < 0.15) conflict = true; ev.push({ z: g[k - 1].z1, p: g[k].p }); }
+  }
+  if (conflict) return '<b>Impresora de un color:</b> algunas piezas de distinto color ocupan la misma altura, así que una pausa no alcanza. Imprime cada pieza por separado (enlace STL de cada una) o hazlo de un solo color.<br>';
+  ev.sort((a, b) => a.z - b.z);
+  let h = `<b>Cómo imprimirlo en un color con pausas</b> (${printer().slicer}: clic derecho en la barra de capas → “Añadir pausa”)<table><tr><td>Inicio</td><td><span class="dot" style="background:${ev[0].p.color}"></span> ${ev[0].p.name}</td></tr>`;
+  let last = C(ev[0].p), n = 0;
+  for (const e of ev.slice(1)) { if (C(e.p) === last) continue; h += `<tr><td>Pausa a ${e.z.toFixed(2)} mm · capa ${Math.round(e.z / lay) + 1} (con capa de 0.2 mm)</td><td><span class="dot" style="background:${e.p.color}"></span> ${e.p.name}</td></tr>`; last = C(e.p); n++; }
+  return n ? h + '</table>Descarga el STL completo (todas las piezas juntas).<br>' : '';
+}
+function fillPrinterSelects() { const o = Object.entries(PRINTERS).map(([k, p]) => `<option value="${k}"${k === Settings.printer ? ' selected' : ''}>${p.name}</option>`).join(''); $('#hudPrinter').innerHTML = o; $('#setPrinter').innerHTML = o; }
+$('#hudPrinter').addEventListener('change', e => { Settings.printer = e.target.value; saveSettings(); fillPrinterSelects(); Viewer.buildPlate(); if (S.parts.length) updateHud(hudSize()); toast(printer().name + ' · ' + printer().note); });
+$('#btn3mf').addEventListener('click', () => {
+  if (!S.parts.length) return toast('No hay modelo para descargar', true);
+  download(new Blob([threeMF(S.parts, S.slots, S.tool.name)], { type: 'model/3mf' }), fname() + '.3mf');
+  toast(`3MF descargado ✔ Ábrelo en ${printer().slicer}`);
+});
 $('#btnStl').addEventListener('click', () => { if (!S.parts.length) return toast('No hay modelo para descargar', true); download(new Blob([stlBuffer(S.parts.map(p => p.geo))], { type: 'model/stl' }), fname() + '.stl'); toast('STL descargado ✔'); });
 $('#btnZip').addEventListener('click', () => { const files = {}; if (S.out.zip) for (const [k, g] of Object.entries(S.out.zip)) files[k] = new Uint8Array(stlBuffer([g])); else S.parts.forEach((p, i) => files[`${String(i + 1).padStart(2, '0')}_${slug(p.name)}.stl`] = new Uint8Array(stlBuffer([p.geo]))); download(new Blob([zipSync(files, { level: 6 })], { type: 'application/zip' }), fname() + '_piezas.zip'); toast('ZIP con piezas descargado ✔'); });
 $('#btnFit').addEventListener('click', () => Viewer.fit());
@@ -158,10 +198,10 @@ $('#btnQuote').addEventListener('click', () => { if (S.vol) { const q = Object.a
 
 /* ---------- Ajustes ---------- */
 function applyBrand() { $('#brandName').textContent = Settings.brand; document.title = Settings.brand + ' · Estudio de modelos'; }
-$('#btnSettings').addEventListener('click', () => { $('#setWa').value = Settings.wa || ''; $('#setIg').value = Settings.ig || ''; $('#setLogoImg').src = Settings.logo || ''; $('#setBrand').value = Settings.brand; $('#setPlate').value = Settings.plate; $('#setDensity').value = Settings.density; $('#setCur').value = Settings.currency; $('#settingsDlg').showModal(); });
+$('#btnSettings').addEventListener('click', () => { $('#setWa').value = Settings.wa || ''; $('#setIg').value = Settings.ig || ''; $('#setLogoImg').src = Settings.logo || ''; $('#setBrand').value = Settings.brand; fillPrinterSelects(); $('#setDensity').value = Settings.density; $('#setCur').value = Settings.currency; $('#settingsDlg').showModal(); });
 $('#setCancel').addEventListener('click', () => $('#settingsDlg').close());
 $('#setSave').addEventListener('click', () => {
-  Settings.brand = $('#setBrand').value.trim() || 'El taller de Almix'; Settings.plate = +$('#setPlate').value; Settings.density = +$('#setDensity').value; Settings.currency = $('#setCur').value || '$'; Settings.wa = $('#setWa').value.replace(/\D/g, ''); Settings.ig = $('#setIg').value.trim(); if ($('#setLogoImg').dataset.new) { Settings.logo = $('#setLogoImg').src; delete $('#setLogoImg').dataset.new; }
+  Settings.brand = $('#setBrand').value.trim() || 'El taller de Almix'; Settings.printer = $('#setPrinter').value; fillPrinterSelects(); Settings.density = +$('#setDensity').value; Settings.currency = $('#setCur').value || '$'; Settings.wa = $('#setWa').value.replace(/\D/g, ''); Settings.ig = $('#setIg').value.trim(); if ($('#setLogoImg').dataset.new) { Settings.logo = $('#setLogoImg').src; delete $('#setLogoImg').dataset.new; }
   saveSettings(); applyBrand(); if (Viewer.renderer) Viewer.buildPlate(); $('#settingsDlg').close(); toast('Ajustes guardados');
   if (!$('#tool').classList.contains('hidden') && S.parts.length) updateHud(new THREE.Box3().setFromObject(Viewer.group).getSize(new THREE.Vector3()));
   if (!$('#quote').classList.contains('hidden')) renderQuote();

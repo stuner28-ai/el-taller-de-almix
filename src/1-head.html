@@ -103,6 +103,8 @@ main{min-height:calc(100% - 57px)}
 .parts{pointer-events:auto;background:rgba(255,255,255,.95);border:1px solid var(--line);border-radius:12px;padding:8px 10px;box-shadow:var(--shadow);max-height:180px;overflow:auto;min-width:200px}
 .parts .pt{display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 0}
 .parts .sw{width:14px;height:14px;border-radius:4px;border:1px solid rgba(0,0,0,.15)}
+.parts .pt select{border:1px solid var(--line);border-radius:6px;padding:1px 4px;font-size:11px;font-weight:700;margin-left:auto}
+.parts .pt select+a{margin-left:6px}
 .parts .pt a{margin-left:auto;color:var(--accent);font-weight:800;cursor:pointer;text-decoration:none}
 .actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;pointer-events:auto}
 .extra{pointer-events:auto;background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:var(--shadow);font-size:12px;max-width:420px;max-height:240px;overflow:auto}
@@ -197,6 +199,7 @@ dialog .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justi
         <div class="pill" id="dims">—</div>
         <div class="pill warn hidden" id="warn"></div>
         <div class="right">
+          <select class="btn ghost sm" id="hudPrinter" title="Impresora"></select>
           <button class="btn ghost sm" id="btnFit" title="Centrar vista">⤢ Centrar</button>
           <button class="btn ghost sm" id="btnShot" title="Guardar imagen PNG">📷 PNG</button>
         </div>
@@ -208,7 +211,8 @@ dialog .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justi
           <button class="btn ghost" id="btnCat">＋ Catálogo</button>
           <button class="btn ghost" id="btnQuote">💲 Cotizar</button>
           <button class="btn ghost hidden" id="btnZip">🗂 Piezas (ZIP)</button>
-          <button class="btn acc" id="btnStl">⬇ Descargar STL</button>
+          <button class="btn ghost" id="btnStl">⬇ STL</button>
+          <button class="btn acc" id="btn3mf">⬇ 3MF multicolor</button>
         </div>
       </div>
       <div class="busy hidden" id="busy"><div><span class="spin"></span>Generando…</div></div>
@@ -226,8 +230,7 @@ dialog .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justi
   <div class="dh">Ajustes del taller</div>
   <div class="db">
     <div class="fld"><label class="l">Nombre de tu emprendimiento</label><input type="text" id="setBrand"></div>
-    <div class="fld"><label class="l">Tamaño de cama de impresión (mm)</label>
-      <select id="setPlate"><option value="180">180 × 180 (A1 mini)</option><option value="220">220 × 220 (Ender 3 / Prusa)</option><option value="256">256 × 256 (Bambu X1 / P1 / A1)</option><option value="350">350 × 350 (grande)</option></select></div>
+    <div class="fld"><label class="l">Tu impresora</label><select id="setPrinter"></select></div>
     <div class="fld"><label class="l">Material para estimar peso</label>
       <select id="setDensity"><option value="1.24">PLA (1.24 g/cm³)</option><option value="1.27">PETG (1.27 g/cm³)</option><option value="1.04">ABS (1.04 g/cm³)</option><option value="1.21">TPU (1.21 g/cm³)</option></select></div>
     <div class="fld"><label class="l">Símbolo de moneda</label><input type="text" id="setCur" maxlength="4"></div>

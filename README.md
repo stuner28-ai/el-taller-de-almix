@@ -12,7 +12,11 @@ Todo funciona en el navegador: no necesita servidor ni cuentas.
   abanico de litofanía y camiseta personalizada.
 - **Negocio**: cotizador con presupuesto en PDF, gestor de pedidos, catálogo para clientes con pedido
   por WhatsApp e inventario de filamentos.
-- Descarga en **STL** (completo o por piezas en ZIP para multicolor).
+- **Perfiles de impresora**: Snapmaker U1, Creality K1 / K1C / K1 SE (con y sin CFS), K1 Max (con y sin CFS),
+  Bambu Lab con AMS y genérica. Ajustan la cama, avisan si el modelo no cabe y cuántos colores carga la impresora.
+- Descarga en **3MF multicolor** (cada pieza ya asignada a su cabezal o ranura para Snapmaker Orca, Creality Print,
+  Bambu Studio u Orca), **STL** completo o por piezas en ZIP.
+- En impresoras de un color, **guía de pausas** con la altura y la capa exactas para cambiar el filamento.
 
 ## Cómo usarla
 
