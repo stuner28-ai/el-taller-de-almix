@@ -27,7 +27,7 @@ let CUSTOMER = null;
   $('.hero h1').textContent = 'Diseña tu producto personalizado'; $('.hero p').textContent = `Elige un producto, personalízalo y mira el precio al instante. Cuando te guste, pídelo a ${Settings.brand} por WhatsApp.`;
 })();
 const customerTools = () => TOOLS.filter(t => !t.link && (!CUSTOMER.t || CUSTOMER.t.includes(t.id)));
-function clientPrice(e) { if (!e) return 0; const r = CUSTOMER.r || 1; return Math.max(CUSTOMER.min || 0, Math.ceil(e.price / r) * r); }
+function clientPrice(e) { const fp = CUSTOMER && CUSTOMER.fp && S.tool ? CUSTOMER.fp[S.tool.id] : 0; if (fp) return fp; if (!e) return 0; const r = CUSTOMER.r || 1; return Math.max(CUSTOMER.min || 0, Math.ceil(e.price / r) * r); }
 $('#btnOrder').addEventListener('click', () => {
   if (!S.parts.length) return toast('Tu diseño todavía no está listo', true);
   const sz = new THREE.Box3().setFromObject(Viewer.group).getSize(new THREE.Vector3()), e = estimate();
@@ -52,7 +52,7 @@ $('#bClientLink').addEventListener('click', async () => {
     if (d.returnValue !== 'ok') return;
     const t = [...$('#formBody').querySelectorAll('input[type=checkbox]:checked')].map(i => i.value), r = +$('#formBody [name=r]').value, min = +$('#formBody [name=min]').value || 0;
     store.set('clientTools', t); store.set('clientRound', r); store.set('clientMin', min);
-    const cfg = { b: Settings.brand, wa: Settings.wa, ig: Settings.ig, pr: Settings.printer, d: Settings.density, cur: Settings.currency, q: Object.assign(quoteDefaults(), store.get('quote') || {}), pp: printProfile(), t, r, min };
+    const cfg = { b: Settings.brand, wa: Settings.wa, ig: Settings.ig, pr: Settings.printer, d: Settings.density, cur: Settings.currency, q: Object.assign(quoteDefaults(), store.get('quote') || {}), pp: printProfile(), t, r, min, fp: store.get('fixedPrices') || {} };
     delete cfg.q.name; const url = location.origin + location.pathname + '?c=' + packJSON(cfg);
     navigator.clipboard.writeText(url).catch(() => { });
     const d2 = $('#formDlg'); $('#formTitle').textContent = 'Tu enlace para clientes';

@@ -55,7 +55,7 @@ function openTool(t) {
 function fontOptions(v) { return [...FONTS, ...customFonts].map(([f]) => `<option value="${f}" style="font-family:'${f}'"${f === v ? ' selected' : ''}>${f}</option>`).join('') + '<option value="__upload">＋ Subir mi fuente (.ttf/.otf)…</option>'; }
 function renderParams() {
   const ae = document.activeElement, afld = ae && ae.closest ? ae.closest('#params .fld') : null, keep = afld ? { i: afld.dataset.i, tag: ae.tagName, type: ae.type, a: ae.selectionStart, b: ae.selectionEnd } : null;
-  const t = S.tool, st = S.state, box = $('#params'); let html = '', sec = null; const shown = new Set();
+  const t = S.tool, st = S.state, box = $('#params'); let html = t.presets ? `<div class="hdr" style="margin-top:10px">Diseños listos</div><div class="chips" style="margin:0 0 6px">${t.presets.map((pr, i) => `<button class="chip" data-preset="${i}">${pr[0]}</button>`).join('')}</div>` : '', sec = null; const shown = new Set();
   t.params.forEach((f, i) => {
     if (f.if && !f.if(st)) return;
     if (f.t === 'hdr') { sec = f.label; const c = isColl(t.id, f.label); html += `<div class="hdr sec" data-sec="${f.label}" style="cursor:pointer;user-select:none"><span>${c ? '▸' : '▾'}</span> <span>${f.label}</span></div>`; return; }

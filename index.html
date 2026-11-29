@@ -2950,7 +2950,7 @@ function openTool(t) {
 function fontOptions(v) { return [...FONTS, ...customFonts].map(([f]) => `<option value="${f}" style="font-family:'${f}'"${f === v ? ' selected' : ''}>${f}</option>`).join('') + '<option value="__upload">＋ Subir mi fuente (.ttf/.otf)…</option>'; }
 function renderParams() {
   const ae = document.activeElement, afld = ae && ae.closest ? ae.closest('#params .fld') : null, keep = afld ? { i: afld.dataset.i, tag: ae.tagName, type: ae.type, a: ae.selectionStart, b: ae.selectionEnd } : null;
-  const t = S.tool, st = S.state, box = $('#params'); let html = '', sec = null; const shown = new Set();
+  const t = S.tool, st = S.state, box = $('#params'); let html = t.presets ? `<div class="hdr" style="margin-top:10px">Diseños listos</div><div class="chips" style="margin:0 0 6px">${t.presets.map((pr, i) => `<button class="chip" data-preset="${i}">${pr[0]}</button>`).join('')}</div>` : '', sec = null; const shown = new Set();
   t.params.forEach((f, i) => {
     if (f.if && !f.if(st)) return;
     if (f.t === 'hdr') { sec = f.label; const c = isColl(t.id, f.label); html += `<div class="hdr sec" data-sec="${f.label}" style="cursor:pointer;user-select:none"><span>${c ? '▸' : '▾'}</span> <span>${f.label}</span></div>`; return; }
@@ -3503,13 +3503,15 @@ function estimate() {
   const hours = g / Math.max(1, pp.gph) + changes * pp.swap / 3600;
   const mat = g / 1000 * q.kgPrice, elec = pp.watts / 1000 * hours * q.kwh, dep = (q.printer / Math.max(1, q.life)) * hours * (1 + q.maint / 100);
   const cost = (mat + elec + dep) * (1 + q.fail / 100) + q.labor / 60 * q.rate + q.post + q.pack, price = cost * (1 + q.margin / 100) * (1 + q.tax / 100);
-  return { grams: g, purge, changes, hours, price };
+  const fp = (store.get('fixedPrices') || {})[S.tool.id];
+  return { grams: g, purge, changes, hours, price: fp || price, calc: price, fixed: !!fp };
 }
 function updateEstimate() {
   const e = estimate(), el = $('#estPill'); if (!e) return el.classList.add('hidden');
   const h = Math.floor(e.hours), m = Math.round((e.hours - h) * 60);
   if (CUSTOMER) { el.innerHTML = `💲 Precio: <b>${money(clientPrice(e))}</b>`; el.title = 'Precio estimado. Se confirma al hacer el pedido.'; el.classList.remove('hidden'); return; }
-  el.innerHTML = `💲 <b>${money(e.price)}</b> · ≈ ${Math.round(e.grams)} g · ${h ? h + ' h ' : ''}${m} min${e.changes ? ` · ${e.changes} cambios (${e.purge.toFixed(1)} g purga)` : ''}`;
+  el.style.cursor = 'pointer';
+  el.innerHTML = `💲 <b>${money(e.price)}</b>${e.fixed ? ' <small>(fijo)</small>' : ''} · ≈ ${Math.round(e.grams)} g · ${h ? h + ' h ' : ''}${m} min${e.changes ? ` · ${e.changes} cambios (${e.purge.toFixed(1)} g purga)` : ''}`;
   el.title = `Estimación para ${printer().name} con tus costos del Cotizador. Para un precio exacto usa los gramos y el tiempo del laminador.`;
   el.classList.remove('hidden');
 }
@@ -3644,7 +3646,7 @@ let CUSTOMER = null;
   $('.hero h1').textContent = 'Diseña tu producto personalizado'; $('.hero p').textContent = `Elige un producto, personalízalo y mira el precio al instante. Cuando te guste, pídelo a ${Settings.brand} por WhatsApp.`;
 })();
 const customerTools = () => TOOLS.filter(t => !t.link && (!CUSTOMER.t || CUSTOMER.t.includes(t.id)));
-function clientPrice(e) { if (!e) return 0; const r = CUSTOMER.r || 1; return Math.max(CUSTOMER.min || 0, Math.ceil(e.price / r) * r); }
+function clientPrice(e) { const fp = CUSTOMER && CUSTOMER.fp && S.tool ? CUSTOMER.fp[S.tool.id] : 0; if (fp) return fp; if (!e) return 0; const r = CUSTOMER.r || 1; return Math.max(CUSTOMER.min || 0, Math.ceil(e.price / r) * r); }
 $('#btnOrder').addEventListener('click', () => {
   if (!S.parts.length) return toast('Tu diseño todavía no está listo', true);
   const sz = new THREE.Box3().setFromObject(Viewer.group).getSize(new THREE.Vector3()), e = estimate();
@@ -3669,7 +3671,7 @@ $('#bClientLink').addEventListener('click', async () => {
     if (d.returnValue !== 'ok') return;
     const t = [...$('#formBody').querySelectorAll('input[type=checkbox]:checked')].map(i => i.value), r = +$('#formBody [name=r]').value, min = +$('#formBody [name=min]').value || 0;
     store.set('clientTools', t); store.set('clientRound', r); store.set('clientMin', min);
-    const cfg = { b: Settings.brand, wa: Settings.wa, ig: Settings.ig, pr: Settings.printer, d: Settings.density, cur: Settings.currency, q: Object.assign(quoteDefaults(), store.get('quote') || {}), pp: printProfile(), t, r, min };
+    const cfg = { b: Settings.brand, wa: Settings.wa, ig: Settings.ig, pr: Settings.printer, d: Settings.density, cur: Settings.currency, q: Object.assign(quoteDefaults(), store.get('quote') || {}), pp: printProfile(), t, r, min, fp: store.get('fixedPrices') || {} };
     delete cfg.q.name; const url = location.origin + location.pathname + '?c=' + packJSON(cfg);
     navigator.clipboard.writeText(url).catch(() => { });
     const d2 = $('#formDlg'); $('#formTitle').textContent = 'Tu enlace para clientes';
@@ -4422,6 +4424,65 @@ function renderCfgPill() {
   const c = printCfg(); el.innerHTML = `⚙ ${c.layer.toFixed(2)} mm · ${c.infill} %${c.support ? ' · soportes' : ''}${c.spiral ? ' · jarrón' : ''}`; el.classList.remove('hidden'); el.title = cfgText(c);
 }
 $('#cfgPill').addEventListener('click', () => { const c = printCfg(), ex = $('#extra'); ex.innerHTML = `<b>⚙ Configuración recomendada</b> <span class="note">(ya va dentro del 3MF)</span><table>${[['Altura de capa', c.layer.toFixed(2) + ' mm'], ['Paredes', c.walls], ['Relleno', c.infill + ' %' + (c.infill > 0 && c.infill < 100 ? ' · ' + c.pattern : '')], ['Capas sup. / inf.', c.top + ' / ' + c.bottom], ['Soportes', c.support ? 'Sí (árbol)' : 'No'], ['Borde', c.brim ? c.brim + ' mm' : 'No'], ['Planchado', c.ironing ? 'Sí' : 'No'], ['Modo jarrón', c.spiral ? 'Sí' : 'No'], ['Material', c.material]].map(r => `<tr><td>${r[0]}</td><td><b>${r[1]}</b></td></tr>`).join('')}</table>${c.tips.length ? '<div class="note" style="margin-top:6px">' + c.tips.map(t => '• ' + esc(t)).join('<br>') + '</div>' : ''}` + ex.innerHTML; ex.classList.remove('hidden'); });
+
+/* ============================== DISEÑOS LISTOS ============================== */
+const PRESETS = {
+  letrero: [['👶 Bebé', { modo: 'inicial', texto: 'Mila', font: 'Pacifico', fontI: 'Fredoka', c1: '#ff8fab', c3: '#ffe5ec', c2: '#ffffff', adorno: 'estrella', adPos: 'derecha', base: 'contorno', sub: '' }],
+    ['💍 Boda', { modo: 'nombre', texto: 'Ana & Luis', font: 'Great Vibes', tam: 45, sub: '12 · 10 · 2026', fontS: 'Poppins', tamS: 9, base: 'placa', formaPlaca: 'ovalo', c1: '#c9a227', c2: '#ffffff', adorno: 'corazon', adPos: 'arriba' }],
+    ['🎮 Gamer', { modo: 'nombre', texto: 'PLAYER 1', font: 'Bangers', tam: 40, base: 'contorno', c1: '#00f5d4', c2: '#1a1a2e', cont: 1.5, cCont: '#f15bb5', adorno: 'rayo', adPos: 'ambos', tsInc: 8, sub: '' }],
+    ['🧸 Infantil', { modo: 'nombre', texto: 'Tomás', font: 'Luckiest Guy', tam: 40, base: 'placa', formaPlaca: 'nube', c1: '#4cc9f0', c2: '#ffffff', fondo: 'estrellas', cFondo: '#ffd166', adorno: 'sol', adPos: 'derecha', sub: '' }],
+    ['◻️ Minimalista', { modo: 'nombre', texto: 'Hogar', font: 'Montserrat', tam: 40, base: 'ninguna', c1: '#222222', adorno: 'ninguno', sub: '' }]],
+  llavero: [['❤️ Corazón', { fuente: 'texto', texto: 'Sofía', font: 'Pacifico', adorno: 'corazon', adPos: 'derecha', formaBase: 'contorno', c1: '#ffffff', c2: '#ff6b8a' }],
+    ['⚽ Fútbol', { fuente: 'texto', texto: 'Mateo 10', font: 'Bebas Neue', adorno: 'pelota', adPos: 'izquierda', formaBase: 'contorno', c1: '#111111', c2: '#ffffff' }],
+    ['🐾 Mascota', { fuente: 'texto', texto: 'Toby', font: 'Fredoka', adorno: 'huella', adPos: 'derecha', formaBase: 'redondeado', c1: '#5c4033', c2: '#ffd166' }],
+    ['💎 Elegante', { fuente: 'texto', texto: 'Valentina', font: 'Great Vibes', tam: 16, adorno: 'diamante', adPos: 'izquierda', formaBase: 'etiqueta', c1: '#c9a227', c2: '#1d1f2b' }],
+    ['⚡ Gamer', { fuente: 'texto', texto: 'GG', font: 'Bangers', tam: 18, adorno: 'rayo', adPos: 'ambos', formaBase: 'hexagono', c1: '#00f5d4', c2: '#1a1a2e' }]],
+  qr: [['📸 Instagram', { tipo: 'url', url: 'https://instagram.com/eltallerdealmix', etiqueta: 'Síguenos', icono: 'corazon', modulo: 'redondo', c1: '#833ab4', c2: '#ffffff', agujero: false, lado: 60 }],
+    ['💬 WhatsApp', { tipo: 'wa', etiqueta: 'Pedidos por WhatsApp', icono: 'ninguno', modulo: 'cuadrado', c1: '#128c4b', c2: '#ffffff', agujero: false, lado: 60 }],
+    ['📶 WiFi', { tipo: 'wifi', etiqueta: 'WiFi gratis', icono: 'ninguno', modulo: 'puntos', c1: '#1d3557', c2: '#ffffff', agujero: false, lado: 60 }],
+    ['🍽️ Menú', { tipo: 'url', url: 'https://tu-menu.com', etiqueta: 'Ver menú', icono: 'estrella', modulo: 'redondo', c1: '#2b2d42', c2: '#f1faee', lado: 70, agujero: false }],
+    ['🔑 Llavero QR', { tipo: 'url', lado: 30, etiqueta: '', agujero: true, quiet: 1, modulo: 'cuadrado', icono: 'ninguno' }]],
+  senal: [['🟢 Abierto', { icono: 'ninguno', texto: 'ABIERTO', texto2: 'Lun a Sáb · 9 a 19 h', font: 'Montserrat', c1: '#1d3557', c2: '#f1faee' }],
+    ['📶 WiFi', { icono: 'wifi', texto: 'WiFi', texto2: 'Red: MiLocal\nClave: 12345678', font: 'Montserrat', c1: '#264653', c2: '#e9c46a' }],
+    ['🚻 Baño', { icono: 'bano', texto: 'BAÑO', texto2: '', font: 'Montserrat', ancho: 150, alto: 90, c1: '#222222', c2: '#ffffff' }],
+    ['☕ Café', { icono: 'cafe', texto: 'Café', texto2: 'Recién hecho', font: 'Pacifico', c1: '#6f4518', c2: '#ffe8d6' }]],
+  bebe: [['☁️ Nube rosa', { forma: 'nube', c1: '#ffd6e0', c2: '#ffffff', deco: 'estrellas', font: 'Pacifico' }], ['⭐ Estrella celeste', { forma: 'estrella', c1: '#a8dadc', c2: '#ffffff', deco: 'ninguna', font: 'Fredoka' }],
+    ['💗 Corazón', { forma: 'corazon', c1: '#ffb4a2', c2: '#ffffff', deco: 'corazones', font: 'Pacifico' }], ['📜 Clásica', { forma: 'rect', c1: '#f1e3d3', c2: '#6d597a', deco: 'ninguna', font: 'Dancing Script' }]],
+  topper: [['🎂 Cumple', { texto: 'Feliz\nCumple', font: 'Pacifico', adorno: 'estrella', adPos: 'arriba', c1: '#f4c430' }], ['💍 Boda', { texto: 'Mr & Mrs', font: 'Great Vibes', adorno: 'corazon', adPos: 'arriba', c1: '#c9a227' }],
+    ['🍼 Baby shower', { texto: 'Oh Baby', font: 'Pacifico', adorno: 'luna', adPos: 'arriba', c1: '#a8dadc' }], ['👑 15 años', { texto: 'Mis 15', font: 'Great Vibes', adorno: 'corona', adPos: 'arriba', c1: '#e0aaff' }]],
+  medalla: [['🥇 Oro', { centro: '1°', adorno: 'ninguno', c1: '#d4a017', c2: '#fff3c4', laureles: true }], ['🥈 Plata', { centro: '2°', adorno: 'ninguno', c1: '#b8c0c8', c2: '#ffffff', laureles: true }], ['🥉 Bronce', { centro: '3°', adorno: 'ninguno', c1: '#b06c3a', c2: '#ffe0c2', laureles: true }],
+    ['⚽ Fútbol', { adorno: 'pelota', arriba: 'TORNEO DE FÚTBOL', abajo: '2026', formaM: 'escudo' }], ['🎒 Escolar', { adorno: 'estrella', arriba: 'MEJOR COMPAÑERO', abajo: '5° GRADO', formaM: 'insignia' }]],
+  camiseta: [['🇦🇷 Albiceleste', { diseno: 'vertical', c1: '#75aadb', c5: '#ffffff', c2: '#1d3557', ribete: true, c3: '#1d3557' }], ['🔴 Roja', { diseno: 'liso', c1: '#d62828', c2: '#ffffff', c3: '#003049' }],
+    ['⚪ Banda', { diseno: 'banda', c1: '#ffffff', c5: '#d62828', c2: '#111111', c3: '#d62828' }], ['🌗 Mitades', { diseno: 'mitades', c1: '#1d3557', c5: '#f4c430', c2: '#ffffff', c3: '#f4c430' }]],
+  jarron: [['🌀 Espiral', { perfil: 'botella', textura: 'espiral', ondas: 0, amp: 0, torsion: 0, lados: 0 }], ['🌷 Tulipán', { perfil: 'tulipan', ondas: 12, amp: 2.5, torsion: 60, textura: 'ninguna', lados: 0 }],
+    ['⬡ Moderno', { perfil: 'cilindro', lados: 6, torsion: 120, ondas: 0, amp: 0, textura: 'ninguna' }], ['🫧 Burbujas', { perfil: 'anfora', textura: 'puntos', ondas: 0, amp: 0, torsion: 0, lados: 0 }]],
+  lampara: [['⭐ Estrellas', { patron: 'estrellas', rep: 8, cono: 100 }], ['🐝 Panal', { patron: 'panal', rep: 10, cono: 100 }], ['💗 Corazones', { patron: 'corazones', rep: 7, cono: 100 }], ['🌿 Cono orgánico', { patron: 'voronoi', cono: 70 }]],
+  reloj: [['🏛️ Romano', { marcas: 'romanos', forma: 'circulo', font: 'Roboto Slab', c1: '#f5f0e6', c2: '#2b2d42' }], ['⚫ Moderno', { marcas: 'puntos', forma: 'circulo', texto: '', c1: '#1d1f2b', c2: '#ffffff' }], ['🎈 Infantil', { marcas: 'arabes', forma: 'insignia', font: 'Fredoka', c1: '#ffd166', c2: '#118ab2' }]],
+  recuerdos: [['💍 Boda', { evento: 'Boda Ana & Luis · 12.10.26', font: 'Great Vibes', adorno: 'corazon', c1: '#ffffff', c2: '#c9a227' }], ['👑 15 años', { evento: 'Mis 15 · Valentina', font: 'Pacifico', adorno: 'corona', c1: '#ffffff', c2: '#b05c8a' }],
+    ['🕊️ Bautismo', { evento: 'Mi bautismo · Tomás', font: 'Dancing Script', adorno: 'estrella', c1: '#ffffff', c2: '#4cc9f0' }], ['🎉 Cumple', { evento: 'Gracias por venir · 6 años', font: 'Luckiest Guy', adorno: 'estrella', c1: '#ffffff', c2: '#f72585' }]],
+  neon: [['🍸 Bar', { texto: 'Bar', font: 'Pacifico', tam: 60 }], ['💗 Love', { texto: 'Love', font: 'Great Vibes', tam: 60 }], ['🎮 Game', { texto: 'GAME', font: 'Bangers', tam: 50 }]],
+  iman: [['👋 Hola', { fuente: 'texto', texto: 'Hola', font: 'Pacifico', forma: 'contorno', adorno: 'corazon', adPos: 'derecha', fondo: 'ninguno' }], ['🏔️ Recuerdo', { fuente: 'texto', texto: 'Bariloche', font: 'Bebas Neue', forma: 'escudo', adorno: 'ninguno', fondo: 'puntos' }],
+    ['🏠 Familia', { fuente: 'texto', texto: 'Familia', font: 'Dancing Script', forma: 'corazon', adorno: 'ninguno', fondo: 'ninguno' }]],
+};
+for (const [id, list] of Object.entries(PRESETS)) { const t = TOOLS.find(x => x.id === id); if (t) t.presets = list; }
+function applyPreset(i) {
+  const t = S.tool, pr = t.presets[i][1], d = defaults(t);
+  for (const f of t.params) if (f.t === 'img' || f.t === 'file') delete d[f.k];
+  Object.assign(S.state, d, pr);
+  const save = {}; for (const g of t.params) if (g.k && g.t !== 'img' && g.t !== 'file') save[g.k] = S.state[g.k]; store.set('tool.' + t.id, save);
+  renderParams(); histPush(); rebuild(true); toast('Diseño aplicado: ' + t.presets[i][0] + ' · cámbialo como quieras');
+}
+$('#params').addEventListener('click', e => { const b = e.target.closest('[data-preset]'); if (b) applyPreset(+b.dataset.preset); });
+
+/* ============================== PRECIO FIJO POR PRODUCTO ============================== */
+const fixedPrices = () => store.get('fixedPrices') || {};
+$('#estPill').addEventListener('click', async () => {
+  if (CUSTOMER || !S.tool) return; const cur = fixedPrices()[S.tool.id] || 0, e = estimate();
+  const r = await formDialog('Precio de venta de este producto', [{ k: 'p', label: `Precio fijo (0 = usar el calculado: ${money(e ? e.calc ?? e.price : 0)})`, t: 'num', v: cur }]); if (!r) return;
+  const all = fixedPrices(); if (+r.p > 0) all[S.tool.id] = +r.p; else delete all[S.tool.id]; store.set('fixedPrices', all); updateEstimate(); toast(+r.p > 0 ? 'Precio fijo guardado ✔ (también va en el enlace para clientes)' : 'Se usa el precio calculado');
+});
+$('#ddBiz').closest('.dd').querySelector('.ddm').insertAdjacentHTML('beforeend', '<button class="navbtn" id="navDesigns">📂 Mis diseños</button>');
+$('#navDesigns').addEventListener('click', () => { $('#dd').classList.remove('open'); openDesigns(null); });
 /* ============================== INICIO ============================== */
 applyBrand(); fillPrinterSelects(); renderLoadedSwatches(); applyTheme(); $('#langSel').value = Settings.lang || 'es'; route(); if (Settings.lang && Settings.lang !== 'es') translateAll();
 document.fonts.ready.then(() => { if (S.tool && !$('#tool').classList.contains('hidden')) rebuild(); });

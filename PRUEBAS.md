@@ -1,0 +1,36 @@
+# Pruebas pendientes (con impresora, laminador y celular reales)
+
+Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo se puede confirmar con equipos reales.
+
+## Laminador (Creality Print / Snapmaker Orca)
+- [ ] El 3MF de una litofanía trae capa 0,12 mm, relleno 100 %, 4 paredes y borde.
+- [ ] El 3MF del jarrón sólido activa el modo jarrón (si no, activarlo a mano y avisar).
+- [ ] El 3MF del portarretratos con luz trae relleno 100 % en la litofanía y 15 % en la caja.
+- [ ] El 3MF multicolor asigna cada pieza a su ranura del CFS o cabezal de la U1 (ya confirmado con el letrero en Creality Print).
+- [ ] Trofeo y dados D20: los soportes en árbol vienen activados.
+- [ ] Llaveros y letreros: el planchado (ironing) viene activado en la cara superior.
+
+## Impresión
+- [ ] Llavero con adorno: la base sale en una sola pieza y la argolla aguanta.
+- [ ] Tapa de caja con texto incrustado: encaja con la holgura de 0,25 mm.
+- [ ] Gridfinity: la caja encaja en una base Gridfinity estándar.
+- [ ] Rompecabezas de terreno y de foto: las piezas encastran (holgura ≈ 0,3 mm).
+- [ ] Tarjeta NFC: el chip entra en el hueco con la pausa indicada y se lee con el celular.
+- [ ] Soporte de celular: el teléfono con funda entra en la ranura.
+- [ ] Imán: el imán de 10 × 2 mm entra en su hueco.
+- [ ] Cartel LED: la tapa difusora encaja y la tira LED entra en el canal.
+- [ ] Reloj: la máquina de reloj entra en el agujero de 8 mm.
+- [ ] Litofanías: contraste correcto a contraluz con 0,8–3 mm.
+- [ ] Mapa estelar, QR y placa de mascota: el QR se escanea impreso.
+
+## Celular
+- [ ] Abrir la página, elegir una herramienta, escribir texto y descargar el 3MF.
+- [ ] Instalar como app (📲) y abrirla sin conexión.
+- [ ] Enlace para clientes: el cliente diseña y el pedido llega por WhatsApp.
+- [ ] Sincronización en la nube: subir desde la compu y bajar en el celular.
+- [ ] Medidor con foto: medir algo con una tarjeta como referencia.
+
+## Negocio
+- [ ] Presupuesto en PDF con logo, guardado desde el navegador.
+- [ ] Etiqueta de envío 10 × 15 cm en la impresora térmica.
+- [ ] Tienda descargada: el carrito arma el pedido por WhatsApp.

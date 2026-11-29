@@ -97,13 +97,15 @@ function estimate() {
   const hours = g / Math.max(1, pp.gph) + changes * pp.swap / 3600;
   const mat = g / 1000 * q.kgPrice, elec = pp.watts / 1000 * hours * q.kwh, dep = (q.printer / Math.max(1, q.life)) * hours * (1 + q.maint / 100);
   const cost = (mat + elec + dep) * (1 + q.fail / 100) + q.labor / 60 * q.rate + q.post + q.pack, price = cost * (1 + q.margin / 100) * (1 + q.tax / 100);
-  return { grams: g, purge, changes, hours, price };
+  const fp = (store.get('fixedPrices') || {})[S.tool.id];
+  return { grams: g, purge, changes, hours, price: fp || price, calc: price, fixed: !!fp };
 }
 function updateEstimate() {
   const e = estimate(), el = $('#estPill'); if (!e) return el.classList.add('hidden');
   const h = Math.floor(e.hours), m = Math.round((e.hours - h) * 60);
   if (CUSTOMER) { el.innerHTML = `💲 Precio: <b>${money(clientPrice(e))}</b>`; el.title = 'Precio estimado. Se confirma al hacer el pedido.'; el.classList.remove('hidden'); return; }
-  el.innerHTML = `💲 <b>${money(e.price)}</b> · ≈ ${Math.round(e.grams)} g · ${h ? h + ' h ' : ''}${m} min${e.changes ? ` · ${e.changes} cambios (${e.purge.toFixed(1)} g purga)` : ''}`;
+  el.style.cursor = 'pointer';
+  el.innerHTML = `💲 <b>${money(e.price)}</b>${e.fixed ? ' <small>(fijo)</small>' : ''} · ≈ ${Math.round(e.grams)} g · ${h ? h + ' h ' : ''}${m} min${e.changes ? ` · ${e.changes} cambios (${e.purge.toFixed(1)} g purga)` : ''}`;
   el.title = `Estimación para ${printer().name} con tus costos del Cotizador. Para un precio exacto usa los gramos y el tiempo del laminador.`;
   el.classList.remove('hidden');
 }
