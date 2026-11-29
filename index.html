@@ -908,13 +908,20 @@ const ORNAMENTS = {
 const ORN_OPTS = [['ninguno', 'Sin adorno'], ...Object.entries(ORNAMENTS).map(([k, v]) => [k, v[0]])];
 const ORN_POS = [['izquierda', 'Izquierda'], ['derecha', 'Derecha'], ['ambos', 'Ambos lados'], ['arriba', 'Arriba']];
 /* Dibuja el adorno junto a la tinta ya dibujada en el lienzo */
+/* Dibuja el adorno pegado a la tinta ya dibujada: mide la forma real del adorno y deja un espacio chico,
+   así el borde de la base une adorno y texto en una sola pieza */
 function drawOrnament(ctx, kind, pos, s, mirror = false) {
   if (!kind || kind === 'ninguno' || !ORNAMENTS[kind]) return;
   const { width: w, height: h } = ctx.canvas, bb = R.bbox(R.field(ctx), w, h); if (!bb) return;
-  const g = s * 0.18, fn = ORNAMENTS[kind][1]; ctx.save(); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff';
-  const put = (cx, cy) => { ctx.setTransform(mirror ? -1 : 1, 0, 0, 1, mirror ? 2 * cx : 0, 0); fn(ctx, cx, cy, s); };
-  if (pos === 'arriba') put(bb.cx, bb.y0 - g - s / 2);
-  else { if (pos !== 'derecha') put(bb.x0 - g - s / 2, bb.cy); if (pos !== 'izquierda') put(bb.x1 + g + s / 2, bb.cy); }
+  const S2 = Math.ceil(s * 1.6), [oc, ox] = R.canvas(S2, S2); ox.fillStyle = '#fff'; ox.strokeStyle = '#fff';
+  if (mirror) ox.setTransform(-1, 0, 0, 1, S2, 0);
+  ORNAMENTS[kind][1](ox, S2 / 2, S2 / 2, s);
+  const ob = R.bbox(R.field(ox), S2, S2); if (!ob) return;
+  const g = Math.max(2, s * 0.07), ow = ob.w, oh = ob.h;
+  const put = (x0, y0) => ctx.drawImage(oc, ob.x0, ob.y0, ow, oh, Math.round(x0), Math.round(y0), ow, oh);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighten';
+  if (pos === 'arriba') put(bb.cx - ow / 2, bb.y0 - g - oh);
+  else { if (pos !== 'derecha') put(bb.x0 - g - ow, bb.cy - oh / 2); if (pos !== 'izquierda') put(bb.x1 + g, bb.cy - oh / 2); }
   ctx.restore();
 }
 async function content2D(p, padmm, { mirror = false, fill = false } = {}) {
