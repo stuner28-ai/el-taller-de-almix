@@ -111,3 +111,6 @@ function medalShape(x, kind, cx, cy, Rp) {
   if (kind === 'insignia') { x.arc(cx, cy, Rp * 0.94, 0, 7); x.fill(); for (let k = 0; k < 20; k++) { const a = k * Math.PI / 10; x.beginPath(); x.arc(cx + Rp * 0.94 * Math.cos(a), cy + Rp * 0.94 * Math.sin(a), Rp * 0.12, 0, 7); x.fill(); } return; }
   x.arc(cx, cy, Rp, 0, 7); x.fill();
 }
+
+/* Captura de referencia (se usa para generar las imágenes de las tarjetas) */
+window.__almixThumb = (w = 800, h = 500) => Viewer.photo({ w, h, bg: bgTexture('#ffffff', '#e3e8f0', 512, 512), dir: [0.5, -0.78, 0.55], zoom: 0.98 });

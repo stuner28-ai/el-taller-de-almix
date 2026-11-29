@@ -55,6 +55,8 @@ main{min-height:calc(100% - 57px)}
 .card{background:var(--card);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);cursor:pointer;display:flex;flex-direction:column;transition:transform .15s,box-shadow .15s}
 .card:hover{transform:translateY(-3px);box-shadow:0 2px 4px rgba(20,22,40,.06),0 14px 34px rgba(20,22,40,.12)}
 .card .art{height:150px;position:relative;display:grid;place-items:center;overflow:hidden}
+.card .art .tag{z-index:2}.card .art img.thumb{z-index:1;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .3s}.card:hover .art img.thumb{transform:scale(1.05)}
+.toolref-wrap{margin:10px 18px 0;position:relative}.toolref-wrap img{width:100%;height:150px;object-fit:cover;border-radius:12px;display:block;background:#eef1f6}.toolref-wrap img.hidden+figcaption{display:none}.toolref-wrap figcaption{position:absolute;left:8px;bottom:8px;background:rgba(20,22,40,.72);color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px}
 .card .art .emo{font-size:64px;filter:drop-shadow(0 8px 14px rgba(0,0,0,.25));transition:transform .25s}
 .card:hover .art .emo{transform:scale(1.08) rotate(-4deg)}
 .card .art .tag{position:absolute;top:10px;left:10px;display:flex;gap:6px}
@@ -219,6 +221,7 @@ body.dark .card .go{border-color:var(--ink)}body.dark .pill.warn{background:#3a1
         <button class="back" id="back" title="Volver">←</button>
         <div><h2 id="toolTitle"></h2><p id="toolDesc"></p></div>
       </div>
+      <figure class="toolref-wrap"><img id="toolRef" class="hidden" alt="Ejemplo de esta herramienta"><figcaption>Ejemplo · cambia las opciones para crear el tuyo</figcaption></figure>
       <div class="pbar">
         <button class="btn ghost sm" id="bUndo" title="Deshacer (Ctrl+Z)">↶</button>
         <button class="btn ghost sm" id="bRedo" title="Rehacer (Ctrl+Y)">↷</button>
@@ -2643,7 +2646,7 @@ function renderHub() {
   const q = $('#q').value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const list = (CUSTOMER ? customerTools() : TOOLS).filter(t => (S.cat === 'all' || t.cat === S.cat) && (!q || (t.name + ' ' + t.desc).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q)));
   $('#grid').innerHTML = list.map(t => `<div class="card" data-id="${t.id}">
-    <div class="art" style="background:linear-gradient(135deg,${t.grad[0]},${t.grad[1]})"><div class="tag">${(t.tags || []).map(x => `<span class="${x === 'Multicolor' ? 'mc' : ''}">${x === 'Multicolor' ? '🎨 ' : ''}${x}</span>`).join('')}</div><div class="emo">${t.emo}</div></div>
+    <div class="art" style="background:linear-gradient(135deg,${t.grad[0]},${t.grad[1]})"><div class="tag">${(t.tags || []).map(x => `<span class="${x === 'Multicolor' ? 'mc' : ''}">${x === 'Multicolor' ? '🎨 ' : ''}${x}</span>`).join('')}</div><div class="emo">${t.emo}</div>${t.link ? '' : `<img class="thumb" src="thumbs/${t.id}.webp" alt="" loading="lazy" onerror="this.remove()">`}</div>
     <div class="body"><div><h3>${t.name}</h3><p>${t.desc}</p></div><div class="go">→</div></div></div>`).join('') || '<p style="color:var(--muted)">No hay herramientas con ese nombre.</p>';
 }
 $('#chips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { S.cat = c.dataset.c; renderHub(); } });
@@ -2681,6 +2684,7 @@ function openTool(t) {
   S.state = Object.assign(defaults(t), saved);
   for (const f of t.params) { if (f.t === 'img') S.state[f.k] = S.images[t.id + '.' + f.k] || (f.sample ? SAMPLES[f.sample]() : null); if (f.t === 'file') S.state[f.k] = S.images[t.id + '.' + f.k] || null; }
   $('#toolTitle').textContent = t.name; $('#toolDesc').textContent = t.desc;
+  const ref = $('#toolRef'); ref.classList.remove('hidden'); ref.onerror = () => ref.classList.add('hidden'); ref.src = 'thumbs/' + t.id + '.webp';
   renderParams(); histReset(); updateDesignCount(); $('#realCol').checked = S.realColors = !!store.get('realColors'); rebuild(true);
 }
 function fontOptions(v) { return [...FONTS, ...customFonts].map(([f]) => `<option value="${f}" style="font-family:'${f}'"${f === v ? ' selected' : ''}>${f}</option>`).join('') + '<option value="__upload">＋ Subir mi fuente (.ttf/.otf)…</option>'; }
@@ -3272,7 +3276,7 @@ $('#btnInstall').addEventListener('click', async () => { if (!installEvt) return
 const PHOTO_BG = { claro: ['Blanco limpio', '#ffffff', '#e6eaf1'], crema: ['Crema cálido', '#fff8ee', '#ecd9bd'], oscuro: ['Oscuro elegante', '#454a60', '#12141c'], marca: ['Naranja Almix', '#ffc2a6', '#ff6a3d'], rosa: ['Rosa suave', '#fff0f5', '#f3a6c3'], cielo: ['Celeste', '#eef7ff', '#94c4ee'], menta: ['Menta', '#effff7', '#9fdcbf'] };
 const PHOTO_ANG = { tres: ['3/4 (recomendado)', [0.5, -0.78, 0.55]], frente: ['De frente', [0, -1, 0.3]], arriba: ['Desde arriba', [0.02, -0.15, 1]], lado: ['Lateral', [1, -0.3, 0.35]], bajo: ['Contrapicado', [0.35, -1, 0.12]] };
 function bgTexture(c1, c2, w, h) { const [c, x] = R.canvas(w, h); const g = x.createRadialGradient(w / 2, h * 0.42, 10, w / 2, h * 0.5, Math.max(w, h) * 0.75); g.addColorStop(0, c1); g.addColorStop(1, c2); x.fillStyle = g; x.fillRect(0, 0, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
-Viewer.photo = function ({ w, h, bg, dir }) {
+Viewer.photo = function ({ w, h, bg, dir, zoom = 0.78 }) {
   const r = this.renderer, s = this.scene, cam = this.camera;
   const prev = { bg: s.background, pr: r.getPixelRatio(), pos: cam.position.clone(), near: cam.near, far: cam.far };
   const box = new THREE.Box3().setFromObject(this.group), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
@@ -3280,7 +3284,7 @@ Viewer.photo = function ({ w, h, bg, dir }) {
   const st = new THREE.CanvasTexture(sc), sh = new THREE.Mesh(new THREE.PlaneGeometry(sz.x * 1.45 + 8, sz.y * 1.45 + 8), new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false }));
   sh.position.set(c.x, c.y, box.min.z - 0.05); s.add(sh); this.plateGroup.visible = false; s.background = bg;
   r.setPixelRatio(1); r.setSize(w, h, false); cam.aspect = w / h;
-  const fov = cam.fov * Math.PI / 180, rad = sz.length() / 2, hf = Math.atan(Math.tan(fov / 2) * cam.aspect), dist = Math.max(rad / Math.sin(fov / 2), rad / Math.sin(hf)) * 0.78;
+  const fov = cam.fov * Math.PI / 180, rad = sz.length() / 2, hf = Math.atan(Math.tan(fov / 2) * cam.aspect), dist = Math.max(rad / Math.sin(fov / 2), rad / Math.sin(hf)) * zoom;
   cam.position.copy(c).add(new THREE.Vector3(...dir).normalize().multiplyScalar(dist)); cam.near = dist / 100; cam.far = dist * 10; cam.lookAt(c); cam.updateProjectionMatrix();
   r.render(s, cam); const url = r.domElement.toDataURL('image/png');
   s.remove(sh); sh.geometry.dispose(); sh.material.dispose(); st.dispose(); bg.dispose(); s.background = prev.bg; this.plateGroup.visible = true;
@@ -3919,6 +3923,9 @@ function medalShape(x, kind, cx, cy, Rp) {
   if (kind === 'insignia') { x.arc(cx, cy, Rp * 0.94, 0, 7); x.fill(); for (let k = 0; k < 20; k++) { const a = k * Math.PI / 10; x.beginPath(); x.arc(cx + Rp * 0.94 * Math.cos(a), cy + Rp * 0.94 * Math.sin(a), Rp * 0.12, 0, 7); x.fill(); } return; }
   x.arc(cx, cy, Rp, 0, 7); x.fill();
 }
+
+/* Captura de referencia (se usa para generar las imágenes de las tarjetas) */
+window.__almixThumb = (w = 800, h = 500) => Viewer.photo({ w, h, bg: bgTexture('#ffffff', '#e3e8f0', 512, 512), dir: [0.5, -0.78, 0.55], zoom: 0.98 });
 /* ============================== INICIO ============================== */
 applyBrand(); fillPrinterSelects(); renderLoadedSwatches(); applyTheme(); $('#langSel').value = Settings.lang || 'es'; route(); if (Settings.lang && Settings.lang !== 'es') translateAll();
 document.fonts.ready.then(() => { if (S.tool && !$('#tool').classList.contains('hidden')) rebuild(); });

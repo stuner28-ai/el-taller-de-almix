@@ -135,7 +135,7 @@ $('#btnInstall').addEventListener('click', async () => { if (!installEvt) return
 const PHOTO_BG = { claro: ['Blanco limpio', '#ffffff', '#e6eaf1'], crema: ['Crema cálido', '#fff8ee', '#ecd9bd'], oscuro: ['Oscuro elegante', '#454a60', '#12141c'], marca: ['Naranja Almix', '#ffc2a6', '#ff6a3d'], rosa: ['Rosa suave', '#fff0f5', '#f3a6c3'], cielo: ['Celeste', '#eef7ff', '#94c4ee'], menta: ['Menta', '#effff7', '#9fdcbf'] };
 const PHOTO_ANG = { tres: ['3/4 (recomendado)', [0.5, -0.78, 0.55]], frente: ['De frente', [0, -1, 0.3]], arriba: ['Desde arriba', [0.02, -0.15, 1]], lado: ['Lateral', [1, -0.3, 0.35]], bajo: ['Contrapicado', [0.35, -1, 0.12]] };
 function bgTexture(c1, c2, w, h) { const [c, x] = R.canvas(w, h); const g = x.createRadialGradient(w / 2, h * 0.42, 10, w / 2, h * 0.5, Math.max(w, h) * 0.75); g.addColorStop(0, c1); g.addColorStop(1, c2); x.fillStyle = g; x.fillRect(0, 0, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
-Viewer.photo = function ({ w, h, bg, dir }) {
+Viewer.photo = function ({ w, h, bg, dir, zoom = 0.78 }) {
   const r = this.renderer, s = this.scene, cam = this.camera;
   const prev = { bg: s.background, pr: r.getPixelRatio(), pos: cam.position.clone(), near: cam.near, far: cam.far };
   const box = new THREE.Box3().setFromObject(this.group), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
@@ -143,7 +143,7 @@ Viewer.photo = function ({ w, h, bg, dir }) {
   const st = new THREE.CanvasTexture(sc), sh = new THREE.Mesh(new THREE.PlaneGeometry(sz.x * 1.45 + 8, sz.y * 1.45 + 8), new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false }));
   sh.position.set(c.x, c.y, box.min.z - 0.05); s.add(sh); this.plateGroup.visible = false; s.background = bg;
   r.setPixelRatio(1); r.setSize(w, h, false); cam.aspect = w / h;
-  const fov = cam.fov * Math.PI / 180, rad = sz.length() / 2, hf = Math.atan(Math.tan(fov / 2) * cam.aspect), dist = Math.max(rad / Math.sin(fov / 2), rad / Math.sin(hf)) * 0.78;
+  const fov = cam.fov * Math.PI / 180, rad = sz.length() / 2, hf = Math.atan(Math.tan(fov / 2) * cam.aspect), dist = Math.max(rad / Math.sin(fov / 2), rad / Math.sin(hf)) * zoom;
   cam.position.copy(c).add(new THREE.Vector3(...dir).normalize().multiplyScalar(dist)); cam.near = dist / 100; cam.far = dist * 10; cam.lookAt(c); cam.updateProjectionMatrix();
   r.render(s, cam); const url = r.domElement.toDataURL('image/png');
   s.remove(sh); sh.geometry.dispose(); sh.material.dispose(); st.dispose(); bg.dispose(); s.background = prev.bg; this.plateGroup.visible = true;

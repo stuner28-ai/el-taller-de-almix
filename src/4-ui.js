@@ -11,7 +11,7 @@ function renderHub() {
   const q = $('#q').value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const list = (CUSTOMER ? customerTools() : TOOLS).filter(t => (S.cat === 'all' || t.cat === S.cat) && (!q || (t.name + ' ' + t.desc).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q)));
   $('#grid').innerHTML = list.map(t => `<div class="card" data-id="${t.id}">
-    <div class="art" style="background:linear-gradient(135deg,${t.grad[0]},${t.grad[1]})"><div class="tag">${(t.tags || []).map(x => `<span class="${x === 'Multicolor' ? 'mc' : ''}">${x === 'Multicolor' ? '🎨 ' : ''}${x}</span>`).join('')}</div><div class="emo">${t.emo}</div></div>
+    <div class="art" style="background:linear-gradient(135deg,${t.grad[0]},${t.grad[1]})"><div class="tag">${(t.tags || []).map(x => `<span class="${x === 'Multicolor' ? 'mc' : ''}">${x === 'Multicolor' ? '🎨 ' : ''}${x}</span>`).join('')}</div><div class="emo">${t.emo}</div>${t.link ? '' : `<img class="thumb" src="thumbs/${t.id}.webp" alt="" loading="lazy" onerror="this.remove()">`}</div>
     <div class="body"><div><h3>${t.name}</h3><p>${t.desc}</p></div><div class="go">→</div></div></div>`).join('') || '<p style="color:var(--muted)">No hay herramientas con ese nombre.</p>';
 }
 $('#chips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { S.cat = c.dataset.c; renderHub(); } });
@@ -49,6 +49,7 @@ function openTool(t) {
   S.state = Object.assign(defaults(t), saved);
   for (const f of t.params) { if (f.t === 'img') S.state[f.k] = S.images[t.id + '.' + f.k] || (f.sample ? SAMPLES[f.sample]() : null); if (f.t === 'file') S.state[f.k] = S.images[t.id + '.' + f.k] || null; }
   $('#toolTitle').textContent = t.name; $('#toolDesc').textContent = t.desc;
+  const ref = $('#toolRef'); ref.classList.remove('hidden'); ref.onerror = () => ref.classList.add('hidden'); ref.src = 'thumbs/' + t.id + '.webp';
   renderParams(); histReset(); updateDesignCount(); $('#realCol').checked = S.realColors = !!store.get('realColors'); rebuild(true);
 }
 function fontOptions(v) { return [...FONTS, ...customFonts].map(([f]) => `<option value="${f}" style="font-family:'${f}'"${f === v ? ' selected' : ''}>${f}</option>`).join('') + '<option value="__upload">＋ Subir mi fuente (.ttf/.otf)…</option>'; }

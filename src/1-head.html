@@ -55,6 +55,8 @@ main{min-height:calc(100% - 57px)}
 .card{background:var(--card);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);cursor:pointer;display:flex;flex-direction:column;transition:transform .15s,box-shadow .15s}
 .card:hover{transform:translateY(-3px);box-shadow:0 2px 4px rgba(20,22,40,.06),0 14px 34px rgba(20,22,40,.12)}
 .card .art{height:150px;position:relative;display:grid;place-items:center;overflow:hidden}
+.card .art .tag{z-index:2}.card .art img.thumb{z-index:1;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .3s}.card:hover .art img.thumb{transform:scale(1.05)}
+.toolref-wrap{margin:10px 18px 0;position:relative}.toolref-wrap img{width:100%;height:150px;object-fit:cover;border-radius:12px;display:block;background:#eef1f6}.toolref-wrap img.hidden+figcaption{display:none}.toolref-wrap figcaption{position:absolute;left:8px;bottom:8px;background:rgba(20,22,40,.72);color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px}
 .card .art .emo{font-size:64px;filter:drop-shadow(0 8px 14px rgba(0,0,0,.25));transition:transform .25s}
 .card:hover .art .emo{transform:scale(1.08) rotate(-4deg)}
 .card .art .tag{position:absolute;top:10px;left:10px;display:flex;gap:6px}
@@ -219,6 +221,7 @@ body.dark .card .go{border-color:var(--ink)}body.dark .pill.warn{background:#3a1
         <button class="back" id="back" title="Volver">←</button>
         <div><h2 id="toolTitle"></h2><p id="toolDesc"></p></div>
       </div>
+      <figure class="toolref-wrap"><img id="toolRef" class="hidden" alt="Ejemplo de esta herramienta"><figcaption>Ejemplo · cambia las opciones para crear el tuyo</figcaption></figure>
       <div class="pbar">
         <button class="btn ghost sm" id="bUndo" title="Deshacer (Ctrl+Z)">↶</button>
         <button class="btn ghost sm" id="bRedo" title="Rehacer (Ctrl+Y)">↷</button>
