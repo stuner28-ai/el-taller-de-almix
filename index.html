@@ -267,6 +267,7 @@ body.tool-open{padding-bottom:0}
         <button class="btn ghost sm" id="bRedo" title="Rehacer (Ctrl+Y)">↷</button>
         <button class="btn ghost sm" id="bReset" title="Valores originales">Restablecer</button>
         <span style="flex:1"></span>
+        <button class="btn ghost sm owner hidden" id="bBatch" title="Generar muchos nombres de una vez">📦 Lote</button>
         <button class="btn ghost sm" id="bShare" title="Copiar un enlace a este diseño">🔗 Compartir</button>
         <button class="btn ghost sm owner" id="bSave">💾 Guardar</button>
         <button class="btn ghost sm owner" id="bDesigns">📂 Mis diseños</button>
@@ -294,6 +295,7 @@ body.tool-open{padding-bottom:0}
         <div class="parts owner" id="parts"></div>
         <div class="extra hidden owner" id="extra"></div>
         <div class="actions">
+          <button class="btn ghost owner" id="btnOrderAdd" title="Crear un pedido con este diseño">📋 Pedido</button>
           <button class="btn ghost owner" id="btnCat">＋ Catálogo</button>
           <button class="btn ghost owner" id="btnQuote">💲 Cotizar</button>
           <span class="owner" style="display:contents"><button class="btn ghost hidden" id="btnZip">🗂 Piezas (ZIP)</button></span>
@@ -2945,7 +2947,7 @@ function openTool(t) {
   for (const f of t.params) { if (f.t === 'img') S.state[f.k] = S.images[t.id + '.' + f.k] || (f.sample ? SAMPLES[f.sample]() : null); if (f.t === 'file') S.state[f.k] = S.images[t.id + '.' + f.k] || null; }
   $('#toolTitle').textContent = t.name; $('#toolDesc').textContent = t.desc;
   const ref = $('#toolRef'); ref.classList.remove('hidden'); ref.onerror = () => ref.classList.add('hidden'); ref.src = 'thumbs/' + t.id + '.webp';
-  renderParams(); histReset(); updateDesignCount(); $('#realCol').checked = S.realColors = !!store.get('realColors'); rebuild(true);
+  renderParams(); updateBatchBtn(); histReset(); updateDesignCount(); $('#realCol').checked = S.realColors = !!store.get('realColors'); rebuild(true);
 }
 function fontOptions(v) { return [...FONTS, ...customFonts].map(([f]) => `<option value="${f}" style="font-family:'${f}'"${f === v ? ' selected' : ''}>${f}</option>`).join('') + '<option value="__upload">＋ Subir mi fuente (.ttf/.otf)…</option>'; }
 function renderParams() {
@@ -3264,7 +3266,7 @@ function renderOrders() {
   ${rows.map(o => { const late = o.entrega && o.entrega < today() && !['entregado', 'cancelado'].includes(o.estado); const e = ESTADOS.find(x => x[0] === o.estado) || ESTADOS[0]; return `<tr>
     <td style="white-space:nowrap;${late ? 'color:#e63946;font-weight:800' : ''}">${o.entrega ? o.entrega.split('-').reverse().join('/') : '—'}${late ? ' ⚠' : ''}</td>
     <td><b>${esc(o.cliente)}</b>${o.contacto ? `<br><small style="color:var(--muted)">${esc(o.contacto)}</small>` : ''}</td>
-    <td>${esc(o.producto)}${o.notas ? `<br><small style="color:var(--muted)">${esc(o.notas)}</small>` : ''}</td>
+    <td>${o.thumb ? `<img src="${o.thumb}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:8px;float:left;margin-right:8px">` : ''}${esc(o.producto)}${o.notas ? `<br><small style="color:var(--muted)">${esc(o.notas)}</small>` : ''}${o.diseno ? `<br><a href="${esc(o.diseno)}" style="font-size:12px;font-weight:800;color:var(--accent)">🔗 Abrir diseño</a>` : ''}</td>
     <td>${o.cant || 1}</td><td style="white-space:nowrap">${money(o.precio)}</td><td style="white-space:nowrap">${money(o.precio - (o.sena || 0))}</td>
     <td><select data-st="${o.id}" style="border-color:${e[2]};color:${e[2]}">${ESTADOS.map(x => `<option value="${x[0]}"${x[0] === o.estado ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></td>
     <td style="white-space:nowrap">${o.contacto ? `<a class="ibtn" title="Escribir por WhatsApp" target="_blank" href="https://wa.me/${o.contacto.replace(/\D/g, '')}?text=${encodeURIComponent(`Hola ${o.cliente}! Te escribo de ${Settings.brand} por tu pedido: ${o.producto}.`)}">💬</a>` : ''}${o.entrega ? `<a class="ibtn" target="_blank" title="Agregar a Google Calendar" href="${gcalLink(o)}">📅</a>` : ''}<button class="ibtn" data-lbl="${o.id}" title="Etiqueta de envío">🏷</button><button class="ibtn" data-thx="${o.id}" title="Tarjeta de agradecimiento">💌</button><button class="ibtn" data-ed="${o.id}" title="Editar">✏️</button><button class="ibtn" data-del="${o.id}" title="Borrar">🗑</button></td></tr>`; }).join('')}
@@ -4483,6 +4485,55 @@ $('#estPill').addEventListener('click', async () => {
 });
 $('#ddBiz').closest('.dd').querySelector('.ddm').insertAdjacentHTML('beforeend', '<button class="navbtn" id="navDesigns">📂 Mis diseños</button>');
 $('#navDesigns').addEventListener('click', () => { $('#dd').classList.remove('open'); openDesigns(null); });
+
+/* ============================== GENERAR EN LOTE (cualquier herramienta con texto) ============================== */
+const BATCH_KEYS = ['texto', 'nombre', 'titulo', 'centro'];
+const batchKey = t => { const f = t.params.find(f => BATCH_KEYS.includes(f.k) && (f.t === 'text' || f.t === 'area')); return f ? f.k : null; };
+/* Construye una herramienta con un estado dado, igual que el visor (estilo de texto, bisel, capas extra, acabado y centrado) */
+async function buildFor(t, state) {
+  setTextStyle(state); TS.adImg = state.adImg ? silCanvas(state.adImg) : null; R._bevel = +state.bisel || 0; R._rec = [];
+  let out, recs; try { out = await t.build({ ...state }); } finally { recs = R._rec; R._rec = null; R._bevel = 0; setTextStyle({}); }
+  const parts = [...out.parts.filter(Boolean), ...enhance(state, recs)].filter(p => p.geo && p.geo.attributes.position.count); applyFinish(parts, state);
+  const box = new THREE.Box3(); for (const p of parts) { p.geo.computeBoundingBox(); box.union(p.geo.boundingBox); }
+  const c = box.getCenter(new THREE.Vector3()); for (const p of parts) p.geo.translate(-c.x, -c.y, -box.min.z);
+  return parts;
+}
+function slotsFor(parts) { const cols = []; return parts.map(p => { const c = String(p.color).toLowerCase(); let k = cols.indexOf(c); if (k < 0) { cols.push(c); k = cols.length - 1; } return k + 1; }); }
+$('#bBatch').addEventListener('click', async () => {
+  const t = S.tool, key = batchKey(t); if (!key) return;
+  const f = t.params.find(x => x.k === key);
+  const r = await formDialog(`Generar en lote · ${t.name}`, [
+    { k: 'lista', label: `Un "${f.label}" por línea (se usan las demás opciones tal como están)`, t: 'area', v: store.get('batchList') || 'Sofía\nMateo\nValentina' },
+    { k: 'fmt', label: 'Archivos', t: 'sel', opts: [['3mf', '3MF por nombre (multicolor y con configuración)'], ['stl', 'STL por pieza'], ['ambos', 'Ambos']], v: store.get('batchFmt') || '3mf' },
+  ]); if (!r) return;
+  const names = r.lista.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 100); if (!names.length) return toast('La lista está vacía', true);
+  store.set('batchList', r.lista); store.set('batchFmt', r.fmt);
+  const files = {}, cfg = printCfg(t.id, S.state); $('#busy').classList.remove('hidden');
+  try {
+    for (let i = 0; i < names.length; i++) {
+      $('#busy div').lastChild.textContent = `Generando ${i + 1} de ${names.length}…`;
+      await nextFrame();
+      const parts = await buildFor(t, { ...S.state, [key]: names[i] }), base = `${String(i + 1).padStart(2, '0')}_${slug(names[i])}`;
+      if (r.fmt !== 'stl') files[base + '.3mf'] = threeMF(parts, slotsFor(parts), `${t.name} · ${names[i]}`, cfg);
+      if (r.fmt !== '3mf') parts.forEach(p => files[`${base}_${slug(p.name)}.stl`] = new Uint8Array(stlBuffer([p.geo])));
+    }
+    files['configuracion_recomendada.txt'] = strToU8(cfgText(cfg));
+    download(new Blob([zipSync(files, { level: 6 })], { type: 'application/zip' }), fname('lote') + '.zip');
+    toast(`Lote listo ✔ ${names.length} diseños`);
+  } catch (e) { console.error(e); toast('No se pudo generar el lote: ' + e.message, true); }
+  finally { $('#busy div').lastChild.textContent = 'Generando…'; $('#busy').classList.add('hidden'); }
+});
+function updateBatchBtn() { $('#bBatch').classList.toggle('hidden', !S.tool || !batchKey(S.tool) || S.tool.id === 'lote' || S.tool.id === 'recuerdos'); }
+
+/* ============================== DEL DISEÑO AL PEDIDO ============================== */
+$('#btnOrderAdd').addEventListener('click', async () => {
+  if (!S.parts.length) return toast('No hay modelo', true);
+  const e = estimate(), key = batchKey(S.tool), detail = key && String(S.state[key] || '').trim() ? ' · ' + String(S.state[key]).replace(/\n/g, ' ') : '';
+  const o = await formDialog('Crear pedido con este diseño', ORDER_FIELDS, { producto: S.tool.name + detail, cant: 1, precio: e ? Math.round(e.price * 100) / 100 : 0, costo: e && !e.fixed ? 0 : 0, horas: e ? Math.round(e.hours * 10) / 10 : 0, estado: 'pendiente', sena: 0, entrega: '' });
+  if (!o) return;
+  const list = store.get('orders') || []; list.push({ ...o, id: uid(), creado: today(), diseno: shareLink(), thumb: await resizeImage(Viewer.shot(), 160) });
+  if (saveList('orders', list)) toast('Pedido creado ✔ Ábrelo desde Negocio → Pedidos');
+});
 /* ============================== INICIO ============================== */
 applyBrand(); fillPrinterSelects(); renderLoadedSwatches(); applyTheme(); $('#langSel').value = Settings.lang || 'es'; route(); if (Settings.lang && Settings.lang !== 'es') translateAll();
 document.fonts.ready.then(() => { if (S.tool && !$('#tool').classList.contains('hidden')) rebuild(); });

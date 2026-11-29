@@ -50,7 +50,7 @@ function openTool(t) {
   for (const f of t.params) { if (f.t === 'img') S.state[f.k] = S.images[t.id + '.' + f.k] || (f.sample ? SAMPLES[f.sample]() : null); if (f.t === 'file') S.state[f.k] = S.images[t.id + '.' + f.k] || null; }
   $('#toolTitle').textContent = t.name; $('#toolDesc').textContent = t.desc;
   const ref = $('#toolRef'); ref.classList.remove('hidden'); ref.onerror = () => ref.classList.add('hidden'); ref.src = 'thumbs/' + t.id + '.webp';
-  renderParams(); histReset(); updateDesignCount(); $('#realCol').checked = S.realColors = !!store.get('realColors'); rebuild(true);
+  renderParams(); updateBatchBtn(); histReset(); updateDesignCount(); $('#realCol').checked = S.realColors = !!store.get('realColors'); rebuild(true);
 }
 function fontOptions(v) { return [...FONTS, ...customFonts].map(([f]) => `<option value="${f}" style="font-family:'${f}'"${f === v ? ' selected' : ''}>${f}</option>`).join('') + '<option value="__upload">＋ Subir mi fuente (.ttf/.otf)…</option>'; }
 function renderParams() {

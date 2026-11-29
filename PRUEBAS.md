@@ -31,6 +31,8 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Medidor con foto: medir algo con una tarjeta como referencia.
 
 ## Negocio
+- [ ] Lote desde una herramienta (📦 Lote): los 3MF del ZIP abren con su nombre y configuración.
+- [ ] Pedido creado desde un diseño: el enlace "Abrir diseño" funciona también en el celular.
 - [ ] Presupuesto en PDF con logo, guardado desde el navegador.
 - [ ] Etiqueta de envío 10 × 15 cm en la impresora térmica.
 - [ ] Tienda descargada: el carrito arma el pedido por WhatsApp.
