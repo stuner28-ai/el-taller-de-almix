@@ -60,6 +60,13 @@ sh build.sh
 | `src/6-extras.js` | Filamentos cargados, diseños, historial, estimación, copia de seguridad y PWA |
 | `sw.js`, `manifest.json`, `icon*` | App instalable y caché sin conexión |
 
+## IA local (gratis)
+
+- **Foto a relieve 3D**: estima la profundidad de la foto con *Depth Anything V2 Small* (licencia Apache-2.0)
+  usando *transformers.js*. Corre en el navegador; el modelo (~27 MB) se descarga la primera vez y queda en caché.
+- **Quitar fondo con IA** en llaveros, imanes, sellos, cortadores y el vectorizador (usa el mismo modelo).
+- **Vectorizar imagen** a SVG (silueta o por tonos) para corte láser, vinilo o grabado, con versión 3D por capas.
+
 ## Sincronización en la nube (opcional)
 
 Ya viene configurada con el proyecto Supabase del taller. En *Ajustes → ☁ Configurar*, guarda y elige

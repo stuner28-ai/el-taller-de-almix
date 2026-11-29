@@ -166,7 +166,7 @@ function updateHud(sz) {
   if (m3 && usados > slotCount()) extra = `<b style="color:#c2341a">Este diseño usa ${usados} colores y la ${PR.name} carga ${slotCount()} a la vez.</b> Repite números (${PR.short}1–${PR.short}${PR.colors}) para que varias piezas compartan filamento.<br>` + extra;
   if (many && !multi) extra = pauseGuide(parts) + extra;
   $('#btnZip').classList.toggle('hidden', parts.length < 2 && !S.out.zip);
-  $('#extra').classList.toggle('hidden', !extra); $('#extra').innerHTML = extra;
+  $('#extra').classList.toggle('hidden', !extra); $('#extra').innerHTML = extra; $('#btnSvg').classList.toggle('hidden', !S.out.svg);
   applyRealColors(); updateEstimate(); renderLoadedSwatches(); renderChecks(sz); applyClip();
 }
 const fname = (extra = '') => `${slug(Settings.brand)}_${S.tool.id}${extra ? '_' + slug(extra) : ''}_${new Date().toISOString().slice(0, 10)}`;

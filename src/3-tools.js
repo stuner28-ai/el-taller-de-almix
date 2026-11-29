@@ -17,7 +17,7 @@ const TOOLS = [];
 const tool = d => { if (!d.link) d.params.push(...FINISH()); TOOLS.push(d); };
 const part = (name, geo, color, o = {}) => geo ? { name, geo, color, ...o } : null;
 const lightCol = (t, a, b) => { const k = Math.exp(-3.2 * (t - a) / Math.max(0.01, b - a)); return [0.03 + k, 0.025 + 0.86 * k, 0.02 + 0.6 * k]; };
-const SIL_OPTS = [['oscuro', 'Partes oscuras'], ['alfa', 'PNG transparente'], ['fondo', 'Quitar color de fondo']];
+const SIL_OPTS = [['oscuro', 'Partes oscuras'], ['alfa', 'PNG transparente'], ['fondo', 'Quitar color de fondo'], ['ia', 'Quitar fondo con IA (fotos)']];
 
 function imageMasks(img, wmm, pxmm, mode, thr, padmm, mirror = false) {
   const iw = Math.max(4, Math.round(wmm * pxmm)), ih = Math.max(4, Math.round(iw * img.height / img.width));
@@ -73,7 +73,8 @@ async function content2D(p, padmm, { mirror = false, fill = false } = {}) {
   if (p.fuente === 'imagen') {
     if (!p.img) throw new Error('Sube una imagen');
     const pxmm = clamp(Math.sqrt(3e6 / ((p.anchoImg + 2 * padmm) ** 2)), 4, 10);
-    const m = imageMasks(p.img, p.anchoImg, pxmm, p.silueta, p.umbral, padmm, mirror);
+    const src = p.silueta === 'ia' ? await removeBg(p.img) : p.img;
+    const m = imageMasks(src, p.anchoImg, pxmm, p.silueta === 'ia' ? 'alfa' : p.silueta, p.umbral, padmm, mirror);
     let sil = m.sil; if (fill) sil = R.fillHoles(sil, m.w, m.h);
     return { pxmm, w: m.w, h: m.h, main: R.fromBin(sil, m.w, m.h, 1), detail: R.fromBin(m.dark, m.w, m.h, 0.8), mainBin: sil };
   }

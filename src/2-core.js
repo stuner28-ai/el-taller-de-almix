@@ -402,7 +402,15 @@ function sampleArt() {
   x.fillStyle = '#1a0f22'; x.beginPath(); x.arc(320, 320, 70, 0, 7); x.fill(); x.fillStyle = '#ffd36b'; x.beginPath(); x.arc(320, 320, 30, 0, 7); x.fill();
   return c;
 }
-const SAMPLES = { scene: sampleScene, icon: sampleIcon, art: sampleArt };
+function sampleFoto() {
+  const [c, x] = R.canvas(800, 640, '#fff'); const bg = x.createLinearGradient(0, 0, 0, 640); bg.addColorStop(0, '#e9edf3'); bg.addColorStop(1, '#c9cfd9'); x.fillStyle = bg; x.fillRect(0, 0, 800, 640);
+  const ball = (cx, cy, r, c1, c2) => { x.fillStyle = 'rgba(0,0,0,.18)'; x.beginPath(); x.ellipse(cx + r * 0.15, cy + r * 0.95, r * 0.9, r * 0.22, 0, 0, 7); x.fill(); const g = x.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.08, cx, cy, r * 1.05); g.addColorStop(0, c1); g.addColorStop(1, c2); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); };
+  ball(400, 430, 150, '#fff7ea', '#b98a5c'); ball(400, 230, 105, '#fff7ea', '#b98a5c'); ball(318, 150, 42, '#fff1e0', '#a87850'); ball(482, 150, 42, '#fff1e0', '#a87850');
+  ball(400, 262, 42, '#fffaf2', '#cfa77f'); ball(400, 248, 14, '#6b4a3a', '#1b120d'); ball(362, 212, 11, '#555', '#000'); ball(438, 212, 11, '#555', '#000');
+  ball(268, 400, 52, '#fff7ea', '#b98a5c'); ball(532, 400, 52, '#fff7ea', '#b98a5c'); ball(330, 560, 58, '#fff7ea', '#b98a5c'); ball(470, 560, 58, '#fff7ea', '#b98a5c');
+  return c;
+}
+const SAMPLES = { scene: sampleScene, icon: sampleIcon, art: sampleArt, foto: sampleFoto };
 
 /* ============================== VISOR 3D ============================== */
 const Viewer = {
