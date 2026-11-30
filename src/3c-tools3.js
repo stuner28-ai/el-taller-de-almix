@@ -126,32 +126,53 @@ tool({
 });
 
 /* ---------- PLACA PARA MASCOTA ---------- */
+/* QR con cuadraditos de al menos ~0.8 mm: enlace corto, corrección L y diseño que le deja lugar al código */
 tool({
   id: 'mascotaqr', name: 'Placa para mascota con QR', cat: 'deco', emo: '🐶', grad: ['#ffe8a3', '#d98e04'], tags: ['Nuevo', 'Multicolor'],
   desc: 'Chapita con el nombre, tu teléfono y un QR que abre WhatsApp si alguien encuentra a tu mascota.',
   params: [
     P.text('nombre', 'Nombre de la mascota', 'Toby'), P.text('tel', 'Teléfono (con código de país)', '5491122334455'), P.font('font', 'Tipografía', 'Fredoka'),
-    P.seg('forma', 'Forma', 'hueso', [['hueso', 'Hueso'], ['circulo', 'Círculo'], ['corazon', 'Corazón']]),
-    P.chk('qr', 'Incluir QR de WhatsApp', true), P.num('ancho', 'Ancho (mm)', 45, 25, 80, 1),
+    P.seg('forma', 'Forma', 'placa', [['placa', 'Placa'], ['circulo', 'Círculo'], ['hueso', 'Hueso'], ['corazon', 'Corazón']]),
+    P.chk('qr', 'Incluir QR de WhatsApp', true),
+    P.chk('msg', 'Mensaje automático en el QR (“Encontré a…”)', false, { if: p => p.qr }),
+    P.note('El mensaje automático hace el QR más denso: necesita una placa más grande para escanearse bien.', { if: p => p.qr && p.msg }),
+    P.num('ancho', 'Ancho (mm)', 50, 25, 90, 1),
     P.num('gbase', 'Grosor (mm)', 3, 1.6, 6, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1),
-    P.hdr('Colores'), P.color('c1', 'Placa', '#3a86ff'), P.color('c2', 'Texto', '#ffffff'),
+    P.hdr('Colores'), P.color('c1', 'Placa', '#ffd166'), P.color('c2', 'Texto y QR (oscuro, para que se escanee)', '#1d1f2b'),
     ...RELIEFP(false),
   ],
   async build(p) {
     await ensureFont(p.font); await ensureFont('Poppins');
-    const W = p.ancho, H = p.forma === 'hueso' ? W * 0.5 : W, pxmm = 14, mg = 9, w = Math.ceil((W + 2 * mg) * pxmm), h = Math.ceil((H + 2 * mg) * pxmm), cx = w / 2, cy = h / 2 + 2 * pxmm, Wp = W * pxmm, Hp = H * pxmm;
-    const shape = drawField(w, h, x => { if (p.forma === 'hueso') ORNAMENTS.hueso[1](x, cx, cy, Wp / 1.04); else if (p.forma === 'corazon') { heartPath(x, cx, cy, Wp * 1.05); x.fill(); } else { x.beginPath(); x.arc(cx, cy, Wp / 2, 0, 7); x.fill(); } });
+    const F = p.forma, W = p.ancho, H = F === 'hueso' ? W * 0.5 : F === 'placa' ? W * 0.6 : W, pxmm = 14, mg = 9;
+    const w = Math.ceil((W + 2 * mg) * pxmm), h = Math.ceil((H + 2 * mg) * pxmm), cx = w / 2, cy = h / 2 + 2 * pxmm, Wp = W * pxmm, Hp = H * pxmm;
+    const shape = drawField(w, h, x => {
+      if (F === 'hueso') ORNAMENTS.hueso[1](x, cx, cy, Wp / 1.04);
+      else if (F === 'corazon') { heartPath(x, cx, cy, Wp * 1.05); x.fill(); }
+      else if (F === 'placa') { x.beginPath(); x.roundRect(cx - Wp / 2, cy - Hp / 2, Wp, Hp, Hp * 0.12); x.fill(); }
+      else { x.beginPath(); x.arc(cx, cy, Wp / 2, 0, 7); x.fill(); }
+    });
     const bb = R.bbox(shape, w, h), tab = drawField(w, h, x => { x.beginPath(); x.arc(bb.cx, bb.y0, 4.6 * pxmm, 0, 7); x.fill(); }), hole = drawField(w, h, x => { x.beginPath(); x.arc(bb.cx, bb.y0 - 1 * pxmm, 1.9 * pxmm, 0, 7); x.fill(); });
-    const base = R.sub(R.union(shape, tab), hole);
-    const q = p.qr && p.tel ? qrMatrix(`https://wa.me/${p.tel.replace(/\D/g, '')}?text=${encodeURIComponent('¡Hola! Encontré a ' + p.nombre)}`) : null;
-    const top = R.inter(drawField(w, h, x => {
-      const area = p.forma === 'hueso' ? [Wp * 0.62, Hp * 0.7] : [Wp * 0.62, Hp * 0.5];
-      if (q) { const qs = Math.min(area[1] * (p.forma === 'hueso' ? 1 : 0.9), area[0] * 0.42); const qx = p.forma === 'hueso' ? cx - area[0] / 2 : cx - qs / 2, qy = p.forma === 'hueso' ? cy - qs / 2 : cy + Hp * 0.02; drawQR(x, q, qx, qy, qs);
-        if (p.forma === 'hueso') { const tx = cx + qs * 0.55, tw = area[0] - qs - 2 * pxmm; drawText(x, p.nombre, p.font, Math.min(fitText(p.nombre, p.font, tw / pxmm, H * 0.32), 12) * pxmm, tx, cy - Hp * 0.1); drawText(x, p.tel, 'Poppins', fitText(p.tel, 'Poppins', tw / pxmm, H * 0.14) * pxmm, tx, cy + Hp * 0.2); }
-        else drawText(x, p.nombre, p.font, fitText(p.nombre, p.font, area[0] / pxmm, H * 0.18) * pxmm, cx, cy - Hp * 0.16);
-      } else { drawText(x, p.nombre, p.font, fitText(p.nombre, p.font, area[0] / pxmm, H * 0.3) * pxmm, cx, cy - Hp * 0.08); if (p.tel) drawText(x, p.tel, 'Poppins', fitText(p.tel, 'Poppins', area[0] / pxmm, H * 0.12) * pxmm, cx, cy + Hp * 0.2); }
-    }), shape);
-    return { parts: [part('Placa', R.geo(base, w, h, pxmm, 0, p.gbase), p.c1), part('Texto y QR', R.geo(top, w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1.5, eps: 0.2 }), p.c2)], note: 'Prueba escanear el QR de la vista previa. Para más contraste usa colores muy distintos.' };
+    const base = R.sub(R.union(shape, tab), hole), num = p.tel.replace(/\D/g, '');
+    let q = null;
+    if (p.qr && num) { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; q = qrcode(0, 'L'); q.addData(`https://wa.me/${num}${p.msg ? '?text=' + encodeURIComponent('¡Hola! Encontré a ' + p.nombre) : ''}`); q.make(); }
+    const n = q ? q.getModuleCount() : 0, m = 3.2 * pxmm;
+    /* lado del QR (px) según la forma */
+    const qs = !q ? 0 : F === 'placa' ? Hp - 2 * m : F === 'circulo' ? Wp * 0.5 : F === 'corazon' ? Wp * 0.42 : Hp * 0.62;
+    let qPos = null; const setQ = (a, b) => { qPos = [a, b]; };
+    const txt = drawField(w, h, x => {
+      const nm = (tw, th, tx, ty) => { if (p.nombre.trim()) drawText(x, p.nombre, p.font, fitText(p.nombre, p.font, tw / pxmm, th / pxmm) * pxmm, tx, ty); };
+      const tl = (tw, th, tx, ty) => { if (p.tel) drawText(x, p.tel, 'Poppins', fitText(p.tel, 'Poppins', tw / pxmm, th / pxmm) * pxmm, tx, ty); };
+      if (!q) { const aw = Wp * (F === 'hueso' ? 0.62 : 0.66); nm(aw, Hp * 0.3, cx, cy - Hp * 0.08); tl(aw, Hp * 0.12, cx, cy + Hp * 0.2); return; }
+      if (F === 'placa') { const qx = cx - Wp / 2 + m, qy = cy - qs / 2; setQ(qx, qy, qs); const tx0 = qx + qs + 2 * pxmm, tx1 = cx + Wp / 2 - m, tw = tx1 - tx0, tc = (tx0 + tx1) / 2; nm(tw, Hp * 0.36, tc, cy - Hp * 0.12); tl(tw, Hp * 0.13, tc, cy + Hp * 0.2); }
+      else if (F === 'circulo') { setQ(cx - qs / 2, cy - qs / 2 + Wp * 0.08, qs); nm(Wp * 0.5, Wp * 0.13, cx, cy - Wp * 0.27); }
+      else if (F === 'corazon') { const qy = cy - qs / 2 + Wp * 0.02; setQ(cx - qs / 2, qy, qs); nm(Wp * 0.22, Wp * 0.09, cx - Wp * 0.2, cy - Wp * 0.27); }
+      else { const qx = cx - Wp * 0.31, qy = cy - qs / 2; setQ(qx, qy, qs); const tx0 = qx + qs + 1.5 * pxmm, tx1 = cx + Wp * 0.31, tw = tx1 - tx0, tc = (tx0 + tx1) / 2; nm(tw, Hp * 0.3, tc, cy - Hp * 0.1); tl(tw, Hp * 0.12, tc, cy + Hp * 0.18); }
+    });
+    const top = R.inter(R.union(R.dilate(R.bin(txt), w, h, 0.18 * pxmm), q && qPos ? drawField(w, h, x => drawQR(x, q, qPos[0], qPos[1], qs)) : null), shape);
+    const lum = c => { const v = parseInt(String(c).slice(1), 16); return ((v >> 16) * 299 + ((v >> 8) & 255) * 587 + (v & 255) * 114) / 255000; }, inv = q && lum(p.c2) > lum(p.c1);
+    const mod = q ? qs / n / pxmm : 0, need = q && mod < 0.8 ? Math.ceil(W * 0.8 / mod) : 0;
+    const note = !q ? 'Placa con nombre y teléfono.' : need ? `⚠ Los cuadraditos del QR miden ${mod.toFixed(2)} mm y pueden no escanearse impresos. Agranda la placa a ${need} mm${p.msg ? ' o quita el mensaje automático' : ''}${F !== 'placa' && F !== 'circulo' ? ', o usa la forma Placa o Círculo, que le dejan más lugar al QR' : ''}.` : `QR con cuadraditos de ${mod.toFixed(2)} mm: se imprime bien con boquilla 0.4. Usa placa clara y QR oscuro: al revés, muchos celulares no lo leen.`;
+    return { note: (inv ? '⚠ El QR es más claro que la placa: muchos celulares no leen QR invertidos. Usa el QR más oscuro que la placa. ' : '') + note, parts: [part('Placa', R.geo(base, w, h, pxmm, 0, p.gbase), p.c1), part('Texto y QR', R.geo(top, w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1.5, eps: 0.2 }), p.c2)] };
   }
 });
 

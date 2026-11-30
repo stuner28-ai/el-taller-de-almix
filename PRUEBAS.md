@@ -23,6 +23,7 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Litofanías: contraste correcto a contraluz con 0,8–3 mm.
 - [ ] Litofanía con texto agregado desde el editor de imágenes: la frase se lee a contraluz.
 - [ ] Mapa estelar, QR y placa de mascota: el QR se escanea impreso.
+- [ ] Placa de mascota (forma Placa, 50 mm, placa clara y QR oscuro): el QR impreso abre WhatsApp con tu número.
 
 ## Celular
 - [ ] Abrir la página, elegir una herramienta, escribir texto y descargar el 3MF.

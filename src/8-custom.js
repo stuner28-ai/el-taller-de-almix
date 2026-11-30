@@ -113,4 +113,4 @@ function medalShape(x, kind, cx, cy, Rp) {
 }
 
 /* Captura de referencia (se usa para generar las imágenes de las tarjetas) */
-window.__almixThumb = (w = 800, h = 500) => Viewer.photo({ w, h, bg: bgTexture('#ffffff', '#e3e8f0', 512, 512), dir: [0.5, -0.78, 0.55], zoom: 0.98 });
+window.__almixThumb = (w = 800, h = 500, dir = [0.5, -0.78, 0.55]) => Viewer.photo({ w, h, bg: bgTexture('#ffffff', '#e3e8f0', 512, 512), dir, zoom: 0.98 });
