@@ -188,7 +188,9 @@ tool({
     P.text('tel', 'Teléfono de un familiar (con código de país)', '5491122334455'), P.chk('verTel', 'Mostrar el teléfono en la medalla', true),
     P.font('font', 'Tipografía', 'Fredoka'),
     P.seg('forma', 'Forma', 'chapa', [['chapa', 'Chapita'], ['medalla', 'Medalla'], ['pulsera', 'Para pulsera']]),
-    P.sel('qrModo', 'El QR abre', 'ficha', [['ficha', 'Ficha con sus datos y botón para avisar a la familia'], ['whatsapp', 'WhatsApp del familiar'], ['llamada', 'Llamada al familiar'], ['ninguno', 'Sin QR']]),
+    P.sel('qrModo', 'El QR abre', 'almixid', [['almixid', 'Almix ID: la familia carga sus datos (recomendado)'], ['ficha', 'Ficha simple con sus datos'], ['whatsapp', 'WhatsApp del familiar'], ['llamada', 'Llamada al familiar'], ['ninguno', 'Sin QR']]),
+    P.text('idCode', 'Código Almix ID', '', { if: p => p.qrModo === 'almixid' }),
+    P.note('<button type="button" class="btn acc sm owner" data-aid="asistencia">🎟 Usar un código nuevo</button> La familia lo activa con la tarjeta (código y PIN) en almix-id.vercel.app y elige qué se muestra.', { if: p => p.qrModo === 'almixid' }),
     P.text('fNombre', 'Ficha · Nombre completo', 'Rosa Martínez', { if: fichaOn }),
     P.area('fNotas', 'Ficha · Qué tiene que saber quien la encuentre', 'Tengo Alzheimer y puedo estar desorientada. Por favor, quedate conmigo y avisá a mi familia.', { if: fichaOn }),
     P.area('fContactos', 'Ficha · Familiares (uno por renglón: nombre y teléfono)', 'Ana (hija) 5491122334455\nJuan (hijo) 5491166778899', { if: fichaOn }),
@@ -206,7 +208,7 @@ tool({
     let base;
     if (F === 'pulsera') base = R.sub(shape, drawField(w, h, x => { for (const s of [-1, 1]) x.fillRect(cx + s * (Wp / 2 - slot / 2 - 0.5 * pxmm) - 1.6 * pxmm, cy - Hp * 0.36, 3.2 * pxmm, Hp * 0.72); }));
     else { const bb = R.bbox(shape, w, h), ax = F === 'chapa' ? bb.x0 + 1 * pxmm : bb.cx, ay = F === 'chapa' ? cy : bb.y0; base = R.sub(R.union(shape, drawField(w, h, x => { x.beginPath(); x.arc(ax - (F === 'chapa' ? 3 * pxmm : 0), ay, 4.6 * pxmm, 0, 7); x.fill(); })), drawField(w, h, x => { x.beginPath(); x.arc(ax - (F === 'chapa' ? 3.6 * pxmm : 0), ay - (F === 'chapa' ? 0 : 1 * pxmm), 1.9 * pxmm, 0, 7); x.fill(); })); }
-    const num = String(p.tel || '').replace(/\D/g, ''), url = p.qrModo === 'ficha' ? fichaURL(fichaCur().token) : p.qrModo === 'whatsapp' && num ? `https://wa.me/${num}` : p.qrModo === 'llamada' && num ? `tel:+${num}` : '';
+    const num = String(p.tel || '').replace(/\D/g, ''), url = p.qrModo === 'almixid' ? aidURL(p.idCode) : p.qrModo === 'ficha' ? fichaURL(fichaCur().token) : p.qrModo === 'whatsapp' && num ? `https://wa.me/${num}` : p.qrModo === 'llamada' && num ? `tel:+${num}` : '';
     let q = null; if (url) { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; q = qrcode(0, 'L'); q.addData(url); q.make(); }
     const telTxt = p.verTel && num ? '+' + num : '';
     let qs = 0, qx = 0, qy = 0;
@@ -230,6 +232,7 @@ tool({
     if (need) notes.push(`⚠ Los cuadraditos del QR miden ${mod.toFixed(2)} mm y pueden no escanearse impresos: agranda la medalla a ${need} mm${F === 'pulsera' ? ' o usa “Chapita”' : ''}.`);
     else if (q) notes.push(`QR con cuadraditos de ${mod.toFixed(2)} mm: se imprime bien con boquilla 0.4.`);
     if (p.qrModo === 'ficha') notes.push('Publica la ficha con el botón 🌐 antes de imprimir: si no, el QR abre una página vacía.');
+    if (p.qrModo === 'almixid') notes.push(p.idCode ? `Almix ID ${String(p.idCode).toUpperCase()}: incluye su tarjeta de activación en el paquete.` : CUSTOMER ? 'El código y el PIN para activarlo vienen con tu pedido.' : '⚠ Falta el código Almix ID: el QR abre la demo. Toca “🎟 Usar un código nuevo”.');
     notes.push('Usa PETG o TPU y colores con mucho contraste (medalla clara, QR oscuro).');
     return { parts: [part('Medalla', R.geo(base, w, h, pxmm, 0, p.gbase), p.c1), part('Texto y QR', R.geo(top, w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1.5, eps: 0.2 }), p.c2)], note: notes.join(' ') };
   }
@@ -433,9 +436,8 @@ tool({
     P.sel('adorno', 'Ícono (si no lleva QR)', 'estrella', ORN_OPTS.filter(o => o[0] !== 'imagen')),
     P.chk('qr', 'Agregar QR (abre la ficha)', true), P.chk('nfc', 'Agregar chip NFC (abre la misma ficha)', false),
     P.sel('tag', 'Chip NFC (sticker)', '25', [['25', 'Redondo 25 mm (NTAG213/215)'], ['20', 'Redondo 20 mm']], { if: p => p.nfc }),
-    P.area('fNotas', 'Ficha · Mensaje para quien lo encuentre', 'Si me encontrás perdido o encontrás mis cosas, por favor avisá a mi familia.', { if: idOn }),
-    P.area('fContactos', 'Ficha · Familia (uno por renglón: nombre y teléfono)', 'Mamá 5491122334455\nPapá 5491166778899', { if: idOn }),
-    P.note('<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn acc sm" data-ficha="pub">🌐 Publicar o actualizar la ficha</button><button type="button" class="btn ghost sm" data-ficha="ver">👁 Ver ficha</button><button type="button" class="btn ghost sm" data-ficha="nueva">＋ Ficha nueva</button></div><span id="fichaSt"></span>', { if: idOn }),
+    P.text('idCode', 'Código Almix ID', '', { if: idOn }),
+    P.note('<button type="button" class="btn acc sm owner" data-aid="escolar">🎟 Usar un código nuevo</button> El QR y el chip abren almix-id.vercel.app con este código. La familia lo activa con la tarjeta (código y PIN) y carga a quién avisar; el nombre del chico nunca se muestra.', { if: idOn }),
     P.num('ancho', 'Ancho (mm)', 62, 40, 100, 1), P.num('gbase', 'Grosor (mm)', 3.2, 2.4, 6, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1),
     P.hdr('Colores'), P.color('c1', 'Cuerpo', '#3a86ff'), P.color('c3', 'Bolsillo', '#ffd166', { if: p => p.forma === 'mochila' }), P.color('c2', 'Nombre y QR', '#1d1f2b'),
     ...TSP(),
@@ -444,7 +446,7 @@ tool({
     await ensureFont(p.font); await ensureFont('Poppins');
     const F = p.forma, W = p.ancho, H = F === 'mochila' ? W * 1.22 : F === 'chapita' ? W * 0.62 : W * 0.42, mg = 8, pxmm = clamp(Math.sqrt(3e6 / ((W + 2 * mg) * (H + 2 * mg))), 8, 14);
     const w = Math.ceil((W + 2 * mg) * pxmm), h = Math.ceil((H + 2 * mg) * pxmm), x0 = mg * pxmm, y0 = mg * pxmm, Wp = W * pxmm, Hp = H * pxmm, cx = w / 2;
-    let q = null; if (p.qr) { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; q = qrcode(0, 'L'); q.addData(fichaURL(fichaCur().token)); q.make(); }
+    let q = null; if (p.qr) { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; q = qrcode(0, 'L'); q.addData(aidURL(p.idCode)); q.make(); }
     const td = p.nfc ? (F === 'llavero' ? 20 : +p.tag) : 0;
     let shape, hole, pocket = null, qx = 0, qy = 0, qs = 0, chip = null, textBox, ornBox = null;
     if (F === 'mochila') {
@@ -489,8 +491,8 @@ tool({
     if (td) parts[0].chip = true;
     const mod = q ? qs / q.getModuleCount() / pxmm : 0, notes = [];
     if (q) notes.push(mod < 0.8 ? `⚠ Los cuadraditos del QR miden ${mod.toFixed(2)} mm: agranda el ancho a ${Math.ceil(W * 0.8 / mod)} mm para que se escanee bien.` : `QR con cuadraditos de ${mod.toFixed(2)} mm.`);
-    if (idOn(p)) notes.push('Publica la ficha (botón 🌐) antes de imprimir.');
-    if (td) notes.push(`Chip NFC de ${td} mm: pausa la impresión a ${pauseZ.toFixed(2)} mm, mete el sticker en el hueco y sigue. Graba en el chip el enlace de la ficha (👁 Ver ficha) con la app “NFC Tools”.`);
+    if (idOn(p)) notes.push(p.idCode ? `Almix ID ${String(p.idCode).toUpperCase()}: incluye su tarjeta de activación en el paquete.` : CUSTOMER ? 'El código y el PIN para activarlo vienen con tu pedido.' : '⚠ Falta el código Almix ID: el QR abre la demo. Toca “🎟 Usar un código nuevo” antes de descargar.');
+    if (td) notes.push(`Chip NFC de ${td} mm: pausa la impresión a ${pauseZ.toFixed(2)} mm, mete el sticker en el hueco y sigue. Graba en el chip el mismo enlace del QR (${aidURL(p.idCode)}) con la app “NFC Tools”.`);
     return { parts, note: notes.join(' '), html: td ? `<b>Pausa para el chip</b><br>A los <b>${pauseZ.toFixed(2)} mm</b>: mete el sticker NFC y sigue imprimiendo.` : undefined };
   }
 });

@@ -79,6 +79,8 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Kit de identificación: publicar la ficha desde el kit, imprimir las piezas y escanear el QR de la chapita y de la tarjeta.
 - [ ] Kit escolar con QR y/o NFC: el precio sube con cada opción; publicar la ficha y escanear la mochila impresa.
 - [ ] Precio del chip NFC (Cotizador): se suma a las piezas NFC y a los kits.
+- [ ] Almix ID: en Ajustes → 🔗 Almix ID tocar “Conectar este taller” (desde TU navegador, el de siempre), generar códigos, asignar uno a una mochila y a una medalla, imprimir la tarjeta y activarlo en almix-id.vercel.app/panel con el código y el PIN.
+- [ ] Almix ID: escanear la pieza impresa y acercar el celular al chip NFC: abren la página del tag.
 - [ ] Mis fichas (medalla): dar de baja una ficha y comprobar que su QR ya no muestra los datos.
 - [ ] Kit escolar desde el enlace para clientes: el total y el descuento son correctos y el kit entra al carrito.
 - [ ] Kit escolar (dueño): el ZIP trae un 3MF por pieza y se imprimen bien.

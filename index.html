@@ -3454,7 +3454,9 @@ tool({
     P.text('tel', 'Teléfono de un familiar (con código de país)', '5491122334455'), P.chk('verTel', 'Mostrar el teléfono en la medalla', true),
     P.font('font', 'Tipografía', 'Fredoka'),
     P.seg('forma', 'Forma', 'chapa', [['chapa', 'Chapita'], ['medalla', 'Medalla'], ['pulsera', 'Para pulsera']]),
-    P.sel('qrModo', 'El QR abre', 'ficha', [['ficha', 'Ficha con sus datos y botón para avisar a la familia'], ['whatsapp', 'WhatsApp del familiar'], ['llamada', 'Llamada al familiar'], ['ninguno', 'Sin QR']]),
+    P.sel('qrModo', 'El QR abre', 'almixid', [['almixid', 'Almix ID: la familia carga sus datos (recomendado)'], ['ficha', 'Ficha simple con sus datos'], ['whatsapp', 'WhatsApp del familiar'], ['llamada', 'Llamada al familiar'], ['ninguno', 'Sin QR']]),
+    P.text('idCode', 'Código Almix ID', '', { if: p => p.qrModo === 'almixid' }),
+    P.note('<button type="button" class="btn acc sm owner" data-aid="asistencia">🎟 Usar un código nuevo</button> La familia lo activa con la tarjeta (código y PIN) en almix-id.vercel.app y elige qué se muestra.', { if: p => p.qrModo === 'almixid' }),
     P.text('fNombre', 'Ficha · Nombre completo', 'Rosa Martínez', { if: fichaOn }),
     P.area('fNotas', 'Ficha · Qué tiene que saber quien la encuentre', 'Tengo Alzheimer y puedo estar desorientada. Por favor, quedate conmigo y avisá a mi familia.', { if: fichaOn }),
     P.area('fContactos', 'Ficha · Familiares (uno por renglón: nombre y teléfono)', 'Ana (hija) 5491122334455\nJuan (hijo) 5491166778899', { if: fichaOn }),
@@ -3472,7 +3474,7 @@ tool({
     let base;
     if (F === 'pulsera') base = R.sub(shape, drawField(w, h, x => { for (const s of [-1, 1]) x.fillRect(cx + s * (Wp / 2 - slot / 2 - 0.5 * pxmm) - 1.6 * pxmm, cy - Hp * 0.36, 3.2 * pxmm, Hp * 0.72); }));
     else { const bb = R.bbox(shape, w, h), ax = F === 'chapa' ? bb.x0 + 1 * pxmm : bb.cx, ay = F === 'chapa' ? cy : bb.y0; base = R.sub(R.union(shape, drawField(w, h, x => { x.beginPath(); x.arc(ax - (F === 'chapa' ? 3 * pxmm : 0), ay, 4.6 * pxmm, 0, 7); x.fill(); })), drawField(w, h, x => { x.beginPath(); x.arc(ax - (F === 'chapa' ? 3.6 * pxmm : 0), ay - (F === 'chapa' ? 0 : 1 * pxmm), 1.9 * pxmm, 0, 7); x.fill(); })); }
-    const num = String(p.tel || '').replace(/\D/g, ''), url = p.qrModo === 'ficha' ? fichaURL(fichaCur().token) : p.qrModo === 'whatsapp' && num ? `https://wa.me/${num}` : p.qrModo === 'llamada' && num ? `tel:+${num}` : '';
+    const num = String(p.tel || '').replace(/\D/g, ''), url = p.qrModo === 'almixid' ? aidURL(p.idCode) : p.qrModo === 'ficha' ? fichaURL(fichaCur().token) : p.qrModo === 'whatsapp' && num ? `https://wa.me/${num}` : p.qrModo === 'llamada' && num ? `tel:+${num}` : '';
     let q = null; if (url) { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; q = qrcode(0, 'L'); q.addData(url); q.make(); }
     const telTxt = p.verTel && num ? '+' + num : '';
     let qs = 0, qx = 0, qy = 0;
@@ -3496,6 +3498,7 @@ tool({
     if (need) notes.push(`⚠ Los cuadraditos del QR miden ${mod.toFixed(2)} mm y pueden no escanearse impresos: agranda la medalla a ${need} mm${F === 'pulsera' ? ' o usa “Chapita”' : ''}.`);
     else if (q) notes.push(`QR con cuadraditos de ${mod.toFixed(2)} mm: se imprime bien con boquilla 0.4.`);
     if (p.qrModo === 'ficha') notes.push('Publica la ficha con el botón 🌐 antes de imprimir: si no, el QR abre una página vacía.');
+    if (p.qrModo === 'almixid') notes.push(p.idCode ? `Almix ID ${String(p.idCode).toUpperCase()}: incluye su tarjeta de activación en el paquete.` : CUSTOMER ? 'El código y el PIN para activarlo vienen con tu pedido.' : '⚠ Falta el código Almix ID: el QR abre la demo. Toca “🎟 Usar un código nuevo”.');
     notes.push('Usa PETG o TPU y colores con mucho contraste (medalla clara, QR oscuro).');
     return { parts: [part('Medalla', R.geo(base, w, h, pxmm, 0, p.gbase), p.c1), part('Texto y QR', R.geo(top, w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1.5, eps: 0.2 }), p.c2)], note: notes.join(' ') };
   }
@@ -3699,9 +3702,8 @@ tool({
     P.sel('adorno', 'Ícono (si no lleva QR)', 'estrella', ORN_OPTS.filter(o => o[0] !== 'imagen')),
     P.chk('qr', 'Agregar QR (abre la ficha)', true), P.chk('nfc', 'Agregar chip NFC (abre la misma ficha)', false),
     P.sel('tag', 'Chip NFC (sticker)', '25', [['25', 'Redondo 25 mm (NTAG213/215)'], ['20', 'Redondo 20 mm']], { if: p => p.nfc }),
-    P.area('fNotas', 'Ficha · Mensaje para quien lo encuentre', 'Si me encontrás perdido o encontrás mis cosas, por favor avisá a mi familia.', { if: idOn }),
-    P.area('fContactos', 'Ficha · Familia (uno por renglón: nombre y teléfono)', 'Mamá 5491122334455\nPapá 5491166778899', { if: idOn }),
-    P.note('<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn acc sm" data-ficha="pub">🌐 Publicar o actualizar la ficha</button><button type="button" class="btn ghost sm" data-ficha="ver">👁 Ver ficha</button><button type="button" class="btn ghost sm" data-ficha="nueva">＋ Ficha nueva</button></div><span id="fichaSt"></span>', { if: idOn }),
+    P.text('idCode', 'Código Almix ID', '', { if: idOn }),
+    P.note('<button type="button" class="btn acc sm owner" data-aid="escolar">🎟 Usar un código nuevo</button> El QR y el chip abren almix-id.vercel.app con este código. La familia lo activa con la tarjeta (código y PIN) y carga a quién avisar; el nombre del chico nunca se muestra.', { if: idOn }),
     P.num('ancho', 'Ancho (mm)', 62, 40, 100, 1), P.num('gbase', 'Grosor (mm)', 3.2, 2.4, 6, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1),
     P.hdr('Colores'), P.color('c1', 'Cuerpo', '#3a86ff'), P.color('c3', 'Bolsillo', '#ffd166', { if: p => p.forma === 'mochila' }), P.color('c2', 'Nombre y QR', '#1d1f2b'),
     ...TSP(),
@@ -3710,7 +3712,7 @@ tool({
     await ensureFont(p.font); await ensureFont('Poppins');
     const F = p.forma, W = p.ancho, H = F === 'mochila' ? W * 1.22 : F === 'chapita' ? W * 0.62 : W * 0.42, mg = 8, pxmm = clamp(Math.sqrt(3e6 / ((W + 2 * mg) * (H + 2 * mg))), 8, 14);
     const w = Math.ceil((W + 2 * mg) * pxmm), h = Math.ceil((H + 2 * mg) * pxmm), x0 = mg * pxmm, y0 = mg * pxmm, Wp = W * pxmm, Hp = H * pxmm, cx = w / 2;
-    let q = null; if (p.qr) { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; q = qrcode(0, 'L'); q.addData(fichaURL(fichaCur().token)); q.make(); }
+    let q = null; if (p.qr) { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; q = qrcode(0, 'L'); q.addData(aidURL(p.idCode)); q.make(); }
     const td = p.nfc ? (F === 'llavero' ? 20 : +p.tag) : 0;
     let shape, hole, pocket = null, qx = 0, qy = 0, qs = 0, chip = null, textBox, ornBox = null;
     if (F === 'mochila') {
@@ -3755,8 +3757,8 @@ tool({
     if (td) parts[0].chip = true;
     const mod = q ? qs / q.getModuleCount() / pxmm : 0, notes = [];
     if (q) notes.push(mod < 0.8 ? `⚠ Los cuadraditos del QR miden ${mod.toFixed(2)} mm: agranda el ancho a ${Math.ceil(W * 0.8 / mod)} mm para que se escanee bien.` : `QR con cuadraditos de ${mod.toFixed(2)} mm.`);
-    if (idOn(p)) notes.push('Publica la ficha (botón 🌐) antes de imprimir.');
-    if (td) notes.push(`Chip NFC de ${td} mm: pausa la impresión a ${pauseZ.toFixed(2)} mm, mete el sticker en el hueco y sigue. Graba en el chip el enlace de la ficha (👁 Ver ficha) con la app “NFC Tools”.`);
+    if (idOn(p)) notes.push(p.idCode ? `Almix ID ${String(p.idCode).toUpperCase()}: incluye su tarjeta de activación en el paquete.` : CUSTOMER ? 'El código y el PIN para activarlo vienen con tu pedido.' : '⚠ Falta el código Almix ID: el QR abre la demo. Toca “🎟 Usar un código nuevo” antes de descargar.');
+    if (td) notes.push(`Chip NFC de ${td} mm: pausa la impresión a ${pauseZ.toFixed(2)} mm, mete el sticker en el hueco y sigue. Graba en el chip el mismo enlace del QR (${aidURL(p.idCode)}) con la app “NFC Tools”.`);
     return { parts, note: notes.join(' '), html: td ? `<b>Pausa para el chip</b><br>A los <b>${pauseZ.toFixed(2)} mm</b>: mete el sticker NFC y sigue imprimiendo.` : undefined };
   }
 });
@@ -4559,7 +4561,7 @@ $('#bClientLink').addEventListener('click', async () => {
     store.set('clientTools', t); store.set('clientRound', r); store.set('clientMin', min);
     const dq = $('#formBody [name=dq]').value.trim(), dm = $('#formBody [name=dm]').value.trim(), ct = Math.max(0, +$('#formBody [name=ct]').value || 0), kit = $('#formBody [name=kit]').checked;
     store.set('clientDq', dq); store.set('clientDm', dm); store.set('clientCt', ct); store.set('clientKit', kit); const cbx = store.get('contactBtn');
-    const cfg = { b: Settings.brand, wa: Settings.wa, ig: Settings.ig, pr: Settings.printer, d: Settings.density, cur: Settings.currency, q: { fill: Object.assign(quoteDefaults(), store.get('quote') || {}).fill }, k: priceCoef(), dq, dm, ct, kit, gm: store.get('gmailUrl') || '', em: store.get('ownerMail') || '', cb: cbx && cbx.on ? cbx : null, sh: shopForLink(), nc: +store.get('nfcChip') || 0, rv: resenasForLink(), pp: printProfile(), t, r, min, fp: store.get('fixedPrices') || {}, ib, ...(sv.url && sv.url !== SYNC_DEFAULT.url ? { su: sv.url, sk: sv.key } : {}) };
+    const cfg = { b: Settings.brand, wa: Settings.wa, ig: Settings.ig, pr: Settings.printer, d: Settings.density, cur: Settings.currency, q: { fill: Object.assign(quoteDefaults(), store.get('quote') || {}).fill }, k: priceCoef(), dq, dm, ct, kit, gm: store.get('gmailUrl') || '', em: store.get('ownerMail') || '', cb: cbx && cbx.on ? cbx : null, sh: shopForLink(), nc: +store.get('nfcChip') || 0, aid: aidOk(), rv: resenasForLink(), pp: printProfile(), t, r, min, fp: store.get('fixedPrices') || {}, ib, ...(sv.url && sv.url !== SYNC_DEFAULT.url ? { su: sv.url, sk: sv.key } : {}) };
     delete cfg.q.name; const url = location.origin + location.pathname + '?c=' + packJSON(cfg);
     navigator.clipboard.writeText(url).catch(() => { }); store.set('clientUrl', url);
     const d2 = $('#formDlg'); $('#formTitle').textContent = 'Tu enlace para clientes';
@@ -6210,7 +6212,7 @@ async function cartAdd() {
   if (!S.parts.length) return toast('Tu diseño todavía no está listo', true);
   const e = estimate(), unit = clientPrice(e), qty = Math.max(1, Math.round(+$('#cQty').value || 1)), key = batchKey(S.tool);
   let det = key ? String(S.state[key] || '').replace(/\n/g, ' ') : '';
-  if ((S.tool.id === 'medallaid' && S.state.qrModo === 'ficha') || (S.tool.id === 'idescolar' && (S.state.qr || S.state.nfc))) det += ` · ficha ${fichaCur().token}${(store.get('fichaPub') || {})[fichaCur().token] ? '' : ' (sin publicar)'}`;
+  if ((S.tool.id === 'medallaid' && S.state.qrModo === 'ficha') || false) det += ` · ficha ${fichaCur().token}${(store.get('fichaPub') || {})[fichaCur().token] ? '' : ' (sin publicar)'}`;
   const imgF = S.tool.params.find(f => f.t === 'img' && (!f.if || f.if(S.state)) && S.images[S.tool.id + '.' + f.k]), id = uid();
   if (imgF) { const im = S.state[imgF.k]; try { await IDB.set('cartimg:' + id, await resizeImage(im.toDataURL ? im.toDataURL('image/png') : imgToData(im), 1000)); } catch (er) { } }
   const sz = new THREE.Box3().setFromObject(Viewer.group).getSize(new THREE.Vector3()), c = cartGet();
@@ -6503,12 +6505,11 @@ const KITS = {
     name: 'Kit escolar completo', emo: '🎒', title: 'Kit escolar', grad: ['#ffecd2', '#fcb69f'], key: 'kit', who: s => s.nombre,
     desc: 'Arma en un paso etiquetas, banderitas para lápices, regla, llavero, señalador y sello con el mismo nombre, letra y colores. Con precio total y descarga de todo junto.',
     intro: 'Escribe el nombre una vez y elige letra, colores e ícono: armamos todas las piezas iguales. Elige cuántas quieres de cada una.',
-    ficha: s => !!(s.qr || s.nfc),
+    aid: s => !!(s.qr || s.nfc), aidTpl: 'escolar',
     fields: [['nombre', 'Nombre', 'text', 'Valentina'], ['curso', 'Curso o grado <em>opcional, va en las etiquetas</em>', 'text', '3° B'], ['font', 'Tipografía', 'font', 'Fredoka'], ['icono', 'Ícono', 'orn', 'estrella'], ['bg', 'Color de fondo', 'color', '#3a86ff'], ['fg', 'Color de las letras', 'color', '#ffffff'],
       ['qr', '➕ Identificación con QR <em>abre una ficha para avisar a la familia (suma al precio)</em>', 'chk', false], ['nfc', '➕ Chip NFC <em>al acercar un celular abre la misma ficha (suma el chip al precio)</em>', 'chk', false],
       ['idForma', 'Diseño del identificador', 'sel', 'mochila', [['mochila', '🎒 Forma de mochila'], ['chapita', '🪪 Chapita'], ['llavero', '🔑 Llavero']], s => s.qr || s.nfc],
-      ['fNotas', 'Ficha · Mensaje para quien encuentre al chico o sus cosas', 'area', 'Si me encontrás perdido o encontrás mis cosas, por favor avisá a mi familia.', null, s => s.qr || s.nfc],
-      ['fContactos', 'Ficha · Familia <em>uno por renglón: nombre y teléfono con código de país</em>', 'area', 'Mamá 5491122334455\nPapá 5491166778899', null, s => s.qr || s.nfc]],
+      ['idCode', 'Código Almix ID', 'text', '', null, s => s.qr || s.nfc]],
     items: [
       ['etiqueta', 'etiqueta', '🏷️ Etiquetas para cuadernos y loncheras', 6, s => ({ texto: s.nombre + (s.curso ? '\n' + s.curso : ''), font: s.font, adorno: s.icono, c1: s.bg, c2: s.fg })],
       ['lapiz', 'lapiz', '✏️ Banderitas para lápices', 6, s => ({ texto: s.nombre, font: s.font, adorno: 'ninguno', c1: s.bg, c2: s.fg })],
@@ -6516,7 +6517,7 @@ const KITS = {
       ['llavero', 'llavero', '🔑 Llavero para la mochila', 1, s => ({ fuente: 'texto', texto: s.nombre, font: s.font, adorno: s.icono, adPos: 'izquierda', c1: s.fg, c2: s.bg })],
       ['senalador', 'senalador', '🔖 Señalador', 1, s => ({ texto: s.nombre, font: s.font, adorno: s.icono, c1: s.bg, c2: s.fg })],
       ['sello', 'sello', '🖍️ Sello con el nombre', 0, s => ({ fuente: 'texto', texto: s.nombre, font: s.font, adorno: 'ninguno', c1: s.bg, c2: '#ffffff' })],
-      ['ident', 'idescolar', '🎒 Identificador para la mochila', 1, s => ({ forma: s.idForma || 'mochila', nombre: s.nombre, curso: s.curso, font: s.font, adorno: s.icono, qr: !!s.qr, nfc: !!s.nfc, fNotas: s.fNotas, fContactos: s.fContactos, c1: s.bg, c2: s.fg === '#ffffff' ? '#1d1f2b' : s.fg, c3: '#ffd166' }), s => s.qr || s.nfc],
+      ['ident', 'idescolar', '🎒 Identificador para la mochila', 1, s => ({ forma: s.idForma || 'mochila', nombre: s.nombre, curso: s.curso, font: s.font, adorno: s.icono, qr: !!s.qr, nfc: !!s.nfc, idCode: s.idCode, c1: s.bg, c2: s.fg === '#ffffff' ? '#1d1f2b' : s.fg, c3: '#ffd166' }), s => s.qr || s.nfc],
     ],
   },
   nfc: {
@@ -6533,29 +6534,28 @@ const KITS = {
   },
   cuidado: {
     name: 'Kit de identificación para personas que se pueden perder', emo: '🧓', title: 'Kit de identificación', grad: ['#d4fc79', '#1d3557'], key: 'kitCuidado', who: s => s.nombre,
-    desc: 'Chapita, medalla, placa para pulsera y tarjeta para la billetera con los mismos datos y el mismo QR: abre la ficha con un botón para avisar a la familia con la ubicación.',
-    intro: 'Carga los datos una vez: todas las piezas llevan el mismo QR, que abre una sola ficha. Publica la ficha antes de imprimir.',
-    ficha: true,
+    desc: 'Chapita, medalla, placa para pulsera y tarjeta para la billetera con el mismo QR de Almix ID: quien la encuentra avisa a la familia con la ubicación.',
+    intro: 'Carga los datos una vez: todas las piezas llevan el mismo código de Almix ID. La familia lo activa con la tarjeta y carga a quién avisar.',
+    aid: () => true, aidTpl: 'asistencia',
     fields: [['nombre', 'Nombre (en las piezas)', 'text', 'Rosa'], ['linea', 'Frase corta', 'text', 'Si me ves perdida, escaneá'], ['tel', 'Teléfono de un familiar <em>con código de país</em>', 'text', '5491122334455'],
-      ['fNombre', 'Ficha · Nombre completo', 'text', 'Rosa Martínez'], ['fNotas', 'Ficha · Qué tiene que saber quien la encuentre', 'area', 'Tengo Alzheimer y puedo estar desorientada. Por favor, quedate conmigo y avisá a mi familia.'],
-      ['fContactos', 'Ficha · Familiares <em>uno por renglón: nombre y teléfono</em>', 'area', 'Ana (hija) 5491122334455\nJuan (hijo) 5491166778899'], ['fDir', 'Ficha · Barrio o dirección <em>opcional</em>', 'text', ''], ['fMed', 'Ficha · Salud <em>opcional</em>', 'area', ''],
+      ['idCode', 'Código Almix ID', 'text', ''],
       ['font', 'Tipografía', 'font', 'Fredoka'], ['bg', 'Color de las piezas (claro)', 'color', '#ffffff'], ['fg', 'Color del texto y el QR (oscuro)', 'color', '#1d3557']],
     items: [
-      ['chapa', 'medallaid', '🪪 Chapita para llavero o collar', 1, s => ({ ...kitFicha(s), forma: 'chapa', ancho: 56, qrModo: 'ficha' })],
-      ['medalla', 'medallaid', '⭕ Medalla redonda', 0, s => ({ ...kitFicha(s), forma: 'medalla', ancho: 54, qrModo: 'ficha' })],
+      ['chapa', 'medallaid', '🪪 Chapita para llavero o collar', 1, s => ({ ...kitFicha(s), forma: 'chapa', ancho: 56, qrModo: 'almixid' })],
+      ['medalla', 'medallaid', '⭕ Medalla redonda', 0, s => ({ ...kitFicha(s), forma: 'medalla', ancho: 54, qrModo: 'almixid' })],
       ['pulsera', 'medallaid', '⌚ Placa para pulsera (nombre y teléfono)', 1, s => ({ ...kitFicha(s), forma: 'pulsera', ancho: 60, qrModo: 'ninguno' })],
-      ['billetera', 'medallaid', '💳 Tarjeta para la billetera', 1, s => ({ ...kitFicha(s), forma: 'chapa', ancho: 85, qrModo: 'ficha', gbase: 1.6 })],
+      ['billetera', 'medallaid', '💳 Tarjeta para la billetera', 1, s => ({ ...kitFicha(s), forma: 'chapa', ancho: 85, qrModo: 'almixid', gbase: 1.6 })],
     ],
   },
 };
 const kidFicha = s => ({ ...s, fNombre: s.nombre + (s.curso ? ' · ' + s.curso : ''), tel: (fichaContacts(s.fContactos)[0] || {}).t || '', linea: 'Si me encontrás, escaneá', fDir: '', fMed: '' });
-const kitFicha = s => ({ nombre: s.nombre, linea: s.linea, tel: s.tel, verTel: true, font: s.font, fNombre: s.fNombre, fNotas: s.fNotas, fContactos: s.fContactos, fDir: s.fDir, fMed: s.fMed, c1: s.bg, c2: s.fg });
+const kitFicha = s => ({ nombre: s.nombre, linea: s.linea, tel: s.tel, verTel: true, font: s.font, idCode: s.idCode, c1: s.bg, c2: s.fg });
 for (const [id, k] of Object.entries(KITS)) tool({ id: id === 'escolar' ? 'kitescolar' : 'kit' + id, name: k.name, cat: id === 'nfc' ? 'negocio' : id === 'cuidado' ? 'deco' : 'texto', emo: k.emo, grad: k.grad, tags: ['Nuevo', 'Multicolor'], desc: k.desc, link: id === 'escolar' ? 'kit' : 'kit/' + id });
 let KIT = 'escolar';
 const kitDef = () => KITS[KIT];
 function kitState() { const k = kitDef(), st = Object.assign(Object.fromEntries(k.fields.map(f => [f[0], f[3]])), store.get(k.key) || {}); st.qty = Object.assign(Object.fromEntries(k.items.map(i => [i[0], i[3]])), st.qty || {}); return st; }
 const kitItems = s => kitDef().items.filter(i => !i[5] || i[5](s));
-const kitHasFicha = s => { const f = kitDef().ficha; return typeof f === 'function' ? f(s) : !!f; };
+const kitHasFicha = s => { const f = kitDef().aid; return typeof f === 'function' ? f(s) : !!f; };
 function kitItemState(key, s) { const it = kitDef().items.find(i => i[0] === key), t = TOOLS.find(x => x.id === it[1]); return Object.assign(defaults(t), it[4](s)); }
 /* Precio de una pieza ya construida, con la misma fórmula del visor */
 function priceForParts(t, parts) {
@@ -6587,26 +6587,22 @@ function renderKit(id = 'escolar') {
   const others = Object.entries(KITS).filter(([x]) => x !== KIT).map(([x, o]) => `<a class="btn ghost sm" href="#/kit${x === 'escolar' ? '' : '/' + x}">${o.emo} ${o.title}</a>`).join('');
   el.innerHTML = `<div class="hero"><div><h1>${k.emo} ${k.title}</h1><p>${k.intro}</p><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${others}</div></div>${CUSTOMER ? '<a class="btn ghost" href="#/">← Volver</a>' : ''}</div>
     <div class="kitgrid"><div class="box"><div class="kitf">${k.fields.map(f => kitField(f, s)).join('')}</div>
-      ${kitHasFicha(s) ? `<div class="box" style="margin:8px 0;padding:10px;background:#f6f7fb"><b>🌐 Ficha online</b><p class="note" style="margin:4px 0">Todas las piezas con QR abren esta ficha. Quien la escanee ve estos datos.</p><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn acc sm" data-kfi="pub">🌐 Publicar o actualizar</button><button type="button" class="btn ghost sm" data-kfi="ver">👁 Ver ficha</button><button type="button" class="btn ghost sm" data-kfi="nueva">＋ Ficha nueva</button></div><div id="kfSt" class="note" style="margin-top:4px"></div>${KIT === 'escolar' && s.nfc ? `<p class="note" style="margin:6px 0 0">📶 Graba en el chip NFC este enlace: <code style="user-select:all">${esc(fichaURL(fichaCur().token))}</code></p>` : ''}</div>` : ''}
+      ${kitHasFicha(s) ? `<div class="box" style="margin:8px 0;padding:10px;background:#f6f7fb"><b>🔗 Almix ID</b><p class="note" style="margin:4px 0">Todas las piezas con QR o NFC abren <b>${esc(aidURL(s.idCode))}</b>. La familia lo activa con la tarjeta (código y PIN) y carga a quién avisar.</p>${CUSTOMER ? '<p class="note" style="margin:0">El código y la tarjeta de activación vienen con tu pedido.</p>' : `<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn acc sm" data-kaid="new">🎟 Usar un código nuevo</button><a class="btn ghost sm" target="_blank" href="${esc(aidURL(s.idCode))}">👁 Ver</a></div>${s.idCode ? '' : '<p class="note" style="margin:4px 0 0;color:#e63946"><b>Falta el código: el QR abre la demo.</b></p>'}`}</div>` : ''}
       <div class="hdr">Qué lleva el kit</div>
       ${kitItems(s).map(i => `<div class="kitrow"><span style="flex:1">${i[2]}</span><input type="number" min="0" max="100" data-kq="${i[0]}" value="${+s.qty[i[0]] || 0}"><button type="button" class="ibtn" data-kv="${i[0]}" title="Ver y retocar esta pieza">👁</button><b data-kp="${i[0]}" style="min-width:92px;text-align:right">…</b></div>`).join('')}
     </div><div class="box" id="kitSum"><p class="note">Calculando precios…</p></div></div>`;
   const save = e => { const st = kitState(); el.querySelectorAll('[data-kf]').forEach(i => st[i.dataset.kf] = i.type === 'checkbox' ? i.checked : i.value); if (e && e.target && e.target.type === 'checkbox') { store.set(k.key, st); return renderKit(KIT); } el.querySelectorAll('[data-kq]').forEach(i => st.qty[i.dataset.kq] = Math.max(0, Math.round(+i.value || 0))); store.set(k.key, st); clearTimeout(kitTimer); kitTimer = setTimeout(kitRefresh, 700); kitFichaSt(); };
   el.querySelectorAll('input,select,textarea').forEach(i => i.addEventListener(i.type === 'checkbox' ? 'change' : 'input', save));
   el.querySelectorAll('[data-kv]').forEach(b => b.onclick = () => { const it = k.items.find(x => x[0] === b.dataset.kv); window.open(location.origin + location.pathname + location.search + '#/d/' + it[1] + '/' + packJSON(kitItemState(b.dataset.kv, kitState())), '_blank'); });
-  el.querySelectorAll('[data-kfi]').forEach(b => b.onclick = async () => {
-    const a = b.dataset.kfi;
-    if (a === 'ver') return window.open(fichaURL(fichaCur().token), '_blank');
-    if (a === 'nueva') { if (!confirm('¿Empezar una ficha nueva? El QR de las piezas cambia.')) return; store.set('fichaCur', null); fichaCur(); kitRefresh(); kitFichaSt(); return; }
-    b.disabled = true; try { await fichaPublish(KIT === 'escolar' ? kidFicha(kitState()) : kitState()); toast('Ficha publicada ✔'); } catch (e) { toast(e.message, true); } finally { b.disabled = false; kitFichaSt(); }
+  el.querySelectorAll('[data-kaid]').forEach(b => b.onclick = () => {
+    if (!aidOk()) return toast('Primero conecta el taller en Ajustes → 🔗 Almix ID', true);
+    const tpl = kitDef().aidTpl, c = aidNext(tpl); if (!c) return toast(`No quedan códigos ${tpl} libres: genera más en Ajustes → 🔗 Almix ID`, true);
+    const x = aidCodes(), it = x.find(y => y.code === c); if (it) { it.para = k.who(kitState()) || ''; store.set('almixIds', x); }
+    const st = kitState(); st.idCode = c; store.set(k.key, st); toast('Código ' + c + ' asignado ✔'); renderKit(KIT);
   });
-  kitFichaSt(); kitRefresh();
+  kitRefresh();
 }
-async function kitFichaSt() {
-  const el = $('#kfSt'); if (!el || !kitHasFicha(kitState())) return; const c = fichaCur(), pub = (store.get('fichaPub') || {})[c.token];
-  if (!pub) { el.innerHTML = '<b style="color:#e63946">Ficha sin publicar: publícala antes de imprimir.</b>'; return; }
-  const d = await fichaData(KIT === 'escolar' ? kidFicha(kitState()) : kitState()); el.innerHTML = pub === JSON.stringify({ ...d, foto: !!d.foto }) ? '<b style="color:#2a9d8f">✔ Ficha publicada y al día.</b>' : '<b style="color:#e9a23b">Hay cambios sin publicar.</b>';
-}
+function kitFichaSt() { }
 async function kitRefresh() {
   const sum = $('#kitSum'); if (!sum) return; sum.innerHTML = '<p class="note">Calculando precios…</p>';
   const list = await kitCompute(); if (!list || !$('#kitSum')) return; const k = kitDef(), s = kitState(), who = k.who(s) || k.title;
@@ -6616,19 +6612,18 @@ async function kitRefresh() {
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${CUSTOMER ? '<button type="button" class="btn acc" id="kAdd">🛒 Agregar el kit al carrito</button>' : '<button type="button" class="btn acc" id="kZip">⬇ Descargar kit (3MF)</button><button type="button" class="btn ghost" id="kOrd">📋 Crear pedido</button>'}</div>
     <p class="note">Toca 👁 para ver o retocar una pieza por separado.${CUSTOMER ? '' : ' El ZIP trae un 3MF por pieza con sus colores y la configuración recomendada; imprime la cantidad indicada en el nombre.'}${list.some(r => ['nfc', 'nfcstand'].includes(r.tool)) ? ` Necesitas un sticker NFC (NTAG213/215) por pieza${nfcChip() ? `; el precio ya incluye ${money(nfcChip())} por chip` : ''}.` : ''}</p>`;
   if (CUSTOMER) $('#kAdd').onclick = () => {
-    if (kitHasFicha(s) && !(store.get('fichaPub') || {})[fichaCur().token]) return toast('Primero publica la ficha (botón 🌐) para que el QR funcione', true);
-    const c = cartGet(); for (const r of list) c.items.push({ id: uid(), tool: r.tool, name: r.t.name, emo: r.t.emo, det: `${who} (${k.title.toLowerCase()})${kitHasFicha(s) ? ' · ficha ' + fichaCur().token : ''} · ${r.label.replace(/^\S+\s/, '')}`, qty: r.q, unit: r.unit, thumb: null, diseno: location.origin + location.pathname + '#/d/' + r.tool + '/' + packJSON(r.st), medidas: '', img: false });
+    const c = cartGet(); for (const r of list) c.items.push({ id: uid(), tool: r.tool, name: r.t.name, emo: r.t.emo, det: `${who} (${k.title.toLowerCase()})${kitHasFicha(s) ? ' · Almix ID ' + (s.idCode || 'a asignar') : ''} · ${r.label.replace(/^\S+\s/, '')}`, qty: r.q, unit: r.unit, thumb: null, diseno: location.origin + location.pathname + '#/d/' + r.tool + '/' + packJSON(r.st), medidas: '', img: false });
     if (c.items.length === list.length && cartMins()) c.exp = Date.now() + cartMins() * 60000; cartSave(c); toast('Kit agregado al carrito 🛒'); openCart();
   };
   else {
     $('#kZip').onclick = async () => {
-      if (kitHasFicha(s) && !(store.get('fichaPub') || {})[fichaCur().token] && !confirm('La ficha todavía no está publicada: el QR va a abrir una página vacía. ¿Descargar igual?')) return;
+      if (kitHasFicha(s) && !s.idCode && !confirm('Falta el código Almix ID: el QR va a abrir la demo. ¿Descargar igual?')) return;
       const files = {}; toast('Generando el kit…');
       try { for (const r of list) { await nextFrame(); const parts = await buildFor(r.t, r.st), cfg = printCfg(r.tool, r.st); files[`${slug(who)}_${r.id}_x${r.q}.3mf`] = threeMF(parts, slotsFor(parts), `${r.t.name} · ${who}`, cfg); }
         download(new Blob([zipSync(files, { level: 6 })], { type: 'application/zip' }), `${slug(k.title)}_${slug(who)}.zip`); toast('Kit listo ✔'); }
       catch (e) { toast('No se pudo generar el kit: ' + e.message, true); }
     };
-    $('#kOrd').onclick = () => { const o = store.get('orders') || []; o.push({ id: uid(), creado: today(), cliente: '', contacto: '', producto: `${k.title} · ${who}: ` + list.map(r => `${r.q} ${r.label.replace(/^\S+\s/, '').toLowerCase()}`).join(', '), cant: 1, precio: Math.round(sub), sena: 0, estado: 'pendiente', entrega: '', notas: kitHasFicha(s) ? 'Ficha ' + fichaCur().token + (KIT === 'escolar' && s.nfc ? ' · grabar en el chip: ' + fichaURL(fichaCur().token) : '') : '' }); if (saveList('orders', o)) { toast('Pedido creado: completa el cliente en Pedidos ✔'); location.hash = '#/orders'; } };
+    $('#kOrd').onclick = () => { const o = store.get('orders') || []; o.push({ id: uid(), creado: today(), cliente: '', contacto: '', producto: `${k.title} · ${who}: ` + list.map(r => `${r.q} ${r.label.replace(/^\S+\s/, '').toLowerCase()}`).join(', '), cant: 1, precio: Math.round(sub), sena: 0, estado: 'pendiente', entrega: '', notas: kitHasFicha(s) ? 'Almix ID ' + (s.idCode || 'a asignar') + (s.idCode ? ' · grabar en el chip: ' + aidURL(s.idCode) + ' · incluir la tarjeta de activación' : '') : '' }); if (saveList('orders', o)) { toast('Pedido creado: completa el cliente en Pedidos ✔'); location.hash = '#/orders'; } };
   }
 }
 
@@ -7029,6 +7024,59 @@ renderQuote = function () {
     <div class="fld" style="max-width:260px"><label class="l">Precio por chip <em>${esc(Settings.currency)}</em></label><input type="number" id="nfcChipIn" min="0" step="any" value="${+(store.get('nfcChip') || 0)}"></div></div>`);
   $('#nfcChipIn').onchange = e => { store.set('nfcChip', Math.max(0, +e.target.value || 0)); toast('Precio del chip guardado ✔ Vuelve a crear tu enlace para clientes para que lo incluya.'); };
 };
+
+/* ============================== ALMIX ID (almix-id.vercel.app) ============================== */
+/* Cada pieza con QR o NFC lleva un código de Almix ID. La familia lo activa con el código y el PIN de la tarjeta
+   que va en el paquete, y carga sus datos en su panel. El taller genera los códigos y ve si ya los activaron. */
+const AID = 'https://almix-id.vercel.app';
+const aidURL = code => AID + '/t/' + (String(code || '').trim().toUpperCase() || 'DEMOESCOLAR');
+const aidCodes = () => store.get('almixIds') || [];
+const aidOk = () => !!store.get('almixIdOk');
+const AID_TPL = { escolar: '🎒 Escolar', asistencia: '🧓 Asistencia' };
+function aidNext(tpl) {
+  const l = aidCodes(), c = l.find(x => x.template === tpl && !x.usado); if (!c) return null;
+  c.usado = today(); store.set('almixIds', l); return c.code;
+}
+async function aidMint(tpl, n) {
+  const r = await inboxCall('almix_id_mint', { p_secret: ensureSyncCode(), p_template: tpl, p_n: n }); if (!Array.isArray(r)) throw new Error('No se pudieron generar');
+  store.set('almixIds', [...r.map(x => ({ ...x, creado: today(), usado: '', impreso: false })), ...aidCodes()]); return r;
+}
+/* Tarjetas de activación para imprimir (van dentro del paquete) */
+function aidCards(list) {
+  const card = c => `<div class="c"><div class="h"><b>Almix ID</b><span>${AID_TPL[c.template] || ''}</span></div><div class="g"><img src="${qrData(AID + '/panel', 3)}"><div><p>Activá tu identificador en<br><b>almix-id.vercel.app/panel</b></p><p class="k">Código <b>${esc(c.code)}</b></p><p class="k">PIN <b>${esc(c.pin)}</b></p></div></div><p class="s">Guardá esta tarjeta. Cargás a quién avisar y lo cambiás cuando quieras. Hecho por ${esc(Settings.brand)}.</p></div>`;
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Tarjetas Almix ID</title><style>@page{size:A4;margin:10mm}body{font-family:system-ui,sans-serif;margin:0}
+  .c{width:85mm;height:54mm;box-sizing:border-box;border:0.3mm dashed #bbb;border-radius:3mm;padding:4mm;display:inline-block;margin:1.5mm;vertical-align:top;position:relative;page-break-inside:avoid}
+  .h{display:flex;justify-content:space-between;font-size:4mm;color:#1d3557}.g{display:flex;gap:3mm;align-items:center;margin-top:2mm}.g img{width:20mm;height:20mm;image-rendering:pixelated}
+  .g p{margin:0 0 1.2mm;font-size:2.8mm;line-height:1.3}.k{font-size:3.6mm!important}.k b{font-family:monospace;font-size:4.4mm;letter-spacing:.4mm}.s{font-size:2.3mm;color:#6b7080;margin:2mm 0 0}</style></head><body>${list.map(card).join('')}<script>setTimeout(()=>print(),400)<\/script></body></html>`;
+}
+async function openAlmixId() {
+  const d = $('#formDlg'); $('#formTitle').textContent = '🔗 Almix ID';
+  const l = aidCodes(), libres = t => l.filter(x => x.template === t && !x.usado).length;
+  $('#formBody').innerHTML = `<p class="note">Conecta el taller con <a href="${AID}" target="_blank" rel="noopener">almix-id.vercel.app</a>: los QR y chips NFC de tus identificadores (mochila, medallas, kits) abren esa página, y la familia carga sus datos con el código y el PIN de la tarjeta de activación.</p>
+    ${aidOk() ? '<p><b style="color:#2a9d8f">✔ Este taller está conectado.</b></p>' : '<div class="box" style="padding:10px"><p style="margin-top:0">Para generar códigos, primero conecta este taller (solo se puede conectar uno).</p><button type="button" class="btn acc" id="aidCon">🔗 Conectar este taller</button></div>'}
+    ${aidOk() ? `<div class="two"><div class="fld"><label class="l">Tipo</label><select id="aidT"><option value="escolar">🎒 Escolar (mochilas, kits escolares)</option><option value="asistencia">🧓 Asistencia (medallas, pulseras)</option></select></div><div class="fld"><label class="l">Cantidad</label><input type="number" id="aidN" min="1" max="100" value="10"></div></div>
+      <button type="button" class="btn acc" id="aidGen">＋ Generar códigos</button>
+      <p class="note">Libres: escolar ${libres('escolar')} · asistencia ${libres('asistencia')}. Cuando usas “🎟 Usar un código nuevo” en una pieza, se toma el siguiente libre.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button type="button" class="btn ghost sm" id="aidPrint">🖨 Imprimir tarjetas de los códigos usados sin imprimir</button><button type="button" class="btn ghost sm" id="aidSt">↻ Ver cuáles activaron</button></div>
+      <div id="aidList">${l.slice(0, 80).map(c => `<div class="agrow" style="cursor:default"><span><b style="font-family:monospace">${esc(c.code)}</b> · ${AID_TPL[c.template]}${c.usado ? ` · usado ${esc(c.para || '')}` : ' · libre'}${c.impreso ? ' · 🖨' : ''}</span><small data-ast="${esc(c.code)}"><a href="${esc(aidURL(c.code))}" target="_blank">ver</a> · <a href="#" data-acard="${esc(c.code)}">tarjeta</a></small></div>`).join('') || '<p class="note">Todavía no generaste códigos.</p>'}</div>` : ''}`;
+  if ($('#aidCon')) $('#aidCon').onclick = async () => { try { const r = await inboxCall('almix_id_connect', { p_secret: ensureSyncCode() }); if (!r || !r.ok) throw new Error(r?.error || 'No se pudo conectar'); store.set('almixIdOk', true); toast('Taller conectado con Almix ID ✔'); openAlmixId(); } catch (e) { toast(e.message, true); } };
+  if ($('#aidGen')) $('#aidGen').onclick = async () => { const n = Math.max(1, Math.min(100, Math.round(+$('#aidN').value || 1))); $('#aidGen').disabled = true; try { await aidMint($('#aidT').value, n); toast(`${n} código${n > 1 ? 's' : ''} generado${n > 1 ? 's' : ''} ✔`); openAlmixId(); } catch (e) { toast(e.message, true); $('#aidGen').disabled = false; } };
+  if ($('#aidPrint')) $('#aidPrint').onclick = () => { const x = aidCodes(), sel = x.filter(c => c.usado && !c.impreso); if (!sel.length) return toast('No hay códigos usados sin imprimir', true); const w = window.open(URL.createObjectURL(new Blob([aidCards(sel)], { type: 'text/html' })), '_blank'); if (!w) return toast('Permite las ventanas emergentes', true); sel.forEach(c => c.impreso = true); store.set('almixIds', x); };
+  $('#formBody').querySelectorAll('[data-acard]').forEach(a => a.onclick = e => { e.preventDefault(); const c = aidCodes().find(x => x.code === a.dataset.acard); if (c) window.open(URL.createObjectURL(new Blob([aidCards([c])], { type: 'text/html' })), '_blank'); });
+  if ($('#aidSt')) $('#aidSt').onclick = async () => { try { const r = await inboxCall('almix_id_status', { p_secret: ensureSyncCode(), p_codes: aidCodes().map(c => c.code).slice(0, 500) }); for (const s of r || []) { const el = $('#formBody').querySelector(`[data-ast="${s.code}"]`); if (el) el.insertAdjacentHTML('afterbegin', s.perfil ? '<b style="color:#2a9d8f">✔ activado</b> · ' : s.activado ? '<b style="color:#e9a23b">activado, sin datos</b> · ' : 'sin activar · '); } } catch (e) { toast(e.message, true); } };
+  d.querySelector('.df').classList.add('hidden'); d.returnValue = ''; d.onclose = () => d.querySelector('.df').classList.remove('hidden'); if (!d.open) d.showModal();
+}
+$('#bShop').insertAdjacentHTML('afterend', '<button type="button" class="btn ghost sm" id="bAid">🔗 Almix ID</button>');
+$('#bAid').addEventListener('click', openAlmixId);
+/* “🎟 Usar un código nuevo” dentro de una herramienta */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-aid]'); if (!b || !S.tool) return; e.preventDefault();
+  if (CUSTOMER) return toast('El código y el PIN para activarlo vienen con tu pedido.');
+  if (!aidOk()) return toast('Primero conecta el taller en Ajustes → 🔗 Almix ID', true);
+  const c = aidNext(b.dataset.aid); if (!c) return toast(`No quedan códigos ${b.dataset.aid} libres: genera más en Ajustes → 🔗 Almix ID`, true);
+  const x = aidCodes(), it = x.find(y => y.code === c); if (it) { it.para = S.state.nombre || ''; store.set('almixIds', x); }
+  setParam(S.tool.params.findIndex(f => f.k === 'idCode'), c, true); renderParams(); rebuild(true); toast('Código ' + c + ' asignado ✔ Imprime su tarjeta de activación desde 🔗 Almix ID.');
+});
 /* ============================== INICIO ============================== */
 for (const t of TOOLS) { const v = I18N_TOOLS[t.id]; if (v) { I18N_DICT[t.name] = [v[0], v[2]]; I18N_DICT[t.desc] = [v[1], v[3]]; } }
 applyBrand(); fillPrinterSelects(); renderLoadedSwatches(); applyTheme(); $('#langSel').value = Settings.lang || 'es'; route(); if (!store.get('tourDone') && !CUSTOMER) setTimeout(() => openTour(0), 900); if (Settings.lang && Settings.lang !== 'es') translateAll();
