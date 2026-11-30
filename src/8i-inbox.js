@@ -7,7 +7,7 @@ function ensureSyncCode() { const s = sync(); if (s.code && s.code.length >= 24)
 async function inboxCall(fn, body, url, key) {
   const s = sync(), U = url || s.url || SYNC_DEFAULT.url, K = key || s.key || SYNC_DEFAULT.key;
   const r = await fetch(U.replace(/\/$/, '') + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: K, Authorization: 'Bearer ' + K, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  if (!r.ok) { let m = r.status; try { m = (await r.json()).message || m; } catch (e) { } throw new Error('Buzón: ' + m); } return r.json();
+  if (!r.ok) { let m = r.status; try { m = (await r.json()).message || m; } catch (e) { } throw new Error('Buzón: ' + m); } const t = await r.text(); return t ? JSON.parse(t) : null;
 }
 /* ---- Cliente ---- */
 async function clientInfo() {
@@ -24,7 +24,7 @@ async function sendToInbox(info) {
   await inboxCall('almix_inbox_send', { p_inbox: CUSTOMER.ib, p_data: data }, CUSTOMER.su, CUSTOMER.sk); return true;
 }
 /* ---- Dueño ---- */
-async function inboxList() { const code = sync().code; if (!code) return []; return inboxCall('almix_inbox_list', { p_secret: code }); }
+async function inboxList() { const code = sync().code; if (!code) return []; return (await inboxCall('almix_inbox_list', { p_secret: code })) || []; }
 async function refreshInboxBadge() { const b = $('#oInbox'); if (!b) return; try { const l = await inboxList(); b.textContent = `📥 Pedidos online${l.length ? ' (' + l.length + ')' : ''}`; b.classList.toggle('acc', l.length > 0); b.classList.toggle('ghost', !l.length); } catch (e) { b.textContent = '📥 Pedidos online'; } }
 async function openInbox() {
   const d = $('#formDlg'); $('#formTitle').textContent = 'Pedidos online'; $('#formBody').innerHTML = '<p class="note">Cargando…</p>'; d.returnValue = ''; d.onclose = null; d.showModal();

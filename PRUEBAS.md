@@ -40,3 +40,10 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Tienda descargada: el carrito arma el pedido por WhatsApp.
 - [ ] Stickers con imagen propia de fondo y varios diseños: colores y recorte correctos impresos.
 - [ ] Stickers: la hoja A4 imprime al tamaño correcto en papel adhesivo (medir un sticker con regla).
+- [ ] Seguimiento (📦 en Pedidos): el cliente abre el enlace en su celular y ve el estado; al cambiarlo, se actualiza.
+- [ ] Caja: anotar un gasto real y revisar que la ganancia neta del mes sea correcta.
+- [ ] Clientes: los mensajes 💬 🎁 💲 abren WhatsApp con el texto correcto.
+
+## Herramientas nuevas
+- [ ] Posavasos en PETG con hueco para corcho: el corcho entra justo y el vaso caliente no lo deforma.
+- [ ] Señalador de 1.8 mm: queda flexible y la borla pasa por el agujero.

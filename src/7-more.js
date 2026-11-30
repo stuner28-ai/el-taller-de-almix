@@ -204,6 +204,10 @@ $('#btnTheme').addEventListener('click', () => { store.set('theme', document.bod
 
 /* ============================== IDIOMAS (ES / EN / PT) ============================== */
 const I18N_TOOLS = {
+  posavasos: ['Custom coasters', 'Coasters with text, ornament or logo, raised rim, background pattern and a recess underneath for cork or rubber.', 'Porta-copos personalizados', 'Porta-copos com texto, enfeite ou logo, borda elevada, padrão de fundo e encaixe para cortiça.'],
+  senalador: ['Bookmarks', 'Bookmarks with a name or quote, ornament, ribbon tips and a hole for a tassel. Great as souvenirs.', 'Marcadores de livro', 'Marcadores com nome ou frase, enfeite, pontas de fita e furo para cordão. Ótimos como lembrancinha.'],
+  finanzas: ['Cash and expenses', 'Log your expenses and see the real net profit of the month.', 'Caixa e despesas', 'Anote suas despesas e veja o lucro líquido do mês.'],
+  clientes: ['Customers', 'Your customer list built from orders: totals, balances, notes and WhatsApp messages.', 'Clientes', 'Sua lista de clientes montada com os pedidos: totais, saldos, notas e mensagens no WhatsApp.'],
   trofeo: ['Custom trophies', 'Trophy with stepped base, column and cup, star or ornament on top, and a front plate.', 'Troféus personalizados', 'Troféu com base escalonada, coluna e taça, estrela ou enfeite, e placa na frente.'],
   soporte: ['Phone or tablet stand', 'Custom tilted stand sized to your device, with cable gap and front name.', 'Suporte para celular ou tablet', 'Suporte inclinado sob medida, com espaço para cabo e nome.'],
   neon: ['LED light sign', 'Channel letters with walls and diffuser cap for an LED strip inside.', 'Letreiro com luz LED', 'Letras tipo canal com paredes e tampa difusora para fita LED.'],
