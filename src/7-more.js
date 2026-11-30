@@ -254,7 +254,7 @@ const I18N_TOOLS = {
   croma: ['Color canvas', 'Filament painting by layers: change color at set heights and light creates the tones.', 'Tela de cor', 'Pintura com filamento por camadas: troque a cor em certas alturas.'],
   qr: ['QR code plate', 'QR for your Instagram, WhatsApp, WiFi or menu, with text and optional keyring hole.', 'Placa com QR', 'QR para Instagram, WhatsApp, WiFi ou cardápio, com texto e furo opcional.'],
   bento: ['Bento organizer tray', 'Parametric tray for drawers and desks. Split each row as you like.', 'Bandeja organizadora Bento', 'Bandeja paramétrica para gavetas e mesas.'],
-  caja: ['Box with lid', 'Custom box with snug lid and inlaid text on top.', 'Caixa com tampa', 'Caixa sob medida com tampa de encaixe e texto embutido.'],
+  caja: ['Box with lid', 'Custom box with snap, outer, sliding or magnetic lid, custom compartments and inlaid text.', 'Caixa com tampa', 'Caixa sob medida com tampa de encaixe, externa, deslizante ou com ímãs, divisórias e texto embutido.'],
   hexorg: ['Desk organizer', 'Honeycomb hexagon cups for pens, brushes and tools.', 'Organizador de mesa', 'Copos hexagonais em colmeia para canetas e ferramentas.'],
   jarron: ['Make your vase', 'Parametric vase with twist, waves and sides. Perfect for vase mode.', 'Faça seu vaso', 'Vaso paramétrico com torção, ondas e lados.'],
   marco: ['Photo frame', 'Custom frame (incl. Polaroid and trading cards) with top slot and text.', 'Porta-retrato', 'Moldura sob medida (inclui Polaroid e cartas) com fenda superior e texto.'],

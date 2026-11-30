@@ -589,18 +589,61 @@ tool({
 });
 
 /* ---------- CAJA CON TAPA ---------- */
+/* Tapas: encaje (labio interior), exterior (tipo caja de zapatos), deslizante (corre por ranuras), con imanes, o sin tapa.
+   Compartimientos: cuadrícula, solo a lo ancho, solo a lo largo, medidas distintas (proporciones) o filas con distinta cantidad. */
+const numList = s => String(s || '').split(/[,;\s]+/).map(Number).filter(v => v > 0).slice(0, 12);
+function boxDividers(p, x0, x1, y0, y1, z0, z1, t) {
+  const m = new Mesher(), W = x1 - x0, D = y1 - y0, h = t / 2, cuts = l => { const s = l.reduce((a, b) => a + b, 0); let acc = 0; return l.slice(0, -1).map(v => (acc += v) / s); };
+  const vx = f => { const x = x0 + f * W; m.box(x - h, y0 - 0.1, z0, x + h, y1 + 0.1, z1); }, hy = (f, a = x0, b = x1) => { const y = y0 + f * D; m.box(a - 0.1, y - h, z0, b + 0.1, y + h, z1); };
+  const eq = n => Array.from({ length: Math.max(1, Math.round(n || 1)) }, () => 1);
+  if (p.comp === 'ninguno') return null;
+  if (p.comp === 'ancho') cuts(eq(p.divX)).forEach(f => vx(f));
+  else if (p.comp === 'largo') cuts(eq(p.divY)).forEach(f => hy(f));
+  else if (p.comp === 'prop') { const cx = numList(p.propX), cy = numList(p.propY); cuts(cx.length ? cx : [1]).forEach(f => vx(f)); cuts(cy.length ? cy : [1]).forEach(f => hy(f)); }
+  else if (p.comp === 'filas') {
+    const rows = numList(p.filasCols).map(Math.round); if (!rows.length) return null; const rh = D / rows.length;
+    rows.forEach((c, k) => { const yA = y1 - k * rh, yB = yA - rh; if (k) m.box(x0 - 0.1, yA - h, z0, x1 + 0.1, yA + h, z1); for (let i = 1; i < Math.min(c, 20); i++) { const x = x0 + i * W / c; m.box(x - h, yB - 0.1, z0, x + h, yA + 0.1, z1); } });
+  } else { cuts(eq(p.divX)).forEach(f => vx(f)); cuts(eq(p.divY)).forEach(f => hy(f)); }
+  return m.empty ? null : m.geo();
+}
+/* Placa de tapa (se imprime boca abajo) con texto incrustado opcional y huecos para imanes en la cara de abajo */
+async function boxLidPlate(p, W, D, mkShape, mask, lt, holes = [], hm = 0) {
+  const geos = [], ink = 0.6; let txt = null, z = 0;
+  if (p.texto.trim()) {
+    await ensureFont(p.font);
+    const pxmm = clamp(Math.sqrt(2.5e6 / (W * D)), 4, 10), cw = Math.ceil(W * pxmm), ch = Math.ceil(D * pxmm);
+    const [cp, xp] = R.canvas(cw, ch); xp.fillStyle = '#fff'; mask(xp, pxmm, cw, ch);
+    const [ct, xt] = R.canvas(cw, ch); xt.setTransform(-1, 0, 0, 1, cw, 0); drawText(xt, p.texto, p.font, p.tam * pxmm, cw / 2, ch / 2);
+    const fP = R.field(xp), fT = R.inter(R.field(xt), fP), g1 = R.geo(R.sub(fP, fT), cw, ch, pxmm, 0, ink), g2 = R.geo(fT, cw, ch, pxmm, 0, ink);
+    for (const g of [g1, g2]) g && g.translate(-cw / 2 / pxmm, -ch / 2 / pxmm, 0);
+    geos.push(g1); txt = g2; z = ink;
+  }
+  if (holes.length && hm > 0) {
+    geos.push(extrude([mkShape()], z, lt - hm - z, 16));
+    const s = mkShape(); for (const [x, y, r] of holes) s.holes.push(circleShape(x, y, r, true)); geos.push(extrude([s], lt - hm, hm, 16));
+  } else geos.push(extrude([mkShape()], z, lt - z, 16));
+  return { lid: merge(geos.filter(Boolean)), txt };
+}
 tool({
   id: 'caja', name: 'Caja con tapa', cat: 'org', emo: '📦', grad: ['#e6c9a8', '#a0703a'], tags: ['Multicolor'],
-  desc: 'Caja a medida con tapa de encaje y texto incrustado en la tapa.',
+  desc: 'Caja a medida con tapa de encaje, exterior, deslizante o con imanes, compartimientos a lo ancho, a lo largo o a medida, y texto incrustado en la tapa.',
   params: [
     P.num('ancho', 'Ancho interior (mm)', 80, 20, 300, 1),
     P.num('fondo', 'Fondo interior (mm)', 60, 20, 300, 1),
     P.num('alto', 'Alto interior (mm)', 40, 8, 200, 1),
     P.num('pared', 'Pared (mm)', 2, 1, 5, 0.1),
-    P.num('radio', 'Radio esquinas (mm)', 5, 0, 30, 0.5),
-    P.num('hol', 'Holgura de la tapa (mm)', 0.25, 0.05, 0.8, 0.05),
-    P.num('labio', 'Alto del labio de la tapa (mm)', 5, 2, 15, 0.5),
-    P.num('divX', 'Divisiones a lo ancho', 1, 1, 8, 1), P.num('divY', 'Divisiones a lo largo', 1, 1, 8, 1),
+    P.num('radio', 'Radio esquinas (mm)', 5, 0, 30, 0.5, { if: p => p.tapa !== 'deslizante' }),
+    P.hdr('Tapa'),
+    P.sel('tapa', 'Tipo de tapa', 'encaje', [['encaje', 'De encaje (labio por dentro)'], ['exterior', 'Exterior (cubre por fuera, tipo caja de zapatos)'], ['deslizante', 'Deslizante (corre por ranuras)'], ['iman', 'Con imanes'], ['sin', 'Sin tapa']]),
+    P.num('hol', 'Holgura de la tapa (mm)', 0.25, 0.05, 0.8, 0.05, { if: p => p.tapa !== 'sin' }),
+    P.num('labio', 'Alto del labio de la tapa (mm)', 5, 2, 15, 0.5, { if: p => p.tapa === 'encaje' || p.tapa === 'exterior' }),
+    P.num('imanD', 'Diámetro del imán (mm)', 6, 3, 15, 0.5, { if: p => p.tapa === 'iman' }), P.num('imanH', 'Alto del imán (mm)', 2, 1, 6, 0.5, { if: p => p.tapa === 'iman' }),
+    P.hdr('Compartimientos'),
+    P.sel('comp', 'Tipo', 'grilla', [['grilla', 'Cuadrícula (a lo ancho y a lo largo)'], ['ancho', 'Solo a lo ancho (columnas)'], ['largo', 'Solo a lo largo (filas)'], ['prop', 'De distintos tamaños (proporciones)'], ['filas', 'Filas con distinta cantidad de lugares'], ['ninguno', 'Sin compartimientos']]),
+    P.num('divX', 'Columnas (a lo ancho)', 1, 1, 12, 1, { if: p => p.comp === 'grilla' || p.comp === 'ancho' }), P.num('divY', 'Filas (a lo largo)', 1, 1, 12, 1, { if: p => p.comp === 'grilla' || p.comp === 'largo' }),
+    P.text('propX', 'Anchos de las columnas (proporción, ej. 2,1,1)', '2,1,1', { if: p => p.comp === 'prop' }), P.text('propY', 'Largos de las filas (proporción, ej. 1,2)', '1', { if: p => p.comp === 'prop' }),
+    P.text('filasCols', 'Lugares por fila (ej. 3,2,4)', '3,2', { if: p => p.comp === 'filas' }),
+    P.num('divT', 'Grosor de las divisiones (mm)', 1.2, 0.8, 4, 0.1, { if: p => p.comp !== 'ninguno' }), P.num('divH', 'Alto de las divisiones (% del máximo)', 100, 20, 100, 5, { if: p => p.comp !== 'ninguno' }),
     P.hdr('Texto en la tapa'),
     P.text('texto', 'Texto', 'Tornillos'),
     P.font('font', 'Tipografía', 'Righteous'),
@@ -608,30 +651,60 @@ tool({
     P.hdr('Colores'), P.color('c1', 'Caja y tapa', '#c99a6b'), P.color('c2', 'Texto', '#2b2d42'),
   ],
   async build(p) {
-    const w = p.pared, r = p.radio, W = p.ancho + 2 * w, D = p.fondo + 2 * w, H = p.alto + w, lt = 2;
-    const ring = rrShape(0, 0, W, D, r); ring.holes.push(rrHole(0, 0, p.ancho, p.fondo, Math.max(0.5, r - w)));
-    const dv = new Mesher(), hd = Math.max(w + 2, H - p.labio - 0.8); for (let k = 1; k < (p.divX || 1); k++) { const x = -p.ancho / 2 + k * p.ancho / p.divX; dv.box(x - 0.6, -p.fondo / 2 - 0.1, 0, x + 0.6, p.fondo / 2 + 0.1, hd); } for (let k = 1; k < (p.divY || 1); k++) { const y = -p.fondo / 2 + k * p.fondo / p.divY; dv.box(-p.ancho / 2 - 0.1, y - 0.6, 0, p.ancho / 2 + 0.1, y + 0.6, hd); }
-    const box = merge([extrude([rrShape(0, 0, W, D, r)], 0, w, 12), extrude([ring], 0, H, 12), dv.empty ? null : dv.geo()]);
-    const ox = W / 2 + 10 + W / 2;
-    const lipW = p.ancho - 2 * p.hol, lipD = p.fondo - 2 * p.hol, lr = Math.max(0.5, r - w - p.hol);
-    const lip = rrShape(0, 0, lipW, lipD, lr); lip.holes.push(rrHole(0, 0, lipW - 2.4, lipD - 2.4, Math.max(0.3, lr - 1.2)));
-    const lidGeos = [extrude([lip], lt, p.labio, 12)];
-    const parts = [part('Caja', box, p.c1)];
-    const ink = 0.6;
-    if (p.texto.trim()) {
-      await ensureFont(p.font);
-      const pxmm = clamp(Math.sqrt(2.5e6 / (W * D)), 4, 10), cw = Math.ceil(W * pxmm), chh = Math.ceil(D * pxmm);
-      const [cp, xp] = R.canvas(cw, chh); xp.fillStyle = '#fff'; xp.beginPath(); xp.roundRect(0.5, 0.5, cw - 1, chh - 1, r * pxmm); xp.fill();
-      const [ct, xt] = R.canvas(cw, chh); xt.setTransform(-1, 0, 0, 1, cw, 0); drawText(xt, p.texto, p.font, p.tam * pxmm, cw / 2, chh / 2);
-      const fT = R.inter(R.field(xt), R.field(xp));
-      const g1 = R.geo(R.sub(R.field(xp), fT), cw, chh, pxmm, 0, ink); const g2 = R.geo(fT, cw, chh, pxmm, 0, ink);
-      for (const g of [g1, g2]) g && g.translate(-cw / 2 / pxmm, -chh / 2 / pxmm, 0);
-      lidGeos.push(g1, extrude([rrShape(0, 0, W, D, r)], ink, lt - ink, 12));
-      if (g2) { g2.translate(ox, 0, 0); parts.push(part('Texto incrustado', g2, p.c2)); }
-    } else lidGeos.push(extrude([rrShape(0, 0, W, D, r)], 0, lt, 12));
-    const lid = merge(lidGeos); lid.translate(ox, 0, 0);
-    parts.splice(1, 0, part('Tapa (boca abajo)', lid, p.c1));
-    return { parts, note: 'La tapa se imprime boca abajo: el texto queda incrustado al ras en la cara superior.' };
+    const tapa = p.tapa || 'encaje', slide = tapa === 'deslizante', w = slide ? Math.max(p.pared, 2.4) : p.pared, r = slide ? 0 : p.radio;
+    const W = p.ancho + 2 * w, D = p.fondo + 2 * w, H = p.alto + w, lt = 2, parts = [], notes = [], ox = W + 12;
+    /* --- Cuerpo --- */
+    const body = [];
+    if (slide) {
+      const m = new Mesher(), gd = 1.2, gh = lt + p.hol + 0.2, cap = 1.6, wi = w - gd;
+      m.box(-W / 2, -D / 2, 0, W / 2, D / 2, w);
+      m.box(-W / 2, -D / 2, w, W / 2, -D / 2 + w, H); m.box(-W / 2, D / 2 - w, w, W / 2, D / 2, H);
+      m.box(-W / 2, -D / 2 + w, w, -W / 2 + w, D / 2 - w, H); m.box(W / 2 - w, -D / 2 + w, w, W / 2, D / 2 - w, H);
+      m.box(-W / 2, -D / 2, H, W / 2, -D / 2 + wi, H + gh); m.box(-W / 2, D / 2 - wi, H, W / 2, D / 2, H + gh); m.box(-W / 2, -D / 2 + wi, H, -W / 2 + wi, D / 2 - wi, H + gh);
+      m.box(-W / 2, -D / 2, H + gh, W / 2, -D / 2 + w, H + gh + cap); m.box(-W / 2, D / 2 - w, H + gh, W / 2, D / 2, H + gh + cap); m.box(-W / 2, -D / 2 + w, H + gh, -W / 2 + w, D / 2 - w, H + gh + cap);
+      body.push(m.geo());
+      const LW = W - wi - p.hol, LD = p.fondo + 2 * gd - 2 * p.hol, nr = Math.min(9, LD / 4);
+      /* En la placa (boca abajo) el frente queda en −X: ahí va la muesca para el dedo */
+      const mk = () => { const s = new THREE.Shape(); s.moveTo(-LW / 2, -LD / 2); s.lineTo(LW / 2, -LD / 2); s.lineTo(LW / 2, LD / 2); s.lineTo(-LW / 2, LD / 2); s.lineTo(-LW / 2, nr); s.absarc(-LW / 2, 0, nr, Math.PI / 2, -Math.PI / 2, true); s.lineTo(-LW / 2, -LD / 2); return s; };
+      const mask = (x, k, cw, ch) => { x.fillRect(0, 0, cw, ch); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(0, ch / 2, nr * k, 0, Math.PI * 2); x.fill(); x.globalCompositeOperation = 'source-over'; };
+      const { lid, txt } = await boxLidPlate(p, LW, LD, mk, mask, lt);
+      lid.translate(ox, 0, 0); parts.push(part('Tapa deslizante (boca abajo)', lid, p.c1)); if (txt) { txt.translate(ox, 0, 0); parts.push(part('Texto incrustado', txt, p.c2)); }
+      notes.push('Tapa deslizante: entra por el lado bajo de la caja y corre por las ranuras. La muesca sirve para abrirla con el dedo. Si queda dura, sube la holgura.');
+    } else {
+      const ring = rrShape(0, 0, W, D, r); ring.holes.push(rrHole(0, 0, p.ancho, p.fondo, Math.max(0.5, r - w)));
+      body.push(extrude([rrShape(0, 0, W, D, r)], 0, w, 12), extrude([ring], w, H - w, 12));
+    }
+    /* --- Imanes: columnitas en las esquinas con hueco arriba --- */
+    const holes = [];
+    if (tapa === 'iman') {
+      const rm = p.imanD / 2 + 0.1, s = p.imanD + 3.2, hm = p.imanH + 0.2, cx = p.ancho / 2 - s / 2, cy = p.fondo / 2 - s / 2;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const x = sx * cx, y = sy * cy; holes.push([x, y, rm]);
+        const sq = () => { const q = new THREE.Shape(); q.moveTo(x - s / 2, y - s / 2); q.lineTo(x + s / 2, y - s / 2); q.lineTo(x + s / 2, y + s / 2); q.lineTo(x - s / 2, y + s / 2); q.lineTo(x - s / 2, y - s / 2); return q; };
+        const top = sq(); top.holes.push(circleShape(x, y, rm, true)); body.push(extrude([sq()], w - 0.01, H - hm - w + 0.01, 8), extrude([top], H - hm, hm, 16));
+      }
+      const ltm = Math.max(lt, hm + 1), { lid, txt } = await boxLidPlate(p, W, D, () => rrShape(0, 0, W, D, r), (x, k, cw, ch) => { x.beginPath(); x.roundRect(0.5, 0.5, cw - 1, ch - 1, r * k); x.fill(); }, ltm, holes, hm);
+      lid.translate(ox, 0, 0); parts.push(part('Tapa con imanes (boca abajo)', lid, p.c1)); if (txt) { txt.translate(ox, 0, 0); parts.push(part('Texto incrustado', txt, p.c2)); }
+      notes.push(`Imanes de ${p.imanD} × ${p.imanH} mm: 4 en la caja y 4 en la tapa. Pégalos con gota de cianoacrilato y fíjate la polaridad antes de pegar los de la tapa.`);
+    }
+    /* --- Compartimientos --- */
+    const top = tapa === 'encaje' ? H - p.labio - 0.8 : slide ? H - 0.2 : H - 0.3, hd = Math.max(w + 2, w + (top - w) * clamp((p.divH ?? 100) / 100, 0.2, 1));
+    const dv = boxDividers({ ...p, comp: p.comp || 'grilla' }, -p.ancho / 2, p.ancho / 2, -p.fondo / 2, p.fondo / 2, w - 0.01, hd, p.divT || 1.2); if (dv) body.push(dv);
+    parts.unshift(part('Caja', merge(body.filter(Boolean)), p.c1));
+    /* --- Tapas de encaje y exterior --- */
+    if (tapa === 'encaje' || tapa === 'exterior') {
+      const ext = tapa === 'exterior', sk = 1.6, LW = ext ? W + 2 * (p.hol + sk) : W, LD = ext ? D + 2 * (p.hol + sk) : D, lr = ext ? r + p.hol + sk : r;
+      const { lid, txt } = await boxLidPlate(p, LW, LD, () => rrShape(0, 0, LW, LD, lr), (x, k, cw, ch) => { x.beginPath(); x.roundRect(0.5, 0.5, cw - 1, ch - 1, lr * k); x.fill(); }, lt);
+      let lip;
+      if (ext) { lip = rrShape(0, 0, LW, LD, lr); lip.holes.push(rrHole(0, 0, W + 2 * p.hol, D + 2 * p.hol, Math.max(0.3, r + p.hol))); }
+      else { const lipW = p.ancho - 2 * p.hol, lipD = p.fondo - 2 * p.hol, lr2 = Math.max(0.5, r - w - p.hol); lip = rrShape(0, 0, lipW, lipD, lr2); lip.holes.push(rrHole(0, 0, lipW - 2.4, lipD - 2.4, Math.max(0.3, lr2 - 1.2))); }
+      const full = merge([lid, extrude([lip], lt, p.labio, 12)]); full.translate(ox + (LW - W) / 2, 0, 0); parts.push(part(ext ? 'Tapa exterior (boca abajo)' : 'Tapa (boca abajo)', full, p.c1));
+      if (txt) { txt.translate(ox + (LW - W) / 2, 0, 0); parts.push(part('Texto incrustado', txt, p.c2)); }
+      notes.push(ext ? 'Tapa exterior: cubre la caja por fuera como una caja de zapatos.' : 'Tapa de encaje: el labio entra por dentro de la caja.');
+    }
+    if (tapa !== 'sin' && p.texto.trim()) notes.push('La tapa se imprime boca abajo: el texto queda incrustado al ras en la cara de arriba.');
+    if (dv && p.comp === 'filas') notes.push(`${numList(p.filasCols).length} filas con ${numList(p.filasCols).map(Math.round).join(', ')} lugares.`);
+    return { parts, note: notes.join(' ') };
   }
 });
 

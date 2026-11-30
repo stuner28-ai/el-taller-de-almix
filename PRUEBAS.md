@@ -120,3 +120,8 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Pasos con Almix ID: asignar código, copiar enlace para el chip, imprimir tarjeta.
 - [ ] Administración: filamentos por tipo y marca, insumos, impresoras con mantenimiento, proveedores, lista de compras.
 - [x] Regresión completa: las 80 herramientas abren sin errores (30/11).
+
+## Caja con tapa
+- [ ] Imprimir una caja con tapa deslizante y ajustar la holgura si queda dura o floja.
+- [ ] Tapa con imanes: comprobar que entran los imanes de 6 x 2 mm.
+- [ ] Compartimientos de distintos tamaños (2,1,1) y filas con distinta cantidad (3,2).
