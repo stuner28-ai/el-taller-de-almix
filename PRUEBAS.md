@@ -119,4 +119,4 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Hoy: empezar una impresión, ver la hora de fin, marcar Terminó (descuenta filamento y suma horas a la impresora).
 - [ ] Pasos con Almix ID: asignar código, copiar enlace para el chip, imprimir tarjeta.
 - [ ] Administración: filamentos por tipo y marca, insumos, impresoras con mantenimiento, proveedores, lista de compras.
-- [ ] Regresión completa de las herramientas (quedó pendiente).
+- [x] Regresión completa: las 80 herramientas abren sin errores (30/11).
