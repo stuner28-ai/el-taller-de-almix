@@ -100,3 +100,10 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Llavero litofanía (diseño “Llavero con foto”): se imprime parado y la argolla no se quiebra.
 - [ ] Cartel de mostrador NFC: el sticker entra por la ranura y el celular lo lee a través del plástico.
 - [ ] Identificador con forma de mochila con chip NFC: pausar a la altura indicada, meter el chip y que el celular lo lea.
+
+## Respaldo automático en Drive
+- [ ] Ajustes → 📁 Respaldo automático en Drive: pegar el script en script.google.com, implementar como aplicación web y conectar con la URL /exec.
+- [ ] Ver que aparezca la carpeta "Respaldos El taller de Almix" en Drive con la primera copia.
+- [ ] Hacer un cambio (pedido nuevo), esperar ~10 min y ver que se suba otra copia.
+- [ ] "Ver copias y restaurar": restaurar una copia y comprobar los datos.
+- [ ] En otro navegador: pegar la misma clave y URL, conectar y restaurar.
