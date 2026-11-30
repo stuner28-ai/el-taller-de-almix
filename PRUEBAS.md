@@ -70,6 +70,10 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Reseñas: mandar el mensaje “💌 Gracias y reseña”, dejar la reseña desde el celular, publicarla y ver que aparece en el enlace para clientes y en la tienda.
 - [ ] Gift cards: crear una, imprimirla, usarla desde el enlace para clientes y ver que al aceptar el pedido baja el saldo.
 - [ ] Pedido a medida: mandar una consulta con fotos desde el celular, responderla por WhatsApp y crear el pedido.
+- [ ] Tienda online: publicarla desde Catálogo, abrir el enlace en el celular y armar un pedido por WhatsApp; cambiar un producto y ver que se actualiza sola.
+- [ ] Enlace de pago: cargarlo en “Envío, seña y cupones” y ver el botón “Pagar” al terminar un pedido, en el comprobante, en el mail y en el mensaje de aceptar.
+- [ ] Agenda: los pedidos aparecen en su día y los atrasados en rojo; cambiar una fecha desde la agenda.
+- [ ] Estadísticas: después de aceptar pedidos online, aparecen en “🛒 Tienda online”.
 - [ ] Mis fichas (medalla): dar de baja una ficha y comprobar que su QR ya no muestra los datos.
 - [ ] Kit escolar desde el enlace para clientes: el total y el descuento son correctos y el kit entra al carrito.
 - [ ] Kit escolar (dueño): el ZIP trae un 3MF por pieza y se imprimen bien.
@@ -85,3 +89,4 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Marcador de copas en PETG: se engancha en el pie de la copa y no se cae.
 - [ ] Cartel con braille (capa 0.12): que una persona que lea braille lo pruebe al tacto.
 - [ ] Etiqueta para valija en PETG: la correa pasa por la ranura y el QR se escanea.
+- [ ] Llavero litofanía (diseño “Llavero con foto”): se imprime parado y la argolla no se quiebra.

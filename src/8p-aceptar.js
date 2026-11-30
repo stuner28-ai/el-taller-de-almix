@@ -17,6 +17,7 @@ function acceptMsg(x) {
   if (x.total) l.push('', `Total: ${money(x.total)}`);
   if (x.fecha) l.push(`⏱️ Va a estar listo en ${x.n} ${(ACC_UNITS.find(u => u[0] === x.unit) || ACC_UNITS[0])[1]}, aproximadamente el ${fechaLarga(x.fecha)}.`);
   if (x.sena) l.push('', `Para empezar necesito una seña de ${money(x.sena)}.${x.pago ? '\n' + x.pago : ''}`);
+  if (x.payUrl) l.push(`💳 Puedes pagar acá: ${x.payUrl}`);
   if (x.link) l.push('', `📦 Puedes seguir tu pedido acá: ${x.link}`);
   l.push('', '¡Gracias por elegirnos!');
   return l.join('\n');
@@ -26,7 +27,7 @@ function acceptOrder(ids, src = null) {
   const first = os[0], shop = store.get('shopCfg') || {}, tel = String(first.contacto || '').replace(/\D/g, ''), last = store.get('accLast') || { n: 7, unit: 'habiles', link: true };
   const total = src && src.total ? +src.total : os.reduce((a, o) => a + (+o.precio || 0), 0);
   const senaPend = src && src.sena ? +src.sena : (os.reduce((a, o) => a + (+o.sena || 0), 0) ? 0 : (+shop.sena ? Math.ceil(total * shop.sena / 100) : 0));
-  const base = { cliente: first.cliente, nro: src?.nro || '', items: os.map(o => ({ cant: +o.cant || 1, producto: o.producto })), total, sena: senaPend, pago: src?.pago || shop.pago || '' };
+  const base = { cliente: first.cliente, nro: src?.nro || '', items: os.map(o => ({ cant: +o.cant || 1, producto: o.producto })), total, sena: senaPend, pago: src?.pago || shop.pago || '', payUrl: payOk(shop.linkPago) ? shop.linkPago.trim() : '' };
   const d = $('#formDlg'); $('#formTitle').textContent = '✅ Aceptar pedido de ' + (first.cliente || 'cliente');
   $('#formBody').innerHTML = `<div class="two"><div class="fld"><label class="l">Tiempo estimado</label><div style="display:flex;gap:6px"><input type="number" id="acN" min="0" value="${last.n}" style="width:80px"><select id="acU">${ACC_UNITS.map(u => `<option value="${u[0]}"${u[0] === last.unit ? ' selected' : ''}>${u[1]}</option>`).join('')}</select></div></div>
     <div class="fld"><label class="l">Fecha de entrega <em>puedes cambiarla</em></label><input type="date" id="acF"></div></div>

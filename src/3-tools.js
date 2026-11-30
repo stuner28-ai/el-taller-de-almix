@@ -125,6 +125,7 @@ tool({
     P.seg('forma', 'Forma', 'plana', [['plana', 'Plana'], ['curva', 'Curva'], ['cilindro', 'Lámpara']]),
     P.sel('silueta', 'Contorno', 'rect', [['rect', 'Rectángulo'], ['corazon', 'Corazón'], ['circulo', 'Círculo'], ['ovalo', 'Óvalo'], ['hexagono', 'Hexágono'], ['estrella', 'Estrella'], ['nube', 'Nube']], { if: p => p.forma === 'plana' }),
     P.chk('soporte', 'Soporte para pararla', false, { if: p => p.forma === 'plana' }),
+    P.chk('argolla', 'Argolla para llavero o para colgar en la ventana', false, { if: p => p.forma === 'plana' }),
     P.num('ancho', 'Ancho (mm)', 120, 30, 250, 1, { if: p => p.forma !== 'cilindro' }),
     P.num('curv', 'Curvatura (°)', 120, 20, 300, 5, { if: p => p.forma === 'curva' }),
     P.num('diam', 'Diámetro (mm)', 80, 30, 200, 1, { if: p => p.forma === 'cilindro' }),
@@ -181,9 +182,13 @@ tool({
       geo.rotateX(Math.PI / 2);
     }
     const parts = [part('Litofanía', geo, '#f4efe6', { smooth: true, unlit: p.luz })];
+    if (p.forma === 'plana' && p.argolla) { geo.computeBoundingBox(); const bb = geo.boundingBox, cxm = (bb.min.x + bb.max.x) / 2; let zt = bb.max.z;
+      if (p.silueta && p.silueta !== 'rect') { const pa = geo.attributes.position; let zc = -1e9; for (let k = 0; k < pa.count; k++) if (Math.abs(pa.getX(k) - cxm) < 1.5) zc = Math.max(zc, pa.getZ(k)); if (zc > -1e9) zt = zc; }
+      const ro = 4.6, rh = 2.1, px = 12, n = Math.ceil(2 * (ro + 1) * px), f = drawField(n, n, x => { x.beginPath(); x.arc(n / 2, n / 2, ro * px, 0, 7); x.fill(); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(n / 2, n / 2, rh * px, 0, 7); x.fill(); }), rg = R.geo(f, n, n, px, 0, Math.min(tmax, 3));
+      if (rg) { rg.translate(-n / px / 2, -n / px / 2, 0); rg.rotateX(Math.PI / 2); rg.translate(cxm, bb.max.y, zt + ro - 2.2); parts.push(part('Argolla', rg, '#f4efe6')); } }
     if (cyl && p.base) parts.push(lampBase(p.diam / 2, p.hueco, '#e9e4da'));
     if (p.forma === 'plana' && p.soporte) { const m = new Mesher(), L = Wmm * 0.55, x0 = (Wmm - L) / 2, g = tmax + 0.4; m.box(x0, -g - 6, -5, x0 + L, 6, 0.01); m.box(x0, -g - 3, 0, x0 + L, -g, 7); m.box(x0, 0, 0, x0 + L, 3, 10); parts.push(part('Soporte', m.geo(), '#3d3d48')); }
-    return { parts, note: 'Imprime al 100 % de relleno, en blanco y de pie. Capa 0.12 mm recomendada.' };
+    return { parts, note: 'Imprime al 100 % de relleno, en blanco y de pie. Capa 0.12 mm recomendada.' + (p.argolla && p.forma === 'plana' ? ' La argolla va arriba: pasa una argolla de llavero o un hilo para colgarla en la ventana.' : '') };
   }
 });
 

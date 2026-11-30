@@ -1,6 +1,7 @@
 
 /* ============================== DISEÑOS LISTOS ============================== */
 const PRESETS = {
+  litofania: [['🔑 Llavero con foto', { forma: 'plana', silueta: 'corazon', ancho: 45, marco: 2, tmin: 0.6, tmax: 2.6, argolla: true, res: '0.2' }], ['⭕ Colgante para ventana', { forma: 'plana', silueta: 'circulo', ancho: 70, marco: 3, argolla: true }]],
   letrero: [['👶 Bebé', { modo: 'inicial', texto: 'Mila', font: 'Pacifico', fontI: 'Fredoka', c1: '#ff8fab', c3: '#ffe5ec', c2: '#ffffff', adorno: 'estrella', adPos: 'derecha', base: 'contorno', sub: '' }],
     ['💍 Boda', { modo: 'nombre', texto: 'Ana & Luis', font: 'Great Vibes', tam: 45, sub: '12 · 10 · 2026', fontS: 'Poppins', tamS: 9, base: 'placa', formaPlaca: 'ovalo', c1: '#c9a227', c2: '#ffffff', adorno: 'corazon', adPos: 'arriba' }],
     ['🎮 Gamer', { modo: 'nombre', texto: 'PLAYER 1', font: 'Bangers', tam: 40, base: 'contorno', c1: '#00f5d4', c2: '#1a1a2e', cont: 1.5, cCont: '#f15bb5', adorno: 'rayo', adPos: 'ambos', tsInc: 8, sub: '' }],

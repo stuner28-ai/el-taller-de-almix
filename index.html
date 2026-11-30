@@ -229,6 +229,9 @@ body.tool-open{padding-bottom:0}
 @media (max-width:760px){.kitgrid{grid-template-columns:1fr}}
 a.btn{text-decoration:none}.qtyw{background:var(--card);border-radius:12px;padding:4px 4px 4px 10px;color:var(--ink)}#kit .fld input:not([type=color]){width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px;font:inherit;background:var(--card);color:var(--ink)}#kit input[type=color]{width:100%;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
 body.dark .cq button,body.dark .cartrow .cemo{background:#2a2e42;color:var(--ink)}body.dark .carttimer{background:#3a2a12;color:#ffcf8a}
+.agg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.agh{text-align:center;font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase}.agd{min-height:86px;border:1px solid var(--line);border-radius:10px;padding:4px;font-size:12px;overflow:hidden}.agd.off{border:0}.agd.hoy{border:2px solid var(--accent)}.agd b{display:block;font-size:12px;color:var(--muted)}
+.agi{background:#f6f7fb;border-radius:6px;padding:3px 5px;margin-top:3px;cursor:pointer;font-weight:700;line-height:1.2}.agi small{display:block;font-weight:400;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.agrow{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:7px 0;cursor:pointer}.agrow small{color:var(--muted)}
+body.dark .agi{background:#262a3c}@media (max-width:700px){.agd{min-height:60px}.agi small{display:none}}
 .ndot{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:#e63946;color:#fff;font-size:11px;font-weight:800;text-align:center;margin-left:4px;padding:0 4px}
 body.trkview header nav,body.trkview #hubHint{display:none!important}
 @media (max-width:860px){ #imgEd .db{grid-template-columns:1fr!important} }
@@ -339,6 +342,7 @@ body.trkview header nav,body.trkview #hubHint{display:none!important}
   <section id="ficha" class="page hidden"></section>
   <section id="kit" class="page hidden"></section>
   <section id="resena" class="page hidden"></section>
+  <section id="agenda" class="page hidden"></section>
 </main>
 <div id="toast"></div>
 <dialog id="formDlg"><form method="dialog"><div class="dh" id="formTitle"></div><div class="db" id="formBody"></div><div class="df"><button class="btn ghost" value="cancel" formnovalidate>Cancelar</button><button class="btn acc" value="ok">Guardar</button></div></form></dialog>
@@ -1058,6 +1062,7 @@ tool({
     P.seg('forma', 'Forma', 'plana', [['plana', 'Plana'], ['curva', 'Curva'], ['cilindro', 'Lámpara']]),
     P.sel('silueta', 'Contorno', 'rect', [['rect', 'Rectángulo'], ['corazon', 'Corazón'], ['circulo', 'Círculo'], ['ovalo', 'Óvalo'], ['hexagono', 'Hexágono'], ['estrella', 'Estrella'], ['nube', 'Nube']], { if: p => p.forma === 'plana' }),
     P.chk('soporte', 'Soporte para pararla', false, { if: p => p.forma === 'plana' }),
+    P.chk('argolla', 'Argolla para llavero o para colgar en la ventana', false, { if: p => p.forma === 'plana' }),
     P.num('ancho', 'Ancho (mm)', 120, 30, 250, 1, { if: p => p.forma !== 'cilindro' }),
     P.num('curv', 'Curvatura (°)', 120, 20, 300, 5, { if: p => p.forma === 'curva' }),
     P.num('diam', 'Diámetro (mm)', 80, 30, 200, 1, { if: p => p.forma === 'cilindro' }),
@@ -1114,9 +1119,13 @@ tool({
       geo.rotateX(Math.PI / 2);
     }
     const parts = [part('Litofanía', geo, '#f4efe6', { smooth: true, unlit: p.luz })];
+    if (p.forma === 'plana' && p.argolla) { geo.computeBoundingBox(); const bb = geo.boundingBox, cxm = (bb.min.x + bb.max.x) / 2; let zt = bb.max.z;
+      if (p.silueta && p.silueta !== 'rect') { const pa = geo.attributes.position; let zc = -1e9; for (let k = 0; k < pa.count; k++) if (Math.abs(pa.getX(k) - cxm) < 1.5) zc = Math.max(zc, pa.getZ(k)); if (zc > -1e9) zt = zc; }
+      const ro = 4.6, rh = 2.1, px = 12, n = Math.ceil(2 * (ro + 1) * px), f = drawField(n, n, x => { x.beginPath(); x.arc(n / 2, n / 2, ro * px, 0, 7); x.fill(); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(n / 2, n / 2, rh * px, 0, 7); x.fill(); }), rg = R.geo(f, n, n, px, 0, Math.min(tmax, 3));
+      if (rg) { rg.translate(-n / px / 2, -n / px / 2, 0); rg.rotateX(Math.PI / 2); rg.translate(cxm, bb.max.y, zt + ro - 2.2); parts.push(part('Argolla', rg, '#f4efe6')); } }
     if (cyl && p.base) parts.push(lampBase(p.diam / 2, p.hueco, '#e9e4da'));
     if (p.forma === 'plana' && p.soporte) { const m = new Mesher(), L = Wmm * 0.55, x0 = (Wmm - L) / 2, g = tmax + 0.4; m.box(x0, -g - 6, -5, x0 + L, 6, 0.01); m.box(x0, -g - 3, 0, x0 + L, -g, 7); m.box(x0, 0, 0, x0 + L, 3, 10); parts.push(part('Soporte', m.geo(), '#3d3d48')); }
-    return { parts, note: 'Imprime al 100 % de relleno, en blanco y de pie. Capa 0.12 mm recomendada.' };
+    return { parts, note: 'Imprime al 100 % de relleno, en blanco y de pie. Capa 0.12 mm recomendada.' + (p.argolla && p.forma === 'plana' ? ' La argolla va arriba: pasa una argolla de llavero o un hilo para colgarla en la ventana.' : '') };
   }
 });
 
@@ -3644,7 +3653,7 @@ $('#q').addEventListener('input', renderHub);
 $('#grid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) location.hash = '#/' + (TOOLS.find(t => t.id === c.dataset.id).link || 'tool/' + c.dataset.id); });
 
 function show(view) {
-  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools', 'stats', 'plan', 'medir', 'stickers', 'caja', 'clientes', 'seguir', 'ficha', 'kit', 'resena']) $('#' + v).classList.toggle('hidden', v !== view);
+  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools', 'stats', 'plan', 'medir', 'stickers', 'caja', 'clientes', 'seguir', 'ficha', 'kit', 'resena', 'agenda']) $('#' + v).classList.toggle('hidden', v !== view);
   document.querySelectorAll('.navbtn[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === view || (view === 'tool' && b.dataset.go === 'hub')));
   $('#ddBiz').classList.toggle('on', ['quote', 'orders', 'plan', 'stats', 'catalog', 'spools', 'caja', 'clientes'].includes(view)); $('#dd').classList.remove('open');
 }
@@ -3657,6 +3666,8 @@ $('#back').addEventListener('click', () => location.hash = '#/');
 function route() {
   const h = location.hash.replace(/^#\/?/, '');
   if (h.startsWith('d/') && openSharedDesign(h)) return;
+  if (h.startsWith('tienda/')) { openTiendaPublic(h.slice(7)); return; }
+  if (h === 'agenda' && !CUSTOMER) { show('agenda'); renderAgenda(); window.scrollTo(0, 0); return; }
   if (h.startsWith('resena/')) { show('resena'); renderResena(h.slice(7)); window.scrollTo(0, 0); return; }
   if (h.startsWith('id/')) { show('ficha'); renderFicha(h.slice(3)); window.scrollTo(0, 0); return; }
   if (h === 'kit') { document.body.classList.remove('trkview'); show('kit'); renderKit(); window.scrollTo(0, 0); return; }
@@ -5428,6 +5439,7 @@ $('#cfgPill').addEventListener('click', () => { const c = printCfg(), ex = $('#e
 
 /* ============================== DISEÑOS LISTOS ============================== */
 const PRESETS = {
+  litofania: [['🔑 Llavero con foto', { forma: 'plana', silueta: 'corazon', ancho: 45, marco: 2, tmin: 0.6, tmax: 2.6, argolla: true, res: '0.2' }], ['⭕ Colgante para ventana', { forma: 'plana', silueta: 'circulo', ancho: 70, marco: 3, argolla: true }]],
   letrero: [['👶 Bebé', { modo: 'inicial', texto: 'Mila', font: 'Pacifico', fontI: 'Fredoka', c1: '#ff8fab', c3: '#ffe5ec', c2: '#ffffff', adorno: 'estrella', adPos: 'derecha', base: 'contorno', sub: '' }],
     ['💍 Boda', { modo: 'nombre', texto: 'Ana & Luis', font: 'Great Vibes', tam: 45, sub: '12 · 10 · 2026', fontS: 'Poppins', tamS: 9, base: 'placa', formaPlaca: 'ovalo', c1: '#c9a227', c2: '#ffffff', adorno: 'corazon', adPos: 'arriba' }],
     ['🎮 Gamer', { modo: 'nombre', texto: 'PLAYER 1', font: 'Bangers', tam: 40, base: 'contorno', c1: '#00f5d4', c2: '#1a1a2e', cont: 1.5, cCont: '#f15bb5', adorno: 'rayo', adPos: 'ambos', tsInc: 8, sub: '' }],
@@ -5750,8 +5762,8 @@ async function openInbox() {
     const id = +(add || img || del).dataset[add ? 'iadd' : img ? 'iimg' : 'idel'], row = list.find(x => x.id === id), o = row.data || {};
     if (img) { const a = document.createElement('a'); a.href = o.img; a.download = `imagen_${slug(o.cliente || 'cliente')}.jpg`; a.click(); return; }
     const added = [];
-    if (add && o.items) { const orders = store.get('orders') || [], f = o.subtotal ? ((+o.total || 0) - (+o.envio || 0)) / o.subtotal : 1 - (+o.pct || 0) / 100; for (const it of o.items) { const oid = uid(); added.push(oid); if (it.img) await IDB.set('img:' + oid, it.img); orders.push({ id: oid, hasImg: !!it.img, creado: today(), cliente: o.cliente || 'Cliente', contacto: o.contacto || '', producto: it.producto || '', cant: it.cant || 1, precio: Math.round((+it.total || 0) * f), sena: 0, estado: 'pendiente', entrega: '', notas: [o.nro ? 'Pedido ' + o.nro : '', o.email, o.entrega, o.envio ? 'Envío ' + money(o.envio) : '', o.cupon ? 'Código ' + o.cupon : '', o.sena ? 'Seña ' + money(o.sena) : '', o.notas].filter(Boolean).join(' · '), diseno: it.diseno || '', thumb: it.thumb || '' }); } if (!saveList('orders', orders)) return;  gcRedeem(o); }
-    else if (add) { const orders = store.get('orders') || [], oid = uid(); added.push(oid); if (o.img) await IDB.set('img:' + oid, o.img); orders.push({ id: oid, hasImg: !!o.img, creado: today(), cliente: o.cliente || 'Cliente', contacto: o.contacto || '', producto: o.producto || '', cant: 1, precio: +o.precio || 0, sena: 0, estado: 'pendiente', entrega: '', notas: o.notas || '', diseno: o.diseno || '', thumb: o.thumb || '' }); if (!saveList('orders', orders)) return; }
+    if (add && o.items) { const orders = store.get('orders') || [], f = o.subtotal ? ((+o.total || 0) - (+o.envio || 0)) / o.subtotal : 1 - (+o.pct || 0) / 100; for (const it of o.items) { const oid = uid(); added.push(oid); if (it.img) await IDB.set('img:' + oid, it.img); orders.push({ id: oid, hasImg: !!it.img, creado: today(), cliente: o.cliente || 'Cliente', contacto: o.contacto || '', producto: it.producto || '', cant: it.cant || 1, precio: Math.round((+it.total || 0) * f), sena: 0, estado: 'pendiente', entrega: '', notas: [o.nro ? 'Pedido ' + o.nro : '', o.email, o.entrega, o.envio ? 'Envío ' + money(o.envio) : '', o.cupon ? 'Código ' + o.cupon : '', o.sena ? 'Seña ' + money(o.sena) : '', o.notas].filter(Boolean).join(' · '), diseno: it.diseno || '', thumb: it.thumb || '' }); } if (!saveList('orders', orders)) return;  gcRedeem(o); logOnline(o); }
+    else if (add) { const orders = store.get('orders') || [], oid = uid(); added.push(oid); if (o.img) await IDB.set('img:' + oid, o.img); orders.push({ id: oid, hasImg: !!o.img, creado: today(), cliente: o.cliente || 'Cliente', contacto: o.contacto || '', producto: o.producto || '', cant: 1, precio: +o.precio || 0, sena: 0, estado: 'pendiente', entrega: '', notas: o.notas || '', diseno: o.diseno || '', thumb: o.thumb || '' }); if (!saveList('orders', orders)) return; logOnline(o); }
     if (add || del) { if (del && !confirm('¿Borrar este pedido online?')) return; try { await inboxCall('almix_inbox_delete', { p_secret: code, p_id: id }); } catch (er) { } toast(add ? 'Agregado a tus pedidos ✔' : 'Pedido online borrado'); d.close(); if (location.hash === '#/orders') renderOrders(); if (add && added.length) setTimeout(() => acceptOrder(added, o), 150); }
   };
 }
@@ -6114,7 +6126,7 @@ function checkout() {
 async function sendCart(info) {
   const c = cartGet(), T = cartTotals(c, { cupon: info.cupon, envio: info.ent === 'envio' }), nro = 'P' + Date.now().toString(36).slice(-5).toUpperCase(), sh = SHOP();
   const items = []; for (const it of c.items) items.push({ tool: it.tool, producto: it.name + (it.det ? ' · ' + it.det : ''), cant: it.qty, unit: it.unit, total: it.qty * it.unit, thumb: it.thumb, diseno: it.diseno, medidas: it.medidas, img: it.img ? (await IDB.get('cartimg:' + it.id)) || null : null });
-  const base = { tipo: 'carrito', nro, cliente: info.nombre, contacto: info.tel, email: info.email, entrega: info.ent === 'envio' ? 'Envío a ' + info.dir : 'Retiro en el taller', notas: info.notas, subtotal: T.sub, pct: T.pct, motivo: T.why, descuento: T.desc, cupon: T.cupCode, cupDesc: T.cupDesc, envio: T.envio, sena: T.sena, senaPct: sh.sena || 0, pago: sh.pago || '', total: T.total, cur: Settings.currency, fecha: new Date().toISOString(), producto: `${items.length} producto${items.length > 1 ? 's' : ''}: ${items.map(i => i.producto).join(' / ')}`.slice(0, 300), precio: T.total, thumb: items[0]?.thumb || null };
+  const base = { tipo: 'carrito', nro, cliente: info.nombre, contacto: info.tel, email: info.email, entrega: info.ent === 'envio' ? 'Envío a ' + info.dir : 'Retiro en el taller', notas: info.notas, subtotal: T.sub, pct: T.pct, motivo: T.why, descuento: T.desc, cupon: T.cupCode, cupDesc: T.cupDesc, envio: T.envio, sena: T.sena, senaPct: sh.sena || 0, pago: sh.pago || '', payUrl: sh.payUrl || '', total: T.total, cur: Settings.currency, fecha: new Date().toISOString(), producto: `${items.length} producto${items.length > 1 ? 's' : ''}: ${items.map(i => i.producto).join(' / ')}`.slice(0, 300), precio: T.total, thumb: items[0]?.thumb || null };
   let data = { ...base, items }; if (JSON.stringify(data).length > 2.6e6) { data = { ...base, items: items.map(i => ({ ...i, img: null })), notas: (info.notas ? info.notas + ' · ' : '') + 'Las imágenes eran muy pesadas: pídeselas por WhatsApp.' }; }
   let inbox = false; if (CUSTOMER && CUSTOMER.ib) { await inboxCall('almix_inbox_send', { p_inbox: CUSTOMER.ib, p_data: data }, CUSTOMER.su, CUSTOMER.sk); inbox = true; }
   let mailed = false; const mail = { ...base, marca: Settings.brand, wa: Settings.wa || '', items: items.map(i => ({ producto: i.producto, cant: i.cant, unit: i.unit, total: i.total, thumb: i.thumb, diseno: i.diseno })) };
@@ -6130,7 +6142,7 @@ function receiptHTML(o) {
   <table><tr><th>Producto</th><th>Cant.</th><th>Precio</th><th>Total</th></tr>${o.items.map(i => `<tr><td>${esc(i.producto)}</td><td>${i.cant}</td><td>${money(i.unit)}</td><td>${money(i.total)}</td></tr>`).join('')}
   <tr><td colspan="3">Subtotal</td><td>${money(o.subtotal)}</td></tr>${orderExtras(o).map(([k, v]) => `<tr><td colspan="3">${esc(k)}</td><td>${v < 0 ? '− ' : ''}${money(Math.abs(v))}</td></tr>`).join('')}<tr class="t"><td colspan="3">Total</td><td>${money(o.total)}</td></tr></table>
   ${o.sena ? `<div class="pay"><b>Seña para empezar: ${money(o.sena)}</b>${o.pago ? '\n' + esc(o.pago) : ''}</div>` : o.pago ? `<div class="pay">${esc(o.pago)}</div>` : ''}
-  <p style="color:#6b7080;font-size:13px">El taller te contacta para confirmar el pedido y la fecha de entrega.</p><script>setTimeout(()=>print(),400)<\/script></body></html>`;
+  ${o.payUrl ? `<p><a href="${esc(o.payUrl)}" style="font-weight:800">💳 Pagar online</a></p>` : ''}<p style="color:#6b7080;font-size:13px">El taller te contacta para confirmar el pedido y la fecha de entrega.</p><script>setTimeout(()=>print(),400)<\/script></body></html>`;
 }
 function orderDone(o, st) {
   const d = $('#formDlg'), em = CUSTOMER && CUSTOMER.em; $('#formTitle').textContent = '✅ ¡Pedido enviado!';
@@ -6200,7 +6212,7 @@ function texto(d) {
   if (d.cupon) l.push('Código ' + limpio(d.cupon) + ': - ' + plata(d, d.cupDesc)); if (Number(d.envio)) l.push('Envío: ' + plata(d, d.envio));
   l.push('TOTAL: ' + plata(d, d.total), '', 'Cliente: ' + limpio(d.cliente) + ' · ' + limpio(d.contacto) + ' · ' + limpio(d.email), 'Entrega: ' + limpio(d.entrega));
   if (d.notas) l.push('Comentarios: ' + limpio(d.notas));
-  if (Number(d.sena)) l.push('', 'Seña para empezar: ' + plata(d, d.sena)); if (d.pago) l.push(String(d.pago).slice(0, 500));
+  if (Number(d.sena)) l.push('', 'Seña para empezar: ' + plata(d, d.sena)); if (d.pago) l.push(String(d.pago).slice(0, 500)); if (String(d.payUrl || '').indexOf('https://') === 0) l.push('Pagar online: ' + limpio(d.payUrl));
   return l.join('\\n');
 }
 function armar(d, imgs) {
@@ -6216,6 +6228,7 @@ function armar(d, imgs) {
     '<p style="text-align:right">Subtotal: ' + plata(d, d.subtotal) + (Number(d.pct) ? '<br>Descuento ' + Number(d.pct) + ' %: - ' + plata(d, d.descuento) : '') + (d.cupon ? '<br>Código ' + h(d.cupon) + ': - ' + plata(d, d.cupDesc) : '') + (Number(d.envio) ? '<br>Envío: ' + plata(d, d.envio) : '') + '<br><b style="font-size:20px">Total: ' + plata(d, d.total) + '</b></p>' +
     '<p>Cliente: <b>' + h(d.cliente) + '</b> · ' + h(d.contacto) + ' · ' + h(d.email) + '<br>Entrega: ' + h(d.entrega) + (d.notas ? '<br>Comentarios: ' + h(d.notas) : '') + '</p>' +
     (Number(d.sena) || d.pago ? '<p style="background:#fff4e6;border-radius:10px;padding:10px">' + (Number(d.sena) ? '<b>Seña para empezar: ' + plata(d, d.sena) + '</b><br>' : '') + String(d.pago || '').slice(0, 500).split(/\\n/).map(h).join('<br>') + '</p>' : '') +
+    (String(d.payUrl || '').indexOf('https://') === 0 ? '<p><a href="' + h(d.payUrl) + '" style="background:#009ee3;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:bold">Pagar online</a></p>' : '') +
     '<p style="color:#6b7080;font-size:13px">El taller te contacta para confirmar el pedido y la fecha de entrega.</p></div>';
 }`;
 function openGmailSetup() {
@@ -6249,6 +6262,7 @@ $('#bShop').addEventListener('click', async () => {
   const r = await formDialog('Tienda: envío, seña y cupones', [
     { k: 'env', label: 'Costo de envío a domicilio (0 = no se cobra)', t: 'num', v: s.env || 0, half: true }, { k: 'envGratis', label: 'Envío gratis desde (monto, 0 = nunca)', t: 'num', v: s.envGratis || 0, half: true },
     { k: 'minPed', label: 'Pedido mínimo (0 = sin mínimo)', t: 'num', v: s.minPed || 0, half: true }, { k: 'sena', label: 'Seña para empezar (% del total)', t: 'num', v: s.sena ?? 50, half: true },
+    { k: 'linkPago', label: 'Enlace de pago (Mercado Pago u otro, empieza con https://): el cliente ve un botón “Pagar”', v: s.linkPago || '' },
     { k: 'pago', label: 'Cómo te pagan la seña (alias, CVU, link de pago…): lo ve el cliente al terminar el pedido y en el mail', t: 'area', v: s.pago || '' },
     { k: 'cupones', label: 'Cupones, uno por renglón: CÓDIGO:descuento:vence:mínimo · ej. BIENVENIDA:10%:2026-12-31 · AMIGOS:500::5000', t: 'area', v: s.cupones || '' },
   ]); if (!r) return;
@@ -6426,6 +6440,7 @@ function acceptMsg(x) {
   if (x.total) l.push('', `Total: ${money(x.total)}`);
   if (x.fecha) l.push(`⏱️ Va a estar listo en ${x.n} ${(ACC_UNITS.find(u => u[0] === x.unit) || ACC_UNITS[0])[1]}, aproximadamente el ${fechaLarga(x.fecha)}.`);
   if (x.sena) l.push('', `Para empezar necesito una seña de ${money(x.sena)}.${x.pago ? '\n' + x.pago : ''}`);
+  if (x.payUrl) l.push(`💳 Puedes pagar acá: ${x.payUrl}`);
   if (x.link) l.push('', `📦 Puedes seguir tu pedido acá: ${x.link}`);
   l.push('', '¡Gracias por elegirnos!');
   return l.join('\n');
@@ -6435,7 +6450,7 @@ function acceptOrder(ids, src = null) {
   const first = os[0], shop = store.get('shopCfg') || {}, tel = String(first.contacto || '').replace(/\D/g, ''), last = store.get('accLast') || { n: 7, unit: 'habiles', link: true };
   const total = src && src.total ? +src.total : os.reduce((a, o) => a + (+o.precio || 0), 0);
   const senaPend = src && src.sena ? +src.sena : (os.reduce((a, o) => a + (+o.sena || 0), 0) ? 0 : (+shop.sena ? Math.ceil(total * shop.sena / 100) : 0));
-  const base = { cliente: first.cliente, nro: src?.nro || '', items: os.map(o => ({ cant: +o.cant || 1, producto: o.producto })), total, sena: senaPend, pago: src?.pago || shop.pago || '' };
+  const base = { cliente: first.cliente, nro: src?.nro || '', items: os.map(o => ({ cant: +o.cant || 1, producto: o.producto })), total, sena: senaPend, pago: src?.pago || shop.pago || '', payUrl: payOk(shop.linkPago) ? shop.linkPago.trim() : '' };
   const d = $('#formDlg'); $('#formTitle').textContent = '✅ Aceptar pedido de ' + (first.cliente || 'cliente');
   $('#formBody').innerHTML = `<div class="two"><div class="fld"><label class="l">Tiempo estimado</label><div style="display:flex;gap:6px"><input type="number" id="acN" min="0" value="${last.n}" style="width:80px"><select id="acU">${ACC_UNITS.map(u => `<option value="${u[0]}"${u[0] === last.unit ? ' selected' : ''}>${u[1]}</option>`).join('')}</select></div></div>
     <div class="fld"><label class="l">Fecha de entrega <em>puedes cambiarla</em></label><input type="date" id="acF"></div></div>
@@ -6693,6 +6708,98 @@ async function especialClick(e, list, code, d) {
   toast('Pedido creado ✔'); d.close(); if (location.hash === '#/orders') renderOrders(); setTimeout(() => acceptOrder([oid]), 200);
   return true;
 }
+
+/* ============================== TIENDA ONLINE, PAGO, AGENDA Y ESTADÍSTICAS ONLINE ============================== */
+/* ---- Tienda online en la nube: la misma tienda descargable, publicada con un enlace fijo ---- */
+function tiendaTok() { let t = store.get('tiendaTok'); if (!t) { t = rndTok(20); store.set('tiendaTok', t); } return t; }
+const tiendaURL = () => location.origin + location.pathname + '#/tienda/' + tiendaTok();
+async function publishTienda() {
+  const list = store.get('catalog') || []; if (!list.length) throw new Error('Tu catálogo está vacío: agrega productos primero');
+  await inboxCall('almix_tienda_put', { p_secret: ensureSyncCode(), p_token: tiendaTok(), p_html: catalogHTML(list) });
+  store.set('tiendaPub', Date.now());
+}
+async function openTiendaPublic(tok) {
+  document.body.innerHTML = '<p style="font-family:system-ui;text-align:center;margin-top:40px;color:#6b7080">Cargando la tienda…</p>';
+  let html = null; try { html = await inboxCall('almix_tienda_get', { p_token: tok }); } catch (e) { }
+  if (!html) { document.body.innerHTML = '<div style="font-family:system-ui;text-align:center;margin-top:40px"><h2>Tienda no encontrada</h2><p style="color:#6b7080">Puede que todavía no esté publicada.</p></div>'; return; }
+  document.open(); document.write(html); document.close();
+}
+const _renderCatalogT = renderCatalog;
+renderCatalog = function () {
+  _renderCatalogT(); const pub = store.get('tiendaPub'), hero = $('#catalog .hero'); if (!hero) return;
+  hero.insertAdjacentHTML('afterend', `<div class="box" style="margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><b>☁ Tienda online</b>
+    ${pub ? `<input readonly value="${esc(tiendaURL())}" style="flex:1;min-width:200px;border:1px solid var(--line);border-radius:8px;padding:6px" onclick="this.select()"><button type="button" class="btn ghost sm" id="tCopy">📋 Copiar</button><button type="button" class="btn ghost sm" id="tQr">QR</button><a class="btn ghost sm" target="_blank" href="${esc(tiendaURL())}">👁 Ver</a><button type="button" class="btn acc sm" id="tPub">↻ Actualizar</button><small class="note" style="margin:0">Se actualiza sola cuando cambias el catálogo · ${new Date(pub).toLocaleString('es')}</small>`
+      : '<span class="note" style="margin:0;flex:1">Publica tu catálogo con un enlace fijo para Instagram o WhatsApp, sin mandar archivos.</span><button type="button" class="btn acc sm" id="tPub">☁ Publicar tienda online</button>'}</div>`);
+  $('#tPub').onclick = async () => { $('#tPub').disabled = true; try { await publishTienda(); toast('Tienda online publicada ✔'); renderCatalog(); } catch (e) { toast(e.message, true); $('#tPub').disabled = false; } };
+  if ($('#tCopy')) $('#tCopy').onclick = () => navigator.clipboard.writeText(tiendaURL()).then(() => toast('Enlace copiado ✔'));
+  if ($('#tQr')) $('#tQr').onclick = () => { const w = window.open('', '_blank'); if (w) w.document.write(`<title>QR tienda</title><div style="text-align:center;font-family:system-ui;margin-top:30px"><h2>${esc(Settings.brand)}</h2><img src="${qrData(tiendaURL(), 8)}" style="width:320px;image-rendering:pixelated"><p>${esc(tiendaURL())}</p></div>`); };
+};
+let tiendaT = 0;
+const _saveListT = saveList;
+saveList = function (k, v) { const ok = _saveListT(k, v); if (ok && k === 'catalog' && store.get('tiendaPub') && !CUSTOMER) { clearTimeout(tiendaT); tiendaT = setTimeout(() => publishTienda().catch(e => console.warn('tienda', e)), 3000); } return ok; };
+
+/* ---- Enlace de pago para la seña ---- */
+const payOk = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '').trim());
+const _shopForLinkP = shopForLink;
+shopForLink = function () { const s = store.get('shopCfg') || {}, o = _shopForLinkP(); const pay = payOk(s.linkPago) ? s.linkPago.trim() : ''; if (!pay) return o; return { ...(o || { env: 0, envGratis: 0, minPed: 0, sena: 0, pago: '', cup: [] }), payUrl: pay }; };
+const _orderDoneP = orderDone;
+orderDone = function (o, st) {
+  _orderDoneP(o, st); const u = (CUSTOMER && CUSTOMER.sh && CUSTOMER.sh.payUrl) || o.payUrl; if (!u || !payOk(u)) return;
+  const row = $('#formBody .carttimer') || $('#formBody p'); row.insertAdjacentHTML('afterend', `<a class="btn acc" target="_blank" rel="noopener" href="${esc(u)}" style="margin-top:8px;display:inline-block">💳 Pagar ${o.sena ? 'la seña de ' + money(o.sena) : 'online'}</a>`);
+};
+
+/* ---- Agenda de entregas ---- */
+let agMes = 0;
+const isLate = o => o.entrega && o.entrega < today() && !['entregado', 'cancelado'].includes(o.estado);
+function renderAgenda() {
+  const el = $('#agenda'), list = (store.get('orders') || []).filter(o => o.entrega && o.estado !== 'cancelado'), late = list.filter(isLate);
+  const base = new Date(); base.setDate(1); base.setMonth(base.getMonth() + agMes); const y = base.getFullYear(), m = base.getMonth(), first = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
+  const col = e => (ESTADOS.find(x => x[0] === e) || ESTADOS[0])[2], hoy = today();
+  const next7 = list.filter(o => o.entrega >= hoy && o.entrega <= addWorkDays(7, 'corridos') && o.estado !== 'entregado').sort((a, b) => a.entrega.localeCompare(b.entrega));
+  const chip = o => `<div class="agi" data-ag="${o.id}" style="border-left:3px solid ${isLate(o) ? '#e63946' : col(o.estado)}">${esc(o.cliente || 'Cliente')}<small>${esc(String(o.producto || '').slice(0, 40))}</small></div>`;
+  let cells = ''; for (let k = 0; k < first; k++) cells += '<div class="agd off"></div>';
+  for (let d = 1; d <= days; d++) { const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`, os = list.filter(o => o.entrega === iso); cells += `<div class="agd${iso === hoy ? ' hoy' : ''}"><b>${d}</b>${os.map(chip).join('')}</div>`; }
+  el.innerHTML = `<div class="hero"><div><h1>📅 Agenda de entregas</h1><p>Tus pedidos según la fecha de entrega. Los atrasados aparecen en rojo.</p></div></div>
+    ${late.length ? `<div class="box" style="border:2px solid #e63946;margin-bottom:12px"><b style="color:#e63946">⏰ ${late.length} pedido${late.length > 1 ? 's' : ''} atrasado${late.length > 1 ? 's' : ''}</b>${late.map(o => `<div class="agrow" data-ag="${o.id}"><span>${esc(o.cliente || 'Cliente')} · ${esc(String(o.producto || '').slice(0, 50))}</span><small>era para el ${new Date(o.entrega + 'T12:00').toLocaleDateString('es')}</small></div>`).join('')}</div>` : ''}
+    <div class="box" style="margin-bottom:12px"><b>Próximos 7 días</b>${next7.length ? next7.map(o => `<div class="agrow" data-ag="${o.id}"><span>${esc(o.cliente || 'Cliente')} · ${esc(String(o.producto || '').slice(0, 50))}</span><small>${fechaLarga(o.entrega)} · ${esc((ESTADOS.find(x => x[0] === o.estado) || ['', ''])[1])}</small></div>`).join('') : '<p class="note" style="margin:6px 0 0">No hay entregas esta semana.</p>'}</div>
+    <div class="box"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><button type="button" class="btn ghost sm" id="agPrev">←</button><b>${(t => t[0].toUpperCase() + t.slice(1))(base.toLocaleDateString('es', { month: 'long', year: 'numeric' }))}</b><button type="button" class="btn ghost sm" id="agNext">→</button></div>
+    <div class="agg">${['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'].map(d => `<div class="agh">${d}</div>`).join('')}${cells}</div></div>`;
+  $('#agPrev').onclick = () => { agMes--; renderAgenda(); }; $('#agNext').onclick = () => { agMes++; renderAgenda(); };
+  el.querySelectorAll('[data-ag]').forEach(b => b.onclick = () => agendaOrder(b.dataset.ag));
+}
+function agendaOrder(id) {
+  const o = (store.get('orders') || []).find(x => x.id === id); if (!o) return; const d = $('#formDlg');
+  $('#formTitle').textContent = '📋 ' + (o.cliente || 'Pedido');
+  $('#formBody').innerHTML = `<p><b>${esc(o.producto || '')}</b>${o.cant > 1 ? ' × ' + o.cant : ''}<br>Entrega: ${o.entrega ? fechaLarga(o.entrega) : '—'}${isLate(o) ? ' <b style="color:#e63946">(atrasado)</b>' : ''}<br>Estado: ${esc((ESTADOS.find(x => x[0] === o.estado) || ['', ''])[1])} · ${money(o.precio)}</p>
+    <div class="fld"><label class="l">Cambiar fecha de entrega</label><input type="date" id="agF" value="${o.entrega || ''}"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn acc" id="agSave">Guardar fecha</button>${o.contacto ? '<button type="button" class="btn ghost" id="agMsg">💬 Mensaje</button>' : ''}<button type="button" class="btn ghost" id="agGo">Ver en Pedidos</button></div>`;
+  $('#agSave').onclick = () => { const l = store.get('orders') || [], k = l.findIndex(x => x.id === id); if (k < 0) return; l[k].entrega = $('#agF').value; if (saveList('orders', l)) { toast('Fecha actualizada ✔'); d.close(); renderAgenda(); } };
+  if ($('#agMsg')) $('#agMsg').onclick = () => openWaMsg(o);
+  $('#agGo').onclick = () => { d.close(); location.hash = '#/orders'; };
+  d.querySelector('.df').classList.add('hidden'); d.returnValue = ''; d.onclose = () => d.querySelector('.df').classList.remove('hidden'); if (!d.open) d.showModal();
+}
+$('#ddBiz').closest('.dd').querySelector('.ddm [data-go="orders"]').insertAdjacentHTML('afterend', '<button class="navbtn" id="navAgenda">📅 Agenda</button>');
+$('#navAgenda').addEventListener('click', () => { $('#dd').classList.remove('open'); location.hash = '#/agenda'; });
+if (!CUSTOMER) setTimeout(() => { const late = (store.get('orders') || []).filter(isLate); if (late.length && store.get('lateWarn') !== today()) { store.set('lateWarn', today()); toast(`⏰ Tienes ${late.length} pedido${late.length > 1 ? 's' : ''} atrasado${late.length > 1 ? 's' : ''}: míralos en Negocio → Agenda`, true); } }, 6000);
+
+/* ---- Estadísticas de la tienda online ---- */
+function logOnline(o) {
+  if (!o || !(o.items || o.producto)) return; const l = store.get('ventasOnline') || [];
+  l.push({ fecha: today(), nro: o.nro || '', total: +(o.total ?? o.precio) || 0, cupon: o.cupon || '', cupDesc: +o.cupDesc || 0, gc: !!(o.cupon && /^GC-/.test(o.cupon)), items: (o.items || [{ tool: o.tool, producto: o.producto, cant: 1, total: +o.precio || 0 }]).map(i => ({ tool: i.tool || '', cant: +i.cant || 1, total: +i.total || 0 })) });
+  store.set('ventasOnline', l.slice(-2000));
+}
+const _renderStatsO = renderStats;
+renderStats = function () {
+  _renderStatsO(); const l = store.get('ventasOnline') || [], el = $('#stats'); if (!el) return;
+  const mes = today().slice(0, 7), lm = l.filter(v => v.fecha.startsWith(mes)), tot = l.reduce((a, v) => a + v.total, 0), totM = lm.reduce((a, v) => a + v.total, 0);
+  const prod = {}; for (const v of l) for (const i of v.items) { const n = (TOOLS.find(t => t.id === i.tool) || {}).name || 'Otros'; prod[n] = (prod[n] || 0) + i.cant; }
+  const top = Object.entries(prod).sort((a, b) => b[1] - a[1]).slice(0, 6), maxQ = top.length ? top[0][1] : 1;
+  const cups = {}; for (const v of l) if (v.cupon) cups[v.gc ? 'Gift cards' : v.cupon] = (cups[v.gc ? 'Gift cards' : v.cupon] || 0) + 1;
+  el.insertAdjacentHTML('beforeend', `<div class="box" style="margin-top:18px"><h3 style="margin-top:0">🛒 Tienda online</h3>${!l.length ? '<p class="note">Todavía no aceptaste pedidos del enlace para clientes. Los vas a ver acá desde el primero que aceptes.</p>' : `
+    <div class="cards4"><div class="stat"><small>Pedidos online</small><b>${l.length}</b></div><div class="stat"><small>Vendido online</small><b>${money(tot)}</b></div><div class="stat"><small>Este mes</small><b>${money(totM)}</b><small>${lm.length} pedido${lm.length === 1 ? '' : 's'}</small></div><div class="stat"><small>Ticket promedio</small><b>${money(tot / l.length)}</b></div></div>
+    <div class="two" style="margin-top:12px"><div><b>Lo más pedido</b>${top.map(([n, q]) => `<div style="margin:6px 0"><small>${esc(n)} · ${q} u.</small><div style="height:8px;border-radius:4px;background:var(--line)"><div style="height:8px;border-radius:4px;background:var(--accent);width:${Math.round(q / maxQ * 100)}%"></div></div></div>`).join('')}</div>
+    <div><b>Cupones y gift cards</b>${Object.keys(cups).length ? Object.entries(cups).sort((a, b) => b[1] - a[1]).map(([c, n]) => `<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 0"><small>${esc(c)}</small><b>${n}</b></div>`).join('') : '<p class="note">Ningún pedido usó códigos todavía.</p>'}<p class="note">${Math.round(l.filter(v => v.cupon).length / l.length * 100)} % de los pedidos usó un código.</p></div></div>`}</div>`);
+};
 /* ============================== INICIO ============================== */
 for (const t of TOOLS) { const v = I18N_TOOLS[t.id]; if (v) { I18N_DICT[t.name] = [v[0], v[2]]; I18N_DICT[t.desc] = [v[1], v[3]]; } }
 applyBrand(); fillPrinterSelects(); renderLoadedSwatches(); applyTheme(); $('#langSel').value = Settings.lang || 'es'; route(); if (!store.get('tourDone') && !CUSTOMER) setTimeout(() => openTour(0), 900); if (Settings.lang && Settings.lang !== 'es') translateAll();

@@ -113,7 +113,7 @@ function checkout() {
 async function sendCart(info) {
   const c = cartGet(), T = cartTotals(c, { cupon: info.cupon, envio: info.ent === 'envio' }), nro = 'P' + Date.now().toString(36).slice(-5).toUpperCase(), sh = SHOP();
   const items = []; for (const it of c.items) items.push({ tool: it.tool, producto: it.name + (it.det ? ' · ' + it.det : ''), cant: it.qty, unit: it.unit, total: it.qty * it.unit, thumb: it.thumb, diseno: it.diseno, medidas: it.medidas, img: it.img ? (await IDB.get('cartimg:' + it.id)) || null : null });
-  const base = { tipo: 'carrito', nro, cliente: info.nombre, contacto: info.tel, email: info.email, entrega: info.ent === 'envio' ? 'Envío a ' + info.dir : 'Retiro en el taller', notas: info.notas, subtotal: T.sub, pct: T.pct, motivo: T.why, descuento: T.desc, cupon: T.cupCode, cupDesc: T.cupDesc, envio: T.envio, sena: T.sena, senaPct: sh.sena || 0, pago: sh.pago || '', total: T.total, cur: Settings.currency, fecha: new Date().toISOString(), producto: `${items.length} producto${items.length > 1 ? 's' : ''}: ${items.map(i => i.producto).join(' / ')}`.slice(0, 300), precio: T.total, thumb: items[0]?.thumb || null };
+  const base = { tipo: 'carrito', nro, cliente: info.nombre, contacto: info.tel, email: info.email, entrega: info.ent === 'envio' ? 'Envío a ' + info.dir : 'Retiro en el taller', notas: info.notas, subtotal: T.sub, pct: T.pct, motivo: T.why, descuento: T.desc, cupon: T.cupCode, cupDesc: T.cupDesc, envio: T.envio, sena: T.sena, senaPct: sh.sena || 0, pago: sh.pago || '', payUrl: sh.payUrl || '', total: T.total, cur: Settings.currency, fecha: new Date().toISOString(), producto: `${items.length} producto${items.length > 1 ? 's' : ''}: ${items.map(i => i.producto).join(' / ')}`.slice(0, 300), precio: T.total, thumb: items[0]?.thumb || null };
   let data = { ...base, items }; if (JSON.stringify(data).length > 2.6e6) { data = { ...base, items: items.map(i => ({ ...i, img: null })), notas: (info.notas ? info.notas + ' · ' : '') + 'Las imágenes eran muy pesadas: pídeselas por WhatsApp.' }; }
   let inbox = false; if (CUSTOMER && CUSTOMER.ib) { await inboxCall('almix_inbox_send', { p_inbox: CUSTOMER.ib, p_data: data }, CUSTOMER.su, CUSTOMER.sk); inbox = true; }
   let mailed = false; const mail = { ...base, marca: Settings.brand, wa: Settings.wa || '', items: items.map(i => ({ producto: i.producto, cant: i.cant, unit: i.unit, total: i.total, thumb: i.thumb, diseno: i.diseno })) };
@@ -129,7 +129,7 @@ function receiptHTML(o) {
   <table><tr><th>Producto</th><th>Cant.</th><th>Precio</th><th>Total</th></tr>${o.items.map(i => `<tr><td>${esc(i.producto)}</td><td>${i.cant}</td><td>${money(i.unit)}</td><td>${money(i.total)}</td></tr>`).join('')}
   <tr><td colspan="3">Subtotal</td><td>${money(o.subtotal)}</td></tr>${orderExtras(o).map(([k, v]) => `<tr><td colspan="3">${esc(k)}</td><td>${v < 0 ? '− ' : ''}${money(Math.abs(v))}</td></tr>`).join('')}<tr class="t"><td colspan="3">Total</td><td>${money(o.total)}</td></tr></table>
   ${o.sena ? `<div class="pay"><b>Seña para empezar: ${money(o.sena)}</b>${o.pago ? '\n' + esc(o.pago) : ''}</div>` : o.pago ? `<div class="pay">${esc(o.pago)}</div>` : ''}
-  <p style="color:#6b7080;font-size:13px">El taller te contacta para confirmar el pedido y la fecha de entrega.</p><script>setTimeout(()=>print(),400)<\/script></body></html>`;
+  ${o.payUrl ? `<p><a href="${esc(o.payUrl)}" style="font-weight:800">💳 Pagar online</a></p>` : ''}<p style="color:#6b7080;font-size:13px">El taller te contacta para confirmar el pedido y la fecha de entrega.</p><script>setTimeout(()=>print(),400)<\/script></body></html>`;
 }
 function orderDone(o, st) {
   const d = $('#formDlg'), em = CUSTOMER && CUSTOMER.em; $('#formTitle').textContent = '✅ ¡Pedido enviado!';
@@ -199,7 +199,7 @@ function texto(d) {
   if (d.cupon) l.push('Código ' + limpio(d.cupon) + ': - ' + plata(d, d.cupDesc)); if (Number(d.envio)) l.push('Envío: ' + plata(d, d.envio));
   l.push('TOTAL: ' + plata(d, d.total), '', 'Cliente: ' + limpio(d.cliente) + ' · ' + limpio(d.contacto) + ' · ' + limpio(d.email), 'Entrega: ' + limpio(d.entrega));
   if (d.notas) l.push('Comentarios: ' + limpio(d.notas));
-  if (Number(d.sena)) l.push('', 'Seña para empezar: ' + plata(d, d.sena)); if (d.pago) l.push(String(d.pago).slice(0, 500));
+  if (Number(d.sena)) l.push('', 'Seña para empezar: ' + plata(d, d.sena)); if (d.pago) l.push(String(d.pago).slice(0, 500)); if (String(d.payUrl || '').indexOf('https://') === 0) l.push('Pagar online: ' + limpio(d.payUrl));
   return l.join('\\n');
 }
 function armar(d, imgs) {
@@ -215,6 +215,7 @@ function armar(d, imgs) {
     '<p style="text-align:right">Subtotal: ' + plata(d, d.subtotal) + (Number(d.pct) ? '<br>Descuento ' + Number(d.pct) + ' %: - ' + plata(d, d.descuento) : '') + (d.cupon ? '<br>Código ' + h(d.cupon) + ': - ' + plata(d, d.cupDesc) : '') + (Number(d.envio) ? '<br>Envío: ' + plata(d, d.envio) : '') + '<br><b style="font-size:20px">Total: ' + plata(d, d.total) + '</b></p>' +
     '<p>Cliente: <b>' + h(d.cliente) + '</b> · ' + h(d.contacto) + ' · ' + h(d.email) + '<br>Entrega: ' + h(d.entrega) + (d.notas ? '<br>Comentarios: ' + h(d.notas) : '') + '</p>' +
     (Number(d.sena) || d.pago ? '<p style="background:#fff4e6;border-radius:10px;padding:10px">' + (Number(d.sena) ? '<b>Seña para empezar: ' + plata(d, d.sena) + '</b><br>' : '') + String(d.pago || '').slice(0, 500).split(/\\n/).map(h).join('<br>') + '</p>' : '') +
+    (String(d.payUrl || '').indexOf('https://') === 0 ? '<p><a href="' + h(d.payUrl) + '" style="background:#009ee3;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:bold">Pagar online</a></p>' : '') +
     '<p style="color:#6b7080;font-size:13px">El taller te contacta para confirmar el pedido y la fecha de entrega.</p></div>';
 }`;
 function openGmailSetup() {
@@ -248,6 +249,7 @@ $('#bShop').addEventListener('click', async () => {
   const r = await formDialog('Tienda: envío, seña y cupones', [
     { k: 'env', label: 'Costo de envío a domicilio (0 = no se cobra)', t: 'num', v: s.env || 0, half: true }, { k: 'envGratis', label: 'Envío gratis desde (monto, 0 = nunca)', t: 'num', v: s.envGratis || 0, half: true },
     { k: 'minPed', label: 'Pedido mínimo (0 = sin mínimo)', t: 'num', v: s.minPed || 0, half: true }, { k: 'sena', label: 'Seña para empezar (% del total)', t: 'num', v: s.sena ?? 50, half: true },
+    { k: 'linkPago', label: 'Enlace de pago (Mercado Pago u otro, empieza con https://): el cliente ve un botón “Pagar”', v: s.linkPago || '' },
     { k: 'pago', label: 'Cómo te pagan la seña (alias, CVU, link de pago…): lo ve el cliente al terminar el pedido y en el mail', t: 'area', v: s.pago || '' },
     { k: 'cupones', label: 'Cupones, uno por renglón: CÓDIGO:descuento:vence:mínimo · ej. BIENVENIDA:10%:2026-12-31 · AMIGOS:500::5000', t: 'area', v: s.cupones || '' },
   ]); if (!r) return;
