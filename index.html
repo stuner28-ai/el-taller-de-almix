@@ -3591,6 +3591,37 @@ tool({
   }
 });
 
+/* ---------- ETIQUETAS PARA VALIJAS ---------- */
+tool({
+  id: 'equipaje', name: 'Etiquetas para valijas', cat: 'texto', emo: '🧳', grad: ['#89f7fe', '#66a6ff'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Etiquetas para valijas, mochilas y bolsos con nombre, teléfono y un QR a tu WhatsApp por si se pierden. Con ranura para la correa.',
+  params: [
+    P.text('texto', 'Nombre', 'Valentina Gómez'), P.text('tel', 'Teléfono (con código de país)', '5491122334455'), P.text('linea', 'Frase', 'Si encontrás mi valija, escribime'),
+    P.font('font', 'Tipografía', 'Righteous'), P.chk('qr', 'QR a WhatsApp', true), P.chk('verTel', 'Mostrar el teléfono', true),
+    P.num('ancho', 'Ancho (mm)', 90, 60, 130, 1), P.num('alto', 'Alto (mm)', 55, 40, 90, 1), P.num('gbase', 'Grosor (mm)', 3, 2, 5, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1), P.chk('borde', 'Borde en relieve', true),
+    P.hdr('Colores'), P.color('c1', 'Etiqueta (clara)', '#ffd166'), P.color('c2', 'Texto y QR (oscuro)', '#1d3557'),
+    ...TSP(), ...DECORP(),
+  ],
+  async build(p) {
+    await ensureFont(p.font); await ensureFont('Poppins');
+    const W = p.ancho, H = p.alto, slotW = 9, pxmm = clamp(Math.sqrt(3e6 / ((W + 4) * (H + 4))), 8, 14), w = Math.ceil((W + 4) * pxmm), h = Math.ceil((H + 4) * pxmm), x0 = 2 * pxmm, y0 = 2 * pxmm, Wp = W * pxmm, Hp = H * pxmm, cy = y0 + Hp / 2;
+    const plate = drawField(w, h, x => { x.beginPath(); x.roundRect(x0, y0, Wp, Hp, 6 * pxmm); x.fill(); });
+    const slot = drawField(w, h, x => { x.beginPath(); x.roundRect(x0 + 3.5 * pxmm, cy - Hp * 0.32, 3.5 * pxmm, Hp * 0.64, 1.75 * pxmm); x.fill(); });
+    const base = R.sub(plate, slot), rim = p.borde ? R.sub(base, drawField(w, h, x => { x.beginPath(); x.roundRect(x0 + 1.3 * pxmm, y0 + 1.3 * pxmm, Wp - 2.6 * pxmm, Hp - 2.6 * pxmm, 5 * pxmm); x.fill(); })) : null;
+    const num = String(p.tel || '').replace(/\D/g, ''); let q = null;
+    if (p.qr && num) { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; q = qrcode(0, 'L'); q.addData('https://wa.me/' + num); q.make(); }
+    const m = 4 * pxmm, cx0 = x0 + slotW * pxmm, qs = q ? Math.min(Hp - 2 * m, Math.max(q.getModuleCount() * 1.05 * pxmm, Wp * 0.3)) : 0, qx = x0 + Wp - m - qs, tx0 = cx0, tx1 = q ? qx - 3 * pxmm : x0 + Wp - m, tw = tx1 - tx0, tc = (tx0 + tx1) / 2;
+    const txt = drawField(w, h, x => {
+      const rows = [[p.texto, p.font, 0.3], [p.linea, 'Poppins', 0.11], [p.verTel && num ? '+' + num : '', 'Poppins', 0.13]].filter(r => String(r[0]).trim());
+      const tot = rows.reduce((a, r) => a + r[2], 0) + (rows.length - 1) * 0.06; let y = cy - Hp * tot / 2;
+      for (const r of rows) { drawText(x, r[0], r[1], fitText(r[0], r[1], tw / pxmm, Hp * r[2] / pxmm) * pxmm, tc, y + Hp * r[2] / 2); y += Hp * (r[2] + 0.06); }
+    });
+    const top = R.union(R.dilate(R.bin(txt), w, h, 0.18 * pxmm), q ? drawField(w, h, x => drawQR(x, q, qx, cy - qs / 2, qs)) : null, rim);
+    const mod = q ? qs / q.getModuleCount() / pxmm : 0;
+    return { parts: [part('Etiqueta', R.geo(base, w, h, pxmm, 0, p.gbase), p.c1), part('Texto y QR', R.geo(R.inter(top, base), w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1.5, eps: 0.2 }), p.c2)], note: `Etiqueta de ${W} × ${H} mm con ranura para una correa de hasta 25 mm.${q ? ` QR con cuadraditos de ${mod.toFixed(2)} mm${mod < 0.8 ? ': agranda la etiqueta para que se escanee bien' : ''}.` : ''} Usa PETG o TPU para que aguante los golpes.` };
+  }
+});
+
 /* ============================== INTERFAZ ============================== */
 const CATS = [['all', 'Todas'], ['fav', '★ Favoritas'], ['rec', '🕘 Recientes'], ['luz', 'Litofanías y luz'], ['texto', 'Nombres y texto'], ['imagen', 'De imagen a 3D'], ['org', 'Organización'], ['deco', 'Hogar y deco'], ['juegos', 'Juegos'], ['negocio', 'Negocio']];
 tool({ id: 'cotizador', name: 'Cotizador de impresión', cat: 'negocio', emo: '💲', grad: ['#43e97b', '#1a8f5a'], desc: 'Calcula costo y precio de venta: filamento, luz, desgaste, mano de obra y margen.', link: 'quote' });
@@ -4389,7 +4420,7 @@ $('#bClientLink').addEventListener('click', async () => {
     store.set('clientDq', dq); store.set('clientDm', dm); store.set('clientCt', ct); store.set('clientKit', kit); const cbx = store.get('contactBtn');
     const cfg = { b: Settings.brand, wa: Settings.wa, ig: Settings.ig, pr: Settings.printer, d: Settings.density, cur: Settings.currency, q: { fill: Object.assign(quoteDefaults(), store.get('quote') || {}).fill }, k: priceCoef(), dq, dm, ct, kit, gm: store.get('gmailUrl') || '', em: store.get('ownerMail') || '', cb: cbx && cbx.on ? cbx : null, sh: shopForLink(), rv: resenasForLink(), pp: printProfile(), t, r, min, fp: store.get('fixedPrices') || {}, ib, ...(sv.url && sv.url !== SYNC_DEFAULT.url ? { su: sv.url, sk: sv.key } : {}) };
     delete cfg.q.name; const url = location.origin + location.pathname + '?c=' + packJSON(cfg);
-    navigator.clipboard.writeText(url).catch(() => { });
+    navigator.clipboard.writeText(url).catch(() => { }); store.set('clientUrl', url);
     const d2 = $('#formDlg'); $('#formTitle').textContent = 'Tu enlace para clientes';
     $('#formBody').innerHTML = `<p class="note">Copiado al portapapeles. Pégalo en tu biografía de Instagram, estados de WhatsApp o mándalo a cada cliente.</p><textarea rows="4" style="width:100%;font-size:11px" readonly>${esc(url)}</textarea><div style="text-align:center;margin-top:8px"><img src="${qrData(url, 4)}" style="width:180px;image-rendering:pixelated"><p class="note">QR para imprimir en tu local o tarjetas</p></div><p class="note">Si cambias tus costos, genera el enlace de nuevo: el precio viaja dentro del enlace.</p>`;
     d2.returnValue = ''; d2.onclose = null; d2.showModal();
@@ -4538,6 +4569,7 @@ $('#btnTheme').addEventListener('click', () => { store.set('theme', document.bod
 const I18N_TOOLS = {
   posavasos: ['Custom coasters', 'Coasters with text, ornament or logo, raised rim, background pattern and a recess underneath for cork or rubber.', 'Porta-copos personalizados', 'Porta-copos com texto, enfeite ou logo, borda elevada, padrão de fundo e encaixe para cortiça.'],
   senalador: ['Bookmarks', 'Bookmarks with a name or quote, ornament, ribbon tips and a hole for a tassel. Great as souvenirs.', 'Marcadores de livro', 'Marcadores com nome ou frase, enfeite, pontas de fita e furo para cordão. Ótimos como lembrancinha.'],
+  equipaje: ['Luggage tags', 'Tags for suitcases, backpacks and bags with name, phone and a QR to your WhatsApp in case they get lost. With a strap slot.', 'Etiquetas de mala', 'Etiquetas para malas, mochilas e bolsas com nome, telefone e um QR para o seu WhatsApp caso se percam. Com abertura para a alça.'],
   braille: ['Braille signs', 'Signs for restrooms, offices, clinics and shops with raised text and real braille (grade 1, Spanish). High contrast and standard dot sizes.', 'Sinalização em braille', 'Placas para banheiros, escritórios, consultórios e lojas com texto em relevo e braille real (grau 1). Alto contraste e pontos no tamanho padrão.'],
   colgante: ['Door hangers', 'Signs that hang on the door handle: “Do not disturb”, kids room names, offices, hotels or clinics.', 'Plaquinhas de porta', 'Plaquinhas para pendurar na maçaneta: “Não perturbe”, nome do quarto das crianças, escritórios, hotéis ou consultórios.'],
   copa: ['Wine glass charms', 'Name rings that clip onto the stem so nobody mixes up their glass. Great favours for weddings and birthdays.', 'Marcadores de taça', 'Anéis com nome que se prendem no pé da taça para ninguém trocar a sua. Lembrancinha ideal para casamentos e aniversários.'],
@@ -5346,6 +5378,7 @@ const CFG_BASE = {
 const CFG_TOOL = {
   litofania: ['lito'], lampara: ['lito', { brim: 0 }], abanico: ['lito', { brim: 0, tips: ['Imprime cada hoja plana sobre la cama.'] }], fotopuzzle: ['lito', { brim: 0 }], litobox: ['lito'], lightbox: ['texto', { ironing: false, layer: 0.16 }], shadowbox: ['texto', { ironing: false, layer: 0.16 }],
   letrero: ['texto'], llavero: ['texto', { walls: 4 }], lote: ['texto', { walls: 4 }], recuerdos: ['texto', { walls: 4 }], sello: ['texto', { ironing: false, layer: 0.12, tips: ['Capa 0.12 para que el relieve del sello salga nítido.'] }],
+  equipaje: ['texto', { walls: 3, infill: 40, material: 'PETG o TPU' }],
   braille: ['texto', { layer: 0.12, walls: 3, infill: 30, ironing: false, tips: ['Capa de 0.12 mm: los puntos de braille salen redondos.', 'Sin planchado, para no aplastar los puntos.', 'Pide que una persona que lea braille revise el cartel.'] }],
   colgante: ['texto', { walls: 3, infill: 25 }], copa: ['texto', { walls: 3, infill: 100, material: 'PETG o TPU', tips: ['PETG o TPU: el anillo se abre sin quebrarse.'] }],
   servilletero: ['pieza', { walls: 3, infill: 20, support: false, tips: ['Se imprime parado, como sale en pantalla: no necesita soportes.', 'Para gastronomía usa PETG.'] }], centromesa: ['pieza', { walls: 3, infill: 15, support: false, tips: ['Usa velitas LED: una vela encendida derrite el plástico.', 'Si el cartel es muy alto, elige “Cartel aparte” e imprímelo acostado.'] }],
@@ -5430,6 +5463,7 @@ const PRESETS = {
     ['🕊️ Bautismo', { evento: 'Mi bautismo · Tomás', font: 'Dancing Script', adorno: 'estrella', c1: '#ffffff', c2: '#4cc9f0' }], ['🎉 Cumple', { evento: 'Gracias por venir · 6 años', font: 'Luckiest Guy', adorno: 'estrella', c1: '#ffffff', c2: '#f72585' }]],
   neon: [['🍸 Bar', { texto: 'Bar', font: 'Pacifico', tam: 60 }], ['💗 Love', { texto: 'Love', font: 'Great Vibes', tam: 60 }], ['🎮 Game', { texto: 'GAME', font: 'Bangers', tam: 50 }]],
   posavasos: [['☕ Café', { modo: 'texto', texto: 'Café\ncon amor', font: 'Pacifico', forma: 'circulo', borde: true, fondo: 'ninguno', c1: '#3d2b1f', c2: '#f4a261', c3: '#ffffff' }], ['🌿 Hogar', { modo: 'adorno', adorno: 'flor', forma: 'hexagono', borde: true, fondo: 'puntos', c1: '#f1faee', c2: '#2a9d8f', c3: '#2a9d8f', cFondo: '#a8dadc' }], ['🍺 Bar', { modo: 'texto', texto: 'SALUD!', font: 'Bebas Neue', forma: 'insignia', borde: false, fondo: 'rayas', c1: '#1d1f2b', c3: '#ffd166', cFondo: '#444a5e' }], ['❤️ Pareja', { modo: 'adorno', adorno: 'corazon', forma: 'cuadrado', borde: true, fondo: 'corazones', fondoTam: 8, c1: '#ffffff', c2: '#e63946', c3: '#e63946', cFondo: '#ffc2c7' }]],
+  equipaje: [['✈️ Viajera', { texto: 'Valentina Gómez', font: 'Righteous', c1: '#ffd166', c2: '#1d3557' }], ['🎒 Mochila', { texto: 'Mateo', linea: 'Si me encontrás, avisame', font: 'Luckiest Guy', ancho: 75, alto: 45, c1: '#3a86ff', c2: '#ffffff' }], ['🖤 Elegante', { texto: 'A. Martínez', font: 'Montserrat', qr: false, c1: '#1d1f2b', c2: '#e9c46a' }]],
   braille: [['🚻 Baño', { texto: 'Baño', adorno: 'ninguno', c1: '#1d3557', c2: '#ffffff' }], ['🚪 Oficina', { texto: 'Oficina 2', ancho: 160, alto: 90, c1: '#ffffff', c2: '#1d3557' }], ['🩺 Consultorio', { texto: 'Consultorio\n1', alto: 130, c1: '#2a9d8f', c2: '#ffffff' }], ['🔥 Salida', { texto: 'Salida', ancho: 160, alto: 80, c1: '#38b000', c2: '#ffffff' }]],
   colgante: [['🧸 Cuarto', { texto: 'Cuarto\nde Mateo', font: 'Luckiest Guy', adorno: 'estrella', forma: 'arco', c1: '#a1c4fd', c2: '#1d3557' }], ['🤫 No molestar', { texto: 'No\nmolestar', font: 'Pacifico', adorno: 'luna', forma: 'rect', c1: '#1d3557', c2: '#ffd166' }], ['🌸 Princesa', { texto: 'Lola', font: 'Dancing Script', adorno: 'corona', forma: 'nube', c1: '#ffafcc', c2: '#ffffff' }], ['💼 Oficina', { texto: 'En\nreunión', font: 'Bebas Neue', adorno: 'ninguno', forma: 'rect', c1: '#ffffff', c2: '#e63946' }]],
   copa: [['💗 Corazón', { texto: 'Sofi', font: 'Pacifico', forma: 'corazon', c1: '#b5179e', c2: '#ffffff' }], ['⭐ Estrella', { texto: 'Leo', font: 'Fredoka', forma: 'estrella', c1: '#ffd166', c2: '#1d3557' }], ['🏷️ Elegante', { texto: 'Ana', font: 'Great Vibes', forma: 'etiqueta', c1: '#ffffff', c2: '#b08d57' }]],
@@ -5706,16 +5740,17 @@ async function openInbox() {
   let list = []; try { list = await inboxList(); } catch (e) { $('#formBody').innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
   const code = sync().code;
   $('#formBody').innerHTML = !list.length ? '<p class="note">Todavía no llegaron pedidos desde tu enlace para clientes. Cuando un cliente pida, aparece acá con su diseño y su imagen.</p>' :
-    list.map(r => { const o = r.data || {}; if (o.tipo === 'resena') return resenaCard(r); return `<div class="box" style="margin:8px 0;padding:10px;display:flex;gap:10px;align-items:flex-start">${o.thumb ? `<img src="${o.thumb}" style="width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none">` : ''}
+    list.map(r => { const o = r.data || {}; if (o.tipo === 'resena') return resenaCard(r); if (o.tipo === 'especial') return especialCard(r); return `<div class="box" style="margin:8px 0;padding:10px;display:flex;gap:10px;align-items:flex-start">${o.thumb ? `<img src="${o.thumb}" style="width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none">` : ''}
       <div style="flex:1;min-width:0"><b>${esc(o.cliente || 'Cliente')}</b> <small style="color:var(--muted)">${new Date(r.created_at).toLocaleString('es')}</small><br><small>${esc(o.producto || '')} · ${esc(o.medidas || '')}</small><br><b style="color:var(--accent)">${money(o.precio)}</b>${o.contacto ? ` · <small>${esc(o.contacto)}</small>` : ''}${o.notas ? `<br><small style="color:var(--muted)">${esc(o.notas)}</small>` : ''}${o.items ? `<div style="margin-top:6px">${o.nro ? `<small><b>Pedido ${esc(o.nro)}</b>${o.email ? ' · ' + esc(o.email) : ''}${o.entrega ? ' · ' + esc(o.entrega) : ''}${o.pct ? ` · descuento ${o.pct} %` : ''}${o.cupon ? ` · código ${esc(o.cupon)}` : ''}${o.envio ? ` · envío ${money(o.envio)}` : ''}${o.sena ? ` · seña ${money(o.sena)}` : ''}</small>` : ''}${o.items.map(i => `<div style="display:flex;gap:6px;align-items:center;margin-top:4px">${i.thumb ? `<img src="${i.thumb}" style="width:34px;height:34px;border-radius:6px;object-fit:cover">` : ''}<small style="flex:1">${i.cant} × ${esc(i.producto)}</small><small><b>${money(i.total)}</b></small>${i.diseno ? `<a href="${esc(i.diseno)}" target="_blank" style="font-size:12px">🔗</a>` : ''}</div>`).join('')}</div>` : ''}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn acc sm" data-iadd="${r.id}">✅ Aceptar pedido</button>${o.diseno ? `<a class="btn ghost sm" href="${esc(o.diseno)}" target="_blank">🔗 Ver diseño</a>` : ''}${o.img ? `<button type="button" class="btn ghost sm" data-iimg="${r.id}">⬇ Imagen del cliente</button>` : ''}<button type="button" class="btn ghost sm" data-idel="${r.id}">🗑</button></div></div></div>`; }).join('');
   $('#formBody').onclick = async e => {
     if (await resenaClick(e, list, code, d)) return;
+    if (await especialClick(e, list, code, d)) return;
     const add = e.target.closest('[data-iadd]'), img = e.target.closest('[data-iimg]'), del = e.target.closest('[data-idel]'); if (!add && !img && !del) return; e.preventDefault();
     const id = +(add || img || del).dataset[add ? 'iadd' : img ? 'iimg' : 'idel'], row = list.find(x => x.id === id), o = row.data || {};
     if (img) { const a = document.createElement('a'); a.href = o.img; a.download = `imagen_${slug(o.cliente || 'cliente')}.jpg`; a.click(); return; }
     const added = [];
-    if (add && o.items) { const orders = store.get('orders') || [], f = o.subtotal ? ((+o.total || 0) - (+o.envio || 0)) / o.subtotal : 1 - (+o.pct || 0) / 100; for (const it of o.items) { const oid = uid(); added.push(oid); if (it.img) await IDB.set('img:' + oid, it.img); orders.push({ id: oid, hasImg: !!it.img, creado: today(), cliente: o.cliente || 'Cliente', contacto: o.contacto || '', producto: it.producto || '', cant: it.cant || 1, precio: Math.round((+it.total || 0) * f), sena: 0, estado: 'pendiente', entrega: '', notas: [o.nro ? 'Pedido ' + o.nro : '', o.email, o.entrega, o.envio ? 'Envío ' + money(o.envio) : '', o.cupon ? 'Código ' + o.cupon : '', o.sena ? 'Seña ' + money(o.sena) : '', o.notas].filter(Boolean).join(' · '), diseno: it.diseno || '', thumb: it.thumb || '' }); } if (!saveList('orders', orders)) return; }
+    if (add && o.items) { const orders = store.get('orders') || [], f = o.subtotal ? ((+o.total || 0) - (+o.envio || 0)) / o.subtotal : 1 - (+o.pct || 0) / 100; for (const it of o.items) { const oid = uid(); added.push(oid); if (it.img) await IDB.set('img:' + oid, it.img); orders.push({ id: oid, hasImg: !!it.img, creado: today(), cliente: o.cliente || 'Cliente', contacto: o.contacto || '', producto: it.producto || '', cant: it.cant || 1, precio: Math.round((+it.total || 0) * f), sena: 0, estado: 'pendiente', entrega: '', notas: [o.nro ? 'Pedido ' + o.nro : '', o.email, o.entrega, o.envio ? 'Envío ' + money(o.envio) : '', o.cupon ? 'Código ' + o.cupon : '', o.sena ? 'Seña ' + money(o.sena) : '', o.notas].filter(Boolean).join(' · '), diseno: it.diseno || '', thumb: it.thumb || '' }); } if (!saveList('orders', orders)) return;  gcRedeem(o); }
     else if (add) { const orders = store.get('orders') || [], oid = uid(); added.push(oid); if (o.img) await IDB.set('img:' + oid, o.img); orders.push({ id: oid, hasImg: !!o.img, creado: today(), cliente: o.cliente || 'Cliente', contacto: o.contacto || '', producto: o.producto || '', cant: 1, precio: +o.precio || 0, sena: 0, estado: 'pendiente', entrega: '', notas: o.notas || '', diseno: o.diseno || '', thumb: o.thumb || '' }); if (!saveList('orders', orders)) return; }
     if (add || del) { if (del && !confirm('¿Borrar este pedido online?')) return; try { await inboxCall('almix_inbox_delete', { p_secret: code, p_id: id }); } catch (er) { } toast(add ? 'Agregado a tus pedidos ✔' : 'Pedido online borrado'); d.close(); if (location.hash === '#/orders') renderOrders(); if (add && added.length) setTimeout(() => acceptOrder(added, o), 150); }
   };
@@ -6438,7 +6473,7 @@ async function checkNewOrders(first = false) {
   if (!nuevos.length || !avisosOn()) return;
   if (first && !store.get('inboxSeen')) { store.set('inboxSeen', l.map(r => r.id)); return; }
   store.set('inboxSeen', [...seen, ...nuevos.map(r => r.id)].slice(-500));
-  const o = nuevos[0].data || {}, txt = nuevos.length > 1 ? `${nuevos.length} novedades en Pedidos online` : o.tipo === 'resena' ? `Nueva reseña de ${o.cliente || 'un cliente'}: ${'★'.repeat(+o.estrellas || 0)}` : `Pedido online de ${o.cliente || 'un cliente'} · ${money(o.total || o.precio)}`;
+  const o = nuevos[0].data || {}, txt = nuevos.length > 1 ? `${nuevos.length} novedades en Pedidos online` : o.tipo === 'especial' ? `Consulta a medida de ${o.cliente || 'un cliente'}` : o.tipo === 'resena' ? `Nueva reseña de ${o.cliente || 'un cliente'}: ${'★'.repeat(+o.estrellas || 0)}` : `Pedido online de ${o.cliente || 'un cliente'} · ${money(o.total || o.precio)}`;
   beep(); toast('📥 ' + txt);
   if ('Notification' in window && Notification.permission === 'granted') { try { const n = new Notification(Settings.brand + ' · ' + txt, { body: 'Toca para verlo en Pedidos online', icon: 'icon-192.png', tag: 'almix-pedido' }); n.onclick = () => { window.focus(); location.hash = '#/orders'; setTimeout(() => openInbox(), 400); n.close(); }; } catch (e) { } }
 }
@@ -6559,6 +6594,105 @@ function resenasHTML(list) {
 const _catalogHTMLr = catalogHTML;
 catalogHTML = function (l) { const h = _catalogHTMLr(l), r = resenasHTML(resenasForLink()), i = h.indexOf('<footer>'); return r && i > 0 ? h.slice(0, i) + r + h.slice(i) : h; };
 if (CUSTOMER && CUSTOMER.rv && CUSTOMER.rv.length) $('#hub .hero').insertAdjacentHTML('afterend', resenasHTML(CUSTOMER.rv));
+
+/* ============================== GIFT CARDS Y PEDIDOS A MEDIDA ============================== */
+/* ---- Gift cards: viajan en el enlace para clientes como cupones de monto fijo; al aceptar el pedido se descuenta el saldo ---- */
+const giftcards = () => store.get('giftcards') || [];
+const gcActive = g => !g.usado && (+g.saldo > 0) && (!g.vence || g.vence >= today());
+const _shopForLinkG = shopForLink;
+shopForLink = function () {
+  const o = _shopForLinkG() || { env: 0, envGratis: 0, minPed: 0, sena: 0, pago: '', cup: [] };
+  const gc = giftcards().filter(gcActive).map(g => ({ c: g.code, m: +g.saldo, ...(g.vence ? { v: g.vence } : {}), gc: 1 }));
+  o.cup = [...o.cup.filter(c => !gc.some(g => g.c === c.c)), ...gc];
+  return o.env || o.minPed || o.sena || o.pago || o.cup.length ? o : null;
+};
+function gcCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', b = crypto.getRandomValues(new Uint8Array(6)); return 'GC-' + [...b].map(v => a[v % a.length]).join(''); }
+function gcText(g) { return `🎁 ¡${g.para ? 'Hola ' + g.para + '! ' : ''}Tienes una gift card de ${Settings.brand}${g.de ? ' de parte de ' + g.de : ''} por ${money(g.saldo)}.${g.msg ? '\n"' + g.msg + '"' : ''}\nCódigo: *${g.code}*${g.vence ? '\nVálida hasta el ' + new Date(g.vence + 'T12:00').toLocaleDateString('es') : ''}${store.get('clientUrl') ? '\nElige tu regalo acá y usa el código al finalizar: ' + store.get('clientUrl') : ''}`; }
+function gcPrint(g) {
+  const url = store.get('clientUrl') || brandLink(), qr = url ? qrData(url, 4) : '';
+  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Gift card ${esc(g.code)}</title><style>@page{size:A4;margin:12mm}body{font-family:system-ui,sans-serif;margin:0}
+  .c{width:90mm;height:55mm;border-radius:5mm;padding:6mm;box-sizing:border-box;color:#fff;background:linear-gradient(135deg,#ff6a3d,#b5179e);position:relative;display:inline-block;margin:4mm;vertical-align:top}
+  .c h1{margin:0;font-size:5mm}.m{font-size:11mm;font-weight:900;margin:2mm 0}.k{font-family:monospace;font-size:4.5mm;background:rgba(255,255,255,.22);display:inline-block;padding:1mm 2.5mm;border-radius:2mm}
+  .s{font-size:3mm;opacity:.9;margin-top:1.5mm}.q{position:absolute;right:5mm;bottom:5mm;width:17mm;height:17mm;background:#fff;border-radius:2mm;padding:1mm}.b{background:#fff;color:#1d1f2b}</style></head><body>
+  <div class="c">${Settings.logo ? `<img src="${Settings.logo}" style="height:8mm;float:right;background:#fff;border-radius:2mm;padding:1mm">` : ''}<h1>${esc(Settings.brand)}</h1><div class="s">GIFT CARD${g.para ? ' · para ' + esc(g.para) : ''}</div><div class="m">${money(g.saldo)}</div><div class="k">${esc(g.code)}</div>${g.vence ? `<div class="s">Válida hasta ${new Date(g.vence + 'T12:00').toLocaleDateString('es')}</div>` : ''}${qr ? `<img class="q" src="${qr}">` : ''}</div>
+  <div class="c b"><h1>${g.de ? 'De parte de ' + esc(g.de) : '¡Un regalo para vos!'}</h1><p style="font-size:4mm;line-height:1.4">${esc(g.msg || 'Elige lo que más te guste y lo hacemos a tu medida.')}</p><div class="s" style="color:#6b7080">Escanea el QR, elige tu producto y usa el código ${esc(g.code)} al finalizar el pedido.</div></div>
+  <script>setTimeout(()=>print(),400)<\/script></body></html>`;
+  const w = window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })), '_blank'); if (!w) toast('Permite las ventanas emergentes para imprimir', true);
+}
+function openGiftcards() {
+  const d = $('#formDlg'), l = giftcards(); $('#formTitle').textContent = '🎁 Gift cards';
+  $('#formBody').innerHTML = `<p class="note">Cada gift card es un código con saldo que tu cliente usa al finalizar el pedido en tu enlace para clientes. Al aceptar el pedido se descuenta sola. <b>Después de crear o usar gift cards, vuelve a crear el enlace para clientes.</b></p>
+    <div style="text-align:right;margin-bottom:8px"><button type="button" class="btn acc" id="gcNew">＋ Nueva gift card</button></div>
+    ${l.length ? l.map((g, k) => `<div class="box" style="margin:6px 0;padding:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;opacity:${gcActive(g) ? 1 : 0.55}"><div style="flex:1;min-width:160px"><b>${esc(g.code)}</b> · <b style="color:var(--accent)">${money(g.saldo)}</b>${+g.saldo !== +g.monto ? ` <small>(de ${money(g.monto)})</small>` : ''}<br><small style="color:var(--muted)">${g.para ? 'Para ' + esc(g.para) : ''}${g.de ? ' · de ' + esc(g.de) : ''}${g.vence ? ' · vence ' + new Date(g.vence + 'T12:00').toLocaleDateString('es') : ''}${gcActive(g) ? '' : ' · ' + (g.usado || +g.saldo <= 0 ? 'usada' : 'vencida')}</small></div>
+      <button type="button" class="ibtn" data-gp="${k}" title="Imprimir">🖨</button><button type="button" class="ibtn" data-gw="${k}" title="Enviar por WhatsApp">💬</button>${gcActive(g) ? `<button type="button" class="ibtn" data-gu="${k}" title="Marcar como usada">✅</button>` : ''}<button type="button" class="ibtn" data-gd="${k}" title="Borrar">🗑</button></div>`).join('') : '<p class="note">Todavía no creaste gift cards.</p>'}`;
+  $('#gcNew').onclick = async () => {
+    const v = new Date(); v.setMonth(v.getMonth() + 6);
+    const r = await formDialog('Nueva gift card', [{ k: 'monto', label: 'Monto', t: 'num', req: true, half: true }, { k: 'vence', label: 'Vence', t: 'date', v: v.toISOString().slice(0, 10), half: true }, { k: 'para', label: 'Para (opcional)', half: true }, { k: 'de', label: 'De parte de (opcional)', half: true }, { k: 'msg', label: 'Mensaje (opcional)', t: 'area' }]);
+    if (r && +r.monto > 0) { const x = giftcards(); x.unshift({ code: gcCode(), monto: +r.monto, saldo: +r.monto, vence: r.vence || '', para: r.para, de: r.de, msg: r.msg, creado: today(), usado: false }); store.set('giftcards', x); toast('Gift card creada ✔ Vuelve a crear tu enlace para clientes para que se pueda usar.'); }
+    openGiftcards();
+  };
+  const upd = fn => { const x = giftcards(); fn(x); store.set('giftcards', x); openGiftcards(); };
+  $('#formBody').querySelectorAll('[data-gp]').forEach(b => b.onclick = () => gcPrint(l[+b.dataset.gp]));
+  $('#formBody').querySelectorAll('[data-gw]').forEach(b => b.onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(gcText(l[+b.dataset.gw])), '_blank'));
+  $('#formBody').querySelectorAll('[data-gu]').forEach(b => b.onclick = () => upd(x => { x[+b.dataset.gu].usado = true; }));
+  $('#formBody').querySelectorAll('[data-gd]').forEach(b => b.onclick = () => { if (confirm('¿Borrar esta gift card? El código deja de funcionar cuando vuelvas a crear el enlace.')) upd(x => x.splice(+b.dataset.gd, 1)); });
+  d.querySelector('.df').classList.add('hidden'); d.returnValue = ''; d.onclose = () => d.querySelector('.df').classList.remove('hidden'); if (!d.open) d.showModal();
+}
+/* Al aceptar un pedido online que usó una gift card, se descuenta el saldo */
+function gcRedeem(o) {
+  if (!o || !o.cupon) return; const x = giftcards(), g = x.find(y => y.code === o.cupon); if (!g) return;
+  g.saldo = Math.max(0, Math.round(((+g.saldo || 0) - (+o.cupDesc || 0)) * 100) / 100); if (g.saldo <= 0) g.usado = true; store.set('giftcards', x);
+  toast(g.saldo > 0 ? `Gift card ${g.code}: le quedan ${money(g.saldo)}. Vuelve a crear el enlace para actualizarla.` : `Gift card ${g.code} usada ✔ Vuelve a crear el enlace para darla de baja.`);
+}
+$('#ddBiz').closest('.dd').querySelector('.ddm [data-go="spools"]').insertAdjacentHTML('afterend', '<button class="navbtn" id="navGift">🎁 Gift cards</button>');
+$('#navGift').addEventListener('click', () => { $('#dd').classList.remove('open'); openGiftcards(); });
+
+/* ---- Pedido a medida (cliente) ---- */
+async function openEspecial() {
+  const d = $('#formDlg'), sv = store.get('clienteDatos') || {}; $('#formTitle').textContent = '✏️ Pedido a medida';
+  $('#formBody').innerHTML = `<p class="note">¿No encontraste lo que buscás? Contanos qué necesitás y ${esc(Settings.brand)} te responde con el presupuesto.</p>
+    <div class="two"><div class="fld"><label class="l">Tu nombre *</label><input id="eN" value="${esc(sv.nombre || '')}"></div><div class="fld"><label class="l">Tu WhatsApp *</label><input id="eT" inputmode="tel" value="${esc(sv.tel || '')}"></div></div>
+    <div class="fld"><label class="l">¿Qué necesitás? *</label><textarea id="eQ" rows="3" placeholder="Ej.: un repuesto para la perilla del horno, 20 souvenirs con forma de mariposa…"></textarea></div>
+    <div class="two"><div class="fld"><label class="l">Medidas aproximadas</label><input id="eM" placeholder="Ej.: 5 × 3 cm"></div><div class="fld"><label class="l">Cantidad y para cuándo</label><input id="eC" placeholder="Ej.: 20 para el 15/12"></div></div>
+    <div class="fld"><label class="l">Fotos o dibujos <em>hasta 3</em></label><input type="file" id="eF" accept="image/*" multiple><div id="eP" style="display:flex;gap:6px;margin-top:6px"></div></div>
+    <div style="display:flex;justify-content:space-between;gap:8px;margin-top:8px"><button type="button" class="btn ghost" id="eX">Cancelar</button><button type="button" class="btn acc" id="eGo">Enviar consulta</button></div>`;
+  let fotos = [];
+  $('#eF').onchange = async () => { fotos = []; for (const f of [...$('#eF').files].slice(0, 3)) { try { fotos.push(await resizeImage(await loadImageFile(f), 1000)); } catch (e) { } } $('#eP').innerHTML = fotos.map(u => `<img src="${u}" style="width:64px;height:64px;object-fit:cover;border-radius:8px">`).join(''); };
+  $('#eX').onclick = () => d.close();
+  $('#eGo').onclick = async () => {
+    const x = { nombre: $('#eN').value.trim(), tel: $('#eT').value.trim(), q: $('#eQ').value.trim() };
+    if (!x.nombre || !x.tel || !x.q) return toast('Completa tu nombre, tu WhatsApp y qué necesitás', true);
+    store.set('clienteDatos', { ...sv, nombre: x.nombre, tel: x.tel });
+    $('#eGo').disabled = true; $('#eGo').textContent = 'Enviando…';
+    try {
+      if (!CUSTOMER || !CUSTOMER.ib) throw new Error('Este enlace no recibe pedidos online: escríbenos por WhatsApp');
+      await inboxCall('almix_inbox_send', { p_inbox: CUSTOMER.ib, p_data: { tipo: 'especial', cliente: x.nombre, contacto: x.tel, texto: x.q.slice(0, 1000), medidas: $('#eM').value.trim().slice(0, 120), cuando: $('#eC').value.trim().slice(0, 120), fotos, thumb: fotos[0] ? await resizeImage(fotos[0], 240) : null, producto: 'A medida: ' + x.q.slice(0, 80), precio: 0, fecha: new Date().toISOString() } }, CUSTOMER.su, CUSTOMER.sk);
+      $('#formBody').innerHTML = `<div style="text-align:center;padding:10px"><div style="font-size:44px">📨</div><h3>¡Consulta enviada!</h3><p>${esc(Settings.brand)} la revisa y te escribe por WhatsApp con el presupuesto.</p><button type="button" class="btn acc" id="eOk">Listo</button></div>`; $('#eOk').onclick = () => d.close();
+    } catch (e) { toast(e.message, true); $('#eGo').disabled = false; $('#eGo').textContent = 'Enviar consulta'; }
+  };
+  d.querySelector('.df').classList.add('hidden'); d.returnValue = ''; d.onclose = () => d.querySelector('.df').classList.remove('hidden'); if (!d.open) d.showModal();
+}
+if (CUSTOMER) { $('#hub .hero p').insertAdjacentHTML('afterend', '<button type="button" class="btn ghost" id="espBtn" style="margin:10px 8px 0 0">✏️ ¿Algo a medida?</button>'); $('#espBtn').onclick = openEspecial; }
+
+/* ---- Pedido a medida en Pedidos online (dueño) ---- */
+function especialCard(r) {
+  const o = r.data || {}, tel = String(o.contacto || '').replace(/\D/g, '');
+  return `<div class="box" style="margin:8px 0;padding:10px;border-left:4px solid #3a86ff"><b>✏️ A medida · ${esc(o.cliente || 'Cliente')}</b> <small style="color:var(--muted)">${new Date(r.created_at).toLocaleString('es')}</small>
+    <p style="margin:6px 0;white-space:pre-line">${esc(o.texto || '')}</p>${o.medidas ? `<small>📏 ${esc(o.medidas)}</small><br>` : ''}${o.cuando ? `<small>🗓️ ${esc(o.cuando)}</small><br>` : ''}<small>${esc(o.contacto || '')}</small>
+    ${(o.fotos || []).length ? `<div style="display:flex;gap:6px;margin-top:6px">${o.fotos.map((u, k) => `<a href="${u}" download="consulta_${slug(o.cliente || 'cliente')}_${k + 1}.jpg"><img src="${u}" style="width:70px;height:70px;object-fit:cover;border-radius:8px"></a>`).join('')}</div>` : ''}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${tel ? `<a class="btn acc sm" target="_blank" href="https://wa.me/${tel}?text=${encodeURIComponent(`¡Hola ${String(o.cliente || '').split(' ')[0]}! Soy de ${Settings.brand}, recibí tu consulta: "${String(o.texto || '').slice(0, 80)}". `)}">💬 Responder</a>` : ''}<button type="button" class="btn ghost sm" data-eadd="${r.id}">＋ Crear pedido</button><button type="button" class="btn ghost sm" data-idel="${r.id}">🗑</button></div></div>`;
+}
+async function especialClick(e, list, code, d) {
+  const b = e.target.closest('[data-eadd]'); if (!b) return false; e.preventDefault();
+  const row = list.find(x => x.id === +b.dataset.eadd), o = row?.data || {}; if (!row) return true;
+  const precio = prompt('Precio que le pasaste (podés dejarlo en 0 y completarlo después):', '0'); if (precio === null) return true;
+  const orders = store.get('orders') || [], oid = uid(); if (o.fotos && o.fotos[0]) await IDB.set('img:' + oid, o.fotos[0]);
+  orders.push({ id: oid, hasImg: !!(o.fotos && o.fotos[0]), creado: today(), cliente: o.cliente || 'Cliente', contacto: o.contacto || '', producto: 'A medida: ' + String(o.texto || '').slice(0, 120), cant: 1, precio: +precio || 0, sena: 0, estado: 'pendiente', entrega: '', notas: [o.medidas, o.cuando].filter(Boolean).join(' · '), thumb: o.thumb || '' });
+  if (!saveList('orders', orders)) return true;
+  try { await inboxCall('almix_inbox_delete', { p_secret: code, p_id: row.id }); } catch (er) { }
+  toast('Pedido creado ✔'); d.close(); if (location.hash === '#/orders') renderOrders(); setTimeout(() => acceptOrder([oid]), 200);
+  return true;
+}
 /* ============================== INICIO ============================== */
 for (const t of TOOLS) { const v = I18N_TOOLS[t.id]; if (v) { I18N_DICT[t.name] = [v[0], v[2]]; I18N_DICT[t.desc] = [v[1], v[3]]; } }
 applyBrand(); fillPrinterSelects(); renderLoadedSwatches(); applyTheme(); $('#langSel').value = Settings.lang || 'es'; route(); if (!store.get('tourDone') && !CUSTOMER) setTimeout(() => openTour(0), 900); if (Settings.lang && Settings.lang !== 'es') translateAll();
