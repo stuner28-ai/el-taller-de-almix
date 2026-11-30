@@ -146,7 +146,9 @@ tool({
   ],
   async build(p) {
     if (!p.img) throw new Error('Sube una foto');
-    const res = +p.res, cyl = p.forma === 'cilindro';
+    const mob = innerWidth < 860 || matchMedia('(pointer:coarse)').matches, cyl = p.forma === 'cilindro';
+    /* En el celular se limita la cantidad de puntos para que el visor no se quede sin memoria */
+    let res = +p.res; if (mob) { const area = cyl ? Math.PI * p.diam * p.alto : p.ancho * p.ancho; res = Math.max(res, Math.sqrt(area / 160000)); }
     const Wmm = cyl ? Math.PI * p.diam : p.ancho;
     const fc = Math.round(p.marco / res);
     let nu = cyl ? Math.round(Wmm / res) : Math.round(Wmm / res) + 1;
@@ -188,7 +190,7 @@ tool({
       if (rg) { rg.translate(-n / px / 2, -n / px / 2, 0); rg.rotateX(Math.PI / 2); rg.translate(cxm, bb.max.y, zt + ro - 2.2); parts.push(part('Argolla', rg, '#f4efe6')); } }
     if (cyl && p.base) parts.push(lampBase(p.diam / 2, p.hueco, '#e9e4da'));
     if (p.forma === 'plana' && p.soporte) { const m = new Mesher(), L = Wmm * 0.55, x0 = (Wmm - L) / 2, g = tmax + 0.4; m.box(x0, -g - 6, -5, x0 + L, 6, 0.01); m.box(x0, -g - 3, 0, x0 + L, -g, 7); m.box(x0, 0, 0, x0 + L, 3, 10); parts.push(part('Soporte', m.geo(), '#3d3d48')); }
-    return { parts, note: 'Imprime al 100 % de relleno, en blanco y de pie. Capa 0.12 mm recomendada.' + (p.argolla && p.forma === 'plana' ? ' La argolla va arriba: pasa una argolla de llavero o un hilo para colgarla en la ventana.' : '') };
+    return { parts, note: (res > +p.res ? `En el celular la vista previa usa menos detalle (${res.toFixed(2)} mm); para el archivo final con todo el detalle descárgalo desde la computadora. ` : '') + 'Imprime al 100 % de relleno, en blanco y de pie. Capa 0.12 mm recomendada.' + (p.argolla && p.forma === 'plana' ? ' La argolla va arriba: pasa una argolla de llavero o un hilo para colgarla en la ventana.' : '') };
   }
 });
 

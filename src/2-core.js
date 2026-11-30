@@ -415,29 +415,44 @@ const SAMPLES = { scene: sampleScene, icon: sampleIcon, art: sampleArt, foto: sa
 /* ============================== VISOR 3D ============================== */
 const Viewer = {
   init(el) {
-    this.el = el;
-    const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    r.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 860 ? 1.5 : 2)); el.appendChild(r.domElement);
+    this.el = el; this.mobile = innerWidth < 860 || matchMedia('(pointer:coarse)').matches; this.dirty = true;
     const s = this.scene = new THREE.Scene(); s.background = new THREE.Color(0xeef1f6);
     const cam = this.camera = new THREE.PerspectiveCamera(38, 1, 0.5, 8000); cam.up.set(0, 0, 1); cam.position.set(140, -220, 160);
-    this.controls = new OrbitControls(cam, r.domElement); this.controls.enableDamping = true; this.controls.dampingFactor = 0.12;
     s.add(new THREE.HemisphereLight(0xffffff, 0x8a94a8, 1.6));
     const d1 = new THREE.DirectionalLight(0xffffff, 1.8); d1.position.set(120, -160, 260); s.add(d1);
     const d2 = new THREE.DirectionalLight(0xffffff, 0.6); d2.position.set(-180, 140, 90); s.add(d2);
     this.plateGroup = new THREE.Group(); s.add(this.plateGroup); this.buildPlate();
     this.group = new THREE.Group(); s.add(this.group);
+    this.makeRenderer();
     new ResizeObserver(() => this.resize()).observe(el); this.resize();
-    const loop = () => { requestAnimationFrame(loop); this.controls.update(); r.render(s, cam); }; loop();
+    /* Dibuja solo cuando algo cambia (y unas pocas veces por segundo en reposo): menos calor y memoria en el celular */
+    let last = 0;
+    const loop = t => { requestAnimationFrame(loop); if (this.lost || document.hidden) return; const moved = this.controls.update(); if (moved || this.dirty || t - last > 250) { this.renderer.render(this.scene, this.camera); this.dirty = false; last = t; } };
+    requestAnimationFrame(loop);
   },
+  /* Crea el renderizador; si el navegador corta el 3D por falta de memoria, se recupera solo */
+  makeRenderer() {
+    const old = this.renderer, clip = old ? old.localClippingEnabled : false, target = this.controls ? this.controls.target.clone() : null;
+    if (this.controls) this.controls.dispose();
+    if (old) { try { old.dispose(); } catch (e) { } old.domElement.remove(); }
+    const r = this.renderer = new THREE.WebGLRenderer({ antialias: !this.mobile, preserveDrawingBuffer: false, powerPreference: this.mobile ? 'default' : 'high-performance' });
+    r.setPixelRatio(Math.min(devicePixelRatio, this.mobile ? 1.25 : 2)); r.localClippingEnabled = clip; this.el.appendChild(r.domElement);
+    const c = this.controls = new OrbitControls(this.camera, r.domElement); c.enableDamping = true; c.dampingFactor = 0.12; if (target) c.target.copy(target);
+    c.addEventListener('change', () => { this.dirty = true; });
+    r.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; this.lostMsg(true); clearTimeout(this._rt); this._rt = setTimeout(() => { if (this.lost) { this.lost = false; this.makeRenderer(); this.resize(); this.lostMsg(false); } }, 1500); });
+    r.domElement.addEventListener('webglcontextrestored', () => { this.lost = false; this.dirty = true; this.lostMsg(false); });
+    this.dirty = true;
+  },
+  lostMsg(on) { let m = this.el.querySelector('.lostmsg'); if (on && !m) { this.el.insertAdjacentHTML('beforeend', '<div class="lostmsg">Recuperando el visor 3D…</div>'); } else if (!on && m) m.remove(); },
   buildPlate() {
     this.plateGroup.clear(); const [X, Y] = printer().bed;
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(X, Y), new THREE.MeshStandardMaterial({ color: 0x2c2f3a, roughness: 0.9 }));
     plane.position.z = -0.6; this.plateGroup.add(plane);
     const pts = []; for (let x = -X / 2; x <= X / 2 + 0.01; x += X / 16) pts.push(x, -Y / 2, -0.5, x, Y / 2, -0.5); for (let y = -Y / 2; y <= Y / 2 + 0.01; y += Y / 16) pts.push(-X / 2, y, -0.5, X / 2, y, -0.5);
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-    this.plateGroup.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x4a4f62 })));
+    this.plateGroup.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x4a4f62 }))); this.dirty = true;
   },
-  resize() { const w = this.el.clientWidth, h = this.el.clientHeight; if (!w || !h) return; this.renderer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); },
+  resize() { const w = this.el.clientWidth, h = this.el.clientHeight; if (!w || !h || !this.renderer) return; this.renderer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.dirty = true; },
   setParts(parts) {
     for (const m of [...this.group.children]) { m.geometry.dispose(); m.material.dispose(); this.group.remove(m); }
     for (const p of parts) {
@@ -446,6 +461,7 @@ const Viewer = {
         : new THREE.MeshStandardMaterial({ color: vc ? 0xffffff : p.color, vertexColors: vc, roughness: 0.55, metalness: 0.02, flatShading: !p.smooth });
       this.group.add(new THREE.Mesh(p.geo, mat));
     }
+    this.dirty = true;
   },
   fit() {
     const b = new THREE.Box3().setFromObject(this.group); if (b.isEmpty()) return;
@@ -453,9 +469,9 @@ const Viewer = {
     const dist = sz / (2 * Math.tan(this.camera.fov * Math.PI / 360)) * 1.05 + 10;
     this.controls.target.copy(c);
     this.camera.position.copy(c).add(new THREE.Vector3(0.45, -0.75, 0.55).normalize().multiplyScalar(dist));
-    this.camera.near = Math.max(0.1, dist / 200); this.camera.far = dist * 20; this.camera.updateProjectionMatrix();
+    this.camera.near = Math.max(0.1, dist / 200); this.camera.far = dist * 20; this.camera.updateProjectionMatrix(); this.dirty = true;
   },
-  shot() { return this.renderer.domElement.toDataURL('image/png'); }
+  shot() { this.renderer.render(this.scene, this.camera); return this.renderer.domElement.toDataURL('image/png'); }
 };
 
 /* ============================== EXPORTAR ============================== */
