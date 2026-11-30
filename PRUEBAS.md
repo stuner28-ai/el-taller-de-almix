@@ -36,3 +36,4 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Presupuesto en PDF con logo, guardado desde el navegador.
 - [ ] Etiqueta de envío 10 × 15 cm en la impresora térmica.
 - [ ] Tienda descargada: el carrito arma el pedido por WhatsApp.
+- [ ] Stickers: la hoja A4 imprime al tamaño correcto en papel adhesivo (medir un sticker con regla).

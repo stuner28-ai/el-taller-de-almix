@@ -1,6 +1,6 @@
 
 /* ============================== INTERFAZ ============================== */
-const CATS = [['all', 'Todas'], ['luz', 'Litofanías y luz'], ['texto', 'Nombres y texto'], ['imagen', 'De imagen a 3D'], ['org', 'Organización'], ['deco', 'Hogar y deco'], ['juegos', 'Juegos'], ['negocio', 'Negocio']];
+const CATS = [['all', 'Todas'], ['fav', '★ Favoritas'], ['rec', '🕘 Recientes'], ['luz', 'Litofanías y luz'], ['texto', 'Nombres y texto'], ['imagen', 'De imagen a 3D'], ['org', 'Organización'], ['deco', 'Hogar y deco'], ['juegos', 'Juegos'], ['negocio', 'Negocio']];
 tool({ id: 'cotizador', name: 'Cotizador de impresión', cat: 'negocio', emo: '💲', grad: ['#43e97b', '#1a8f5a'], desc: 'Calcula costo y precio de venta: filamento, luz, desgaste, mano de obra y margen.', link: 'quote' });
 
 const S = { tool: null, state: {}, images: {}, parts: [], seq: 0, lastSize: 0, cat: 'all' };
@@ -9,17 +9,19 @@ const store = { get: k => { try { return JSON.parse(localStorage.getItem('t3d.' 
 function renderHub() {
   $('#chips').innerHTML = CATS.map(([k, l]) => `<button class="chip${S.cat === k ? ' on' : ''}" data-c="${k}">${l}</button>`).join('');
   const q = $('#q').value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const list = (CUSTOMER ? customerTools() : TOOLS).filter(t => (S.cat === 'all' || t.cat === S.cat) && (!q || (t.name + ' ' + t.desc).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q)));
+  const F = favs(), RC = recents();
+  let list = (CUSTOMER ? customerTools() : TOOLS).filter(t => (S.cat === 'all' || t.cat === S.cat || (S.cat === 'fav' && F.includes(t.id)) || (S.cat === 'rec' && RC.includes(t.id))) && (!q || (t.name + ' ' + t.desc).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q)));
+  if (S.cat === 'rec') list.sort((a, b) => RC.indexOf(a.id) - RC.indexOf(b.id));
   $('#grid').innerHTML = list.map(t => `<div class="card" data-id="${t.id}">
-    <div class="art" style="background:linear-gradient(135deg,${t.grad[0]},${t.grad[1]})"><div class="tag">${(t.tags || []).map(x => `<span class="${x === 'Multicolor' ? 'mc' : ''}">${x === 'Multicolor' ? '🎨 ' : ''}${x}</span>`).join('')}</div><div class="emo">${t.emo}</div>${t.link ? '' : `<img class="thumb" src="thumbs/${t.id}.webp" alt="" loading="lazy" onerror="this.remove()">`}</div>
-    <div class="body"><div><h3>${t.name}</h3><p>${t.desc}</p></div><div class="go">→</div></div></div>`).join('') || '<p style="color:var(--muted)">No hay herramientas con ese nombre.</p>';
+    <div class="art" style="background:linear-gradient(135deg,${t.grad[0]},${t.grad[1]})"><div class="tag">${(t.tags || []).map(x => `<span class="${x === 'Multicolor' ? 'mc' : ''}">${x === 'Multicolor' ? '🎨 ' : ''}${x}</span>`).join('')}</div><div class="emo">${t.emo}</div>${CUSTOMER ? '' : `<button class="fav" data-fav="${t.id}" title="Favorita">${F.includes(t.id) ? '★' : '☆'}</button>`}${t.link ? '' : `<img class="thumb" src="thumbs/${t.id}.webp" alt="" loading="lazy" onerror="this.remove()">`}</div>
+    <div class="body"><div><h3>${t.name}</h3><p>${t.desc}</p></div><div class="go">→</div></div></div>`).join('') || (S.cat === 'fav' ? '<p style="color:var(--muted)">Toca la ☆ de una herramienta para tenerla acá.</p>' : S.cat === 'rec' ? '<p style="color:var(--muted)">Todavía no abriste herramientas.</p>' : '<p style="color:var(--muted)">No hay herramientas con ese nombre.</p>');
 }
 $('#chips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { S.cat = c.dataset.c; renderHub(); } });
 $('#q').addEventListener('input', renderHub);
 $('#grid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) location.hash = '#/' + (TOOLS.find(t => t.id === c.dataset.id).link || 'tool/' + c.dataset.id); });
 
 function show(view) {
-  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools', 'stats', 'plan', 'medir']) $('#' + v).classList.toggle('hidden', v !== view);
+  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools', 'stats', 'plan', 'medir', 'stickers']) $('#' + v).classList.toggle('hidden', v !== view);
   document.querySelectorAll('.navbtn[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === view || (view === 'tool' && b.dataset.go === 'hub')));
   $('#ddBiz').classList.toggle('on', ['quote', 'orders', 'plan', 'stats', 'catalog', 'spools'].includes(view)); $('#dd').classList.remove('open');
 }
@@ -35,7 +37,7 @@ function route() {
   if (CUSTOMER && !h.startsWith('tool/')) { show('hub'); renderHub(); return; }
   if (h.startsWith('tool/')) { const t = TOOLS.find(x => x.id === h.slice(5)); if (t && !t.link) return openTool(t); }
   if (h === 'quote') { show('quote'); renderQuote(); return; }
-  if (['orders', 'catalog', 'spools', 'stats', 'plan', 'medir'].includes(h)) { show(h); ({ orders: renderOrders, catalog: renderCatalog, spools: renderSpools, stats: renderStats, plan: renderPlan, medir: renderMedir })[h](); window.scrollTo(0, 0); return; }
+  if (['orders', 'catalog', 'spools', 'stats', 'plan', 'medir', 'stickers'].includes(h)) { show(h); ({ orders: renderOrders, catalog: renderCatalog, spools: renderSpools, stats: renderStats, plan: renderPlan, medir: renderMedir, stickers: renderStickers })[h](); window.scrollTo(0, 0); return; }
   show('hub'); renderHub(); window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
@@ -44,7 +46,7 @@ window.addEventListener('hashchange', route);
 function defaults(t) { const o = {}; for (const f of t.params) if (f.k) o[f.k] = f.v; return o; }
 function openTool(t) {
   show('tool'); if (!Viewer.renderer) { Viewer.init($('#viewer')); applyTheme(); }
-  S.tool = t; S.lastSize = 0;
+  S.tool = t; S.lastSize = 0; pushRecent(t.id);
   const saved = store.get('tool.' + t.id) || {};
   S.state = Object.assign(defaults(t), saved);
   for (const f of t.params) { if (f.t === 'img') S.state[f.k] = S.images[t.id + '.' + f.k] || (f.sample ? SAMPLES[f.sample]() : null); if (f.t === 'file') S.state[f.k] = S.images[t.id + '.' + f.k] || null; }
