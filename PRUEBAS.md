@@ -107,3 +107,9 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Hacer un cambio (pedido nuevo), esperar ~10 min y ver que se suba otra copia.
 - [ ] "Ver copias y restaurar": restaurar una copia y comprobar los datos.
 - [ ] En otro navegador: pegar la misma clave y URL, conectar y restaurar.
+
+## Varios dispositivos
+- [ ] En el dispositivo principal (el conectado a Almix ID): Ajustes → 📱 Mis dispositivos → Activar. Aparece el QR.
+- [ ] Escanear el QR desde el celular: se abren los mismos pedidos y códigos.
+- [ ] Cargar un pedido en el celular y ver que aparece en la computadora (al volver a la pestaña o en 1 minuto).
+- [ ] Cambiar algo en los dos a la vez: no se pierde ninguno de los dos pedidos.
