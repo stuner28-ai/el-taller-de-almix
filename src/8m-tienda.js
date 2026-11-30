@@ -264,7 +264,7 @@ if (CUSTOMER) {
   $('#btnOrder').insertAdjacentHTML('afterend', `<span class="qtyw">Cantidad <input type="number" id="cQty" min="1" value="1"></span><button class="btn acc" id="btnCartAdd">🛒 Agregar al carrito</button>`);
   $('#btnCartAdd').onclick = () => cartAdd(); $('#cQty').oninput = () => updateEstimate();
   const promo = promoText(); if (promo) $('.hero p').insertAdjacentHTML('afterend', `<div class="promo-cl">🎁 Descuentos: ${esc(promo)}</div>`);
-  if (CUSTOMER.kit) $('.hero p').insertAdjacentHTML('afterend', '<a class="btn acc" href="#/kit" style="margin-top:10px;display:inline-block">🎒 Arma tu kit escolar</a>');
+  if (CUSTOMER.kit) $('.hero p').insertAdjacentHTML('afterend', '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><a class="btn acc" href="#/kit">🎒 Kit escolar</a><a class="btn acc" href="#/kit/cuidado">🧓 Kit de identificación</a><a class="btn acc" href="#/kit/nfc">📶 Kit NFC</a></div>');
   $('.hero p').textContent = `Elige un producto, personalízalo y mira el precio al instante. Súmalo al carrito y te lo preparamos en ${Settings.brand}.`;
 }
 const _updEstC = updateEstimate;

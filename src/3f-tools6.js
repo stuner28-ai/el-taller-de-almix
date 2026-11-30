@@ -384,3 +384,40 @@ tool({
     return { parts: [part('Etiqueta', R.geo(base, w, h, pxmm, 0, p.gbase), p.c1), part('Texto y QR', R.geo(R.inter(top, base), w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1.5, eps: 0.2 }), p.c2)], note: `Etiqueta de ${W} × ${H} mm con ranura para una correa de hasta 25 mm.${q ? ` QR con cuadraditos de ${mod.toFixed(2)} mm${mod < 0.8 ? ': agranda la etiqueta para que se escanee bien' : ''}.` : ''} Usa PETG o TPU para que aguante los golpes.` };
   }
 });
+
+/* ---------- CARTEL DE MOSTRADOR NFC ---------- */
+/* El chip se mete por una ranura que llega al borde de arriba: no hace falta pausar la impresión. */
+tool({
+  id: 'nfcstand', name: 'Cartel de mostrador NFC', cat: 'negocio', emo: '🪧', grad: ['#c2e9fb', '#1d3557'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Cartel parado para el mostrador o la mesa con un chip NFC escondido: tus clientes acercan el celular y se abre tu Instagram, WhatsApp, menú o reseñas.',
+  params: [
+    P.area('texto', 'Texto', 'Acercá tu celular\ny seguinos'), P.text('sub', 'Debajo', '@eltallerdealmix'), P.font('font', 'Tipografía', 'Montserrat'),
+    P.chk('icono', 'Ícono "acerca tu celular"', true),
+    P.sel('tag', 'Chip NFC (sticker)', '25', [['25', 'Redondo 25 mm (NTAG213/215)'], ['30', 'Redondo 30 mm'], ['20', 'Redondo 20 mm']]),
+    P.num('ancho', 'Ancho (mm)', 90, 60, 150, 1), P.num('alto', 'Alto (mm)', 120, 70, 180, 1), P.num('grosor', 'Grosor del cartel (mm)', 4, 3, 7, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1),
+    P.hdr('Colores'), P.color('c1', 'Cartel', '#1d3557'), P.color('c2', 'Texto', '#ffffff'),
+    ...TSP(),
+  ],
+  async build(p) {
+    await ensureFont(p.font); await ensureFont('Poppins');
+    const W = p.ancho, H = p.alto, mg = 4, pxmm = clamp(Math.sqrt(2.5e6 / ((W + 2 * mg) * (H + 2 * mg))), 5, 10), w = Math.ceil((W + 2 * mg) * pxmm), h = Math.ceil((H + 2 * mg) * pxmm);
+    const x0 = mg * pxmm, y0 = mg * pxmm, Wp = W * pxmm, Hp = H * pxmm, cx = w / 2, td = +p.tag, chipY = y0 + Hp * 0.36;
+    const plate = drawField(w, h, x => { x.beginPath(); x.roundRect(x0, y0, Wp, Hp, 6 * pxmm); x.fill(); });
+    const slot = drawField(w, h, x => { const r = (td / 2 + 0.4) * pxmm; x.beginPath(); x.arc(cx, chipY, r, 0, 7); x.fill(); x.fillRect(cx - r, y0 - 2, 2 * r, chipY - y0 + 2); });
+    const back = 1.2, prof = 0.9, front = Math.max(0.8, p.grosor - back - prof);
+    const body = merge([R.geo(plate, w, h, pxmm, 0, back), R.geo(R.sub(plate, slot), w, h, pxmm, back - 0.01, prof + 0.02), R.geo(plate, w, h, pxmm, back + prof, front)]);
+    const top = drawField(w, h, x => {
+      if (p.icono) NFC_ICON(x, cx, chipY, Math.min(Wp * 0.42, (td + 8) * pxmm));
+      const t0 = chipY + (td / 2 + 8) * pxmm, t1 = y0 + Hp - (p.sub ? 16 : 8) * pxmm;
+      if (String(p.texto).trim()) drawText(x, p.texto, p.font, fitText(p.texto, p.font, (Wp - 14 * pxmm) / pxmm, (t1 - t0) / pxmm) * pxmm, cx, (t0 + t1) / 2);
+      if (p.sub) drawText(x, p.sub, 'Poppins', Math.min(6, fitText(p.sub, 'Poppins', (Wp - 16 * pxmm) / pxmm, 7)) * pxmm, cx, y0 + Hp - 9 * pxmm);
+    });
+    const rel = R.geo(R.inter(R.dilate(R.bin(top), w, h, 0.15 * pxmm), plate), w, h, pxmm, p.grosor - 0.01, p.rel + 0.01, { minArea: 1.5 });
+    const T = p.grosor, BD = 46, bp = 6, BW = W + 10, bw = Math.ceil((BW + 4) * bp), bh = Math.ceil((BD + 4) * bp);
+    const baseF = drawField(bw, bh, x => { x.beginPath(); x.roundRect(2 * bp, 2 * bp, BW * bp, BD * bp, 6 * bp); x.fill(); });
+    const base = R.geo(baseF, bw, bh, bp, 0, 5); base.translate(-bw / bp / 2, -bh / bp / 2, 0);
+    const lift = 5 - 0.01 - mg, yPos = T / 2 + 4;
+    const g = standPanel(body, w / pxmm, yPos, lift), r = standPanel(rel, w / pxmm, yPos, lift);
+    return { parts: [part('Cartel', merge([base, g]), p.c1), part('Texto', r, p.c2)], note: `Cartel de ${W} × ${H} mm. Se imprime parado, en una pieza. Al terminar, mete el sticker NFC de ${td} mm por la ranura de arriba hasta el fondo y tapa la ranura con una gota de pegamento. Graba el enlace con la app gratuita “NFC Tools”. Ojo: el texto en otro color obliga a cambiar de filamento en cada capa (mucha purga y tiempo); en un solo color sale mucho más barato.` };
+  }
+});

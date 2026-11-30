@@ -180,7 +180,7 @@ function catalogHTML(list) {
   $('#fab').onclick=()=>{draw();$('#dr').classList.add('on')};$('#cl').onclick=()=>$('#dr').classList.remove('on');$('#dr').onclick=e=>{if(e.target.id==='dr')$('#dr').classList.remove('on')};
   $('#send').onclick=()=>{const c=calc();if(!c.u)return alert('Agrega al menos un producto');if(!D.wa)return alert('Esta tienda no tiene WhatsApp configurado');
   const lines=Object.entries(cart).map(([id,q])=>{const it=D.items.find(i=>i.id===id);return '• '+q+' × '+it.n+' ('+m(it.p)+')'});
-  const msg='¡Hola '+D.brand+'! Quiero hacer este pedido:\n'+lines.join('\n')+(c.pct?'\nDescuento: '+c.pct+'%':'')+'\n*Total: '+m(c.tot)+'*'+($('#nm').value?'\nNombre: '+$('#nm').value:'')+($('#nt').value?'\nNotas: '+$('#nt').value:'');
+  const NL=String.fromCharCode(10),msg='¡Hola '+D.brand+'! Quiero hacer este pedido:'+NL+lines.join(NL)+(c.pct?NL+'Descuento: '+c.pct+'%':'')+NL+'*Total: '+m(c.tot)+'*'+($('#nm').value?NL+'Nombre: '+$('#nm').value:'')+($('#nt').value?NL+'Notas: '+$('#nt').value:'');
   open('https://wa.me/'+D.wa+'?text='+encodeURIComponent(msg),'_blank');};draw();<\/script></body></html>`;
 }
 $('#btnCat').addEventListener('click', async () => {

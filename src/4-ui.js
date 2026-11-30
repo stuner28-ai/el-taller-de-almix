@@ -38,7 +38,7 @@ function route() {
   if (h === 'agenda' && !CUSTOMER) { show('agenda'); renderAgenda(); window.scrollTo(0, 0); return; }
   if (h.startsWith('resena/')) { show('resena'); renderResena(h.slice(7)); window.scrollTo(0, 0); return; }
   if (h.startsWith('id/')) { show('ficha'); renderFicha(h.slice(3)); window.scrollTo(0, 0); return; }
-  if (h === 'kit') { document.body.classList.remove('trkview'); show('kit'); renderKit(); window.scrollTo(0, 0); return; }
+  if (h === 'kit' || h.startsWith('kit/')) { document.body.classList.remove('trkview'); show('kit'); renderKit(h.slice(4) || 'escolar'); window.scrollTo(0, 0); return; }
   if (h.startsWith('seguir/')) { show('seguir'); renderSeguir(h.slice(7)); window.scrollTo(0, 0); return; } document.body.classList.remove('trkview');
   if (CUSTOMER && !h.startsWith('tool/')) { show('hub'); renderHub(); return; }
   if (h.startsWith('tool/')) { const t = TOOLS.find(x => x.id === h.slice(5)); if (t && !t.link) return openTool(t); }

@@ -74,6 +74,9 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Enlace de pago: cargarlo en “Envío, seña y cupones” y ver el botón “Pagar” al terminar un pedido, en el comprobante, en el mail y en el mensaje de aceptar.
 - [ ] Agenda: los pedidos aparecen en su día y los atrasados en rojo; cambiar una fecha desde la agenda.
 - [ ] Estadísticas: después de aceptar pedidos online, aparecen en “🛒 Tienda online”.
+- [ ] Tienda descargada u online: agregar productos y tocar “Enviar pedido por WhatsApp” (se corrigió un error que lo bloqueaba).
+- [ ] Kit NFC: grabar el mismo enlace en los chips y probar que abren desde el celular.
+- [ ] Kit de identificación: publicar la ficha desde el kit, imprimir las piezas y escanear el QR de la chapita y de la tarjeta.
 - [ ] Mis fichas (medalla): dar de baja una ficha y comprobar que su QR ya no muestra los datos.
 - [ ] Kit escolar desde el enlace para clientes: el total y el descuento son correctos y el kit entra al carrito.
 - [ ] Kit escolar (dueño): el ZIP trae un 3MF por pieza y se imprimen bien.
@@ -90,3 +93,4 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Cartel con braille (capa 0.12): que una persona que lea braille lo pruebe al tacto.
 - [ ] Etiqueta para valija en PETG: la correa pasa por la ranura y el QR se escanea.
 - [ ] Llavero litofanía (diseño “Llavero con foto”): se imprime parado y la argolla no se quiebra.
+- [ ] Cartel de mostrador NFC: el sticker entra por la ranura y el celular lo lee a través del plástico.

@@ -9,8 +9,8 @@ async function fichaData(st) {
   return { n: st.fNombre || st.nombre || '', notas: st.fNotas || '', c: fichaContacts(st.fContactos).slice(0, 5), dir: st.fDir || '', med: st.fMed || '', foto, marca: Settings.brand, v: 1 };
 }
 async function fichaInbox() { if (CUSTOMER) { if (!CUSTOMER.ib) throw new Error('Este enlace no permite publicar fichas: pide uno nuevo al taller'); return CUSTOMER.ib; } return sha32(ensureSyncCode()); }
-async function fichaPublish() {
-  const c = fichaCur(), data = await fichaData(S.state); if (!data.c.some(x => x.t)) throw new Error('Carga al menos un familiar con teléfono');
+async function fichaPublish(st = S.state) {
+  const c = fichaCur(), data = await fichaData(st); if (!data.c.some(x => x.t)) throw new Error('Carga al menos un familiar con teléfono');
   await inboxCall('almix_ficha_put', { p_inbox: await fichaInbox(), p_token: c.token, p_key: c.key, p_data: data }, CUSTOMER?.su, CUSTOMER?.sk);
   const pub = store.get('fichaPub') || {}; pub[c.token] = JSON.stringify({ ...data, foto: !!data.foto }); store.set('fichaPub', pub);
 }
