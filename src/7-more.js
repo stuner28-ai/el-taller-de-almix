@@ -61,7 +61,7 @@ $('#bClientLink').addEventListener('click', async () => {
     store.set('clientTools', t); store.set('clientRound', r); store.set('clientMin', min);
     const dq = $('#formBody [name=dq]').value.trim(), dm = $('#formBody [name=dm]').value.trim(), ct = Math.max(0, +$('#formBody [name=ct]').value || 0), kit = $('#formBody [name=kit]').checked;
     store.set('clientDq', dq); store.set('clientDm', dm); store.set('clientCt', ct); store.set('clientKit', kit); const cbx = store.get('contactBtn');
-    const cfg = { b: Settings.brand, wa: Settings.wa, ig: Settings.ig, pr: Settings.printer, d: Settings.density, cur: Settings.currency, q: { fill: Object.assign(quoteDefaults(), store.get('quote') || {}).fill }, k: priceCoef(), dq, dm, ct, kit, gm: store.get('gmailUrl') || '', em: store.get('ownerMail') || '', cb: cbx && cbx.on ? cbx : null, pp: printProfile(), t, r, min, fp: store.get('fixedPrices') || {}, ib, ...(sv.url && sv.url !== SYNC_DEFAULT.url ? { su: sv.url, sk: sv.key } : {}) };
+    const cfg = { b: Settings.brand, wa: Settings.wa, ig: Settings.ig, pr: Settings.printer, d: Settings.density, cur: Settings.currency, q: { fill: Object.assign(quoteDefaults(), store.get('quote') || {}).fill }, k: priceCoef(), dq, dm, ct, kit, gm: store.get('gmailUrl') || '', em: store.get('ownerMail') || '', cb: cbx && cbx.on ? cbx : null, sh: shopForLink(), pp: printProfile(), t, r, min, fp: store.get('fixedPrices') || {}, ib, ...(sv.url && sv.url !== SYNC_DEFAULT.url ? { su: sv.url, sk: sv.key } : {}) };
     delete cfg.q.name; const url = location.origin + location.pathname + '?c=' + packJSON(cfg);
     navigator.clipboard.writeText(url).catch(() => { });
     const d2 = $('#formDlg'); $('#formTitle').textContent = 'Tu enlace para clientes';

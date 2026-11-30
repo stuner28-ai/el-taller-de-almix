@@ -22,6 +22,7 @@ async function fichaStatus() {
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-ficha]'); if (!b) return; e.preventDefault(); const a = b.dataset.ficha;
   if (a === 'ver') { window.open(fichaURL(fichaCur().token), '_blank'); return; }
+  if (a === 'lista') { openFichas(); return; }
   if (a === 'nueva') { if (!confirm('¿Empezar una ficha nueva? La anterior sigue funcionando con su medalla ya impresa.')) return; store.set('fichaCur', null); fichaCur(); rebuild(true); setTimeout(fichaStatus, 600); toast('Ficha nueva creada: el QR cambió'); return; }
   if (a === 'pub') { b.disabled = true; try { await fichaPublish(); toast('Ficha publicada ✔'); } catch (er) { toast(er.message, true); } finally { b.disabled = false; fichaStatus(); } }
 });
@@ -52,4 +53,17 @@ async function renderFicha(token) {
     $('#fLoc').textContent = 'Buscando la ubicación…';
     navigator.geolocation.getCurrentPosition(pos => go(`https://maps.google.com/?q=${pos.coords.latitude.toFixed(6)},${pos.coords.longitude.toFixed(6)}`), () => go(''), { enableHighAccuracy: true, timeout: 9000 });
   };
+}
+
+/* ---- Lista de fichas publicadas (solo el dueño) ---- */
+async function openFichas() {
+  const d = $('#formDlg'); $('#formTitle').textContent = '📋 Fichas publicadas'; $('#formBody').innerHTML = '<p class="note">Cargando…</p>';
+  d.querySelector('.df').classList.add('hidden'); d.returnValue = ''; d.onclose = () => d.querySelector('.df').classList.remove('hidden'); if (!d.open) d.showModal();
+  let list = []; try { list = (await inboxCall('almix_ficha_list', { p_secret: ensureSyncCode() })) || []; } catch (e) { $('#formBody').innerHTML = `<p class="note">${esc(e.message)}</p>`; return; }
+  const cur = fichaCur().token;
+  $('#formBody').innerHTML = !list.length ? '<p class="note">Todavía no publicaste fichas. Las que publiquen tus clientes desde su enlace también aparecen acá.</p>' :
+    `<p class="note">Fichas de las medallas (tuyas y de tus clientes). Si una persona ya no usa la medalla, dala de baja: el QR deja de mostrar sus datos.</p>` + list.map(f => { const x = f.data || {}; return `<div class="box" style="margin:6px 0;padding:10px;display:flex;gap:10px;align-items:center">${x.foto ? `<img src="${x.foto}" style="width:44px;height:44px;border-radius:50%;object-fit:cover">` : '<span style="font-size:28px">🧓</span>'}
+      <div style="flex:1;min-width:0"><b>${esc(x.n || 'Sin nombre')}</b>${f.token === cur ? ' <small style="color:var(--accent)">(abierta ahora)</small>' : ''}<br><small style="color:var(--muted)">${(x.c || []).map(c => esc(c.n)).join(', ')} · actualizada ${new Date(f.updated_at).toLocaleDateString('es')}</small></div>
+      <a class="btn ghost sm" target="_blank" href="${esc(fichaURL(f.token))}">👁</a><button type="button" class="btn ghost sm" data-fdel="${esc(f.token)}" title="Dar de baja">🗑</button></div>`; }).join('');
+  $('#formBody').querySelectorAll('[data-fdel]').forEach(b => b.onclick = async () => { if (!confirm('¿Dar de baja esta ficha? Su QR dejará de mostrar los datos. No se puede deshacer.')) return; try { await inboxCall('almix_ficha_owner_delete', { p_secret: ensureSyncCode(), p_token: b.dataset.fdel }); const pub = store.get('fichaPub') || {}; delete pub[b.dataset.fdel]; store.set('fichaPub', pub); toast('Ficha dada de baja'); openFichas(); } catch (e) { toast(e.message, true); } });
 }

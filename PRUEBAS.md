@@ -62,6 +62,8 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Finalizar pedido: llega a 📥 Pedidos online con todos los productos y “Agregar a pedidos” crea un pedido por producto.
 - [ ] Mails por Gmail: configurar el script, tocar Probar y hacer un pedido con tu mail: llegan los dos mails (a ti y al cliente) con precios.
 - [ ] Botón de contacto: aparece en el enlace para clientes y en la tienda descargada y abre el canal elegido.
+- [ ] Envío, seña y cupones: configurar un cupón y el envío, hacer un pedido y revisar que el total, la seña y tus datos de pago salgan bien en la pantalla final y en el mail.
+- [ ] Mis fichas (medalla): dar de baja una ficha y comprobar que su QR ya no muestra los datos.
 - [ ] Kit escolar desde el enlace para clientes: el total y el descuento son correctos y el kit entra al carrito.
 - [ ] Kit escolar (dueño): el ZIP trae un 3MF por pieza y se imprimen bien.
 

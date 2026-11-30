@@ -35,7 +35,20 @@ function cartRaw() { return store.get('cart') || { items: [], exp: 0 }; }
 function cartGet() { const c = cartRaw(); if (c.items.length && c.exp && Date.now() > c.exp) { cartClear(true); return { items: [], exp: 0 }; } return c; }
 function cartSave(c) { if (!c.items.length) c.exp = 0; store.set('cart', c); cartBadge(); }
 function cartClear(expired) { store.set('cart', { items: [], exp: 0 }); cartBadge(); if (expired) toast('Se terminó el tiempo de tu carrito y se vació. Puedes volver a armarlo cuando quieras.', true); }
-function cartTotals(c) { const units = c.items.reduce((a, i) => a + i.qty, 0), sub = c.items.reduce((a, i) => a + i.qty * i.unit, 0), d = discountFor(units, sub), desc = Math.round(sub * d.pct) / 100; return { units, sub, pct: d.pct, why: d.why, next: d.next, desc, total: sub - desc }; }
+const SHOP = () => (CUSTOMER && CUSTOMER.sh) || {};
+function findCoupon(code, T) {
+  const k = String(code || '').trim().toUpperCase(); if (!k) return { error: 'Escribe el código' };
+  const c = (SHOP().cup || []).find(x => x.c === k); if (!c) return { error: 'Ese código no existe' };
+  if (c.v && today() > c.v) return { error: 'Ese código ya venció' };
+  if (c.min && T.sub - T.desc < c.min) return { error: `Ese código es para compras desde ${money(c.min)}` };
+  return { c };
+}
+function cartTotals(c, x = {}) {
+  const sh = SHOP(), units = c.items.reduce((a, i) => a + i.qty, 0), sub = c.items.reduce((a, i) => a + i.qty * i.unit, 0), d = discountFor(units, sub), desc = Math.round(sub * d.pct) / 100, after = sub - desc;
+  const cu = x.cupon, cupDesc = cu ? Math.min(after, cu.p ? Math.round(after * cu.p) / 100 : +cu.m || 0) : 0, base = after - cupDesc;
+  const envio = x.envio && sh.env ? (sh.envGratis && base >= sh.envGratis ? 0 : +sh.env) : 0, total = base + envio;
+  return { units, sub, pct: d.pct, why: d.why, next: d.next, desc, cupCode: cu ? cu.c : '', cupDesc, envio, envGratis: !!(x.envio && sh.env && sh.envGratis && base >= sh.envGratis), total, sena: sh.sena ? Math.ceil(total * sh.sena / 100) : 0 };
+}
 const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 function cartBadge() {
   const b = $('#cartFab'); if (!b) return; const c = cartRaw(), n = c.items.reduce((a, i) => a + i.qty, 0);
@@ -56,7 +69,7 @@ async function cartAdd() {
 }
 function cartLines(c) { return c.items.map(i => `<div class="cartrow">${i.thumb ? `<img src="${i.thumb}" alt="">` : `<span class="cemo">${i.emo || '📦'}</span>`}<div style="flex:1;min-width:0"><b>${esc(i.name)}</b>${i.det ? `<br><small>${esc(i.det)}</small>` : ''}<br><small style="color:var(--muted)">${money(i.unit)} c/u</small></div>
   <div class="cq"><button type="button" data-cq="${i.id}" data-d="-1">−</button><span>${i.qty}</span><button type="button" data-cq="${i.id}" data-d="1">＋</button></div><b style="min-width:84px;text-align:right">${money(i.qty * i.unit)}</b><button type="button" class="ibtn" data-cx="${i.id}" title="Quitar">✕</button></div>`).join(''); }
-function cartSummary(T) { return `<div class="cartsum"><div><span>Subtotal (${T.units} u.)</span><span>${money(T.sub)}</span></div>${T.pct ? `<div style="color:#2a9d8f"><span>Descuento: ${esc(T.why)}</span><span>− ${money(T.desc)}</span></div>` : ''}<div class="ctot"><span>Total</span><span>${money(T.total)}</span></div>${T.next ? `<p class="note" style="margin:4px 0 0">🎁 ${esc(T.next)}</p>` : ''}</div>`; }
+function cartSummary(T) { const sh = SHOP(); return `<div class="cartsum"><div><span>Subtotal (${T.units} u.)</span><span>${money(T.sub)}</span></div>${T.pct ? `<div style="color:#2a9d8f"><span>Descuento: ${esc(T.why)}</span><span>− ${money(T.desc)}</span></div>` : ''}${T.cupCode ? `<div style="color:#2a9d8f"><span>Código ${esc(T.cupCode)}</span><span>− ${money(T.cupDesc)}</span></div>` : ''}${T.envio || T.envGratis ? `<div><span>Envío</span><span>${T.envGratis ? '¡Gratis!' : money(T.envio)}</span></div>` : ''}<div class="ctot"><span>Total</span><span>${money(T.total)}</span></div>${T.sena ? `<div style="color:#9a5200"><span>Seña para empezar (${sh.sena} %)</span><span>${money(T.sena)}</span></div>` : ''}${T.next ? `<p class="note" style="margin:4px 0 0">🎁 ${esc(T.next)}</p>` : ''}${sh.minPed && T.sub - T.desc < sh.minPed ? `<p class="note" style="margin:4px 0 0;color:#e63946">Pedido mínimo: ${money(sh.minPed)}</p>` : ''}${sh.env && sh.envGratis && !T.envGratis ? `<p class="note" style="margin:4px 0 0">🚚 Envío gratis desde ${money(sh.envGratis)}</p>` : ''}</div>`; }
 function openCart() {
   const d = $('#formDlg'), c = cartGet(); $('#formTitle').textContent = '🛒 Tu carrito';
   if (!c.items.length) { $('#formBody').innerHTML = '<p class="note">Tu carrito está vacío. Elige un producto, personalízalo y tócale “Agregar al carrito”.</p>'; }
@@ -72,29 +85,35 @@ function openCart() {
   d.querySelector('.df').classList.add('hidden'); d.returnValue = ''; d.onclose = () => d.querySelector('.df').classList.remove('hidden'); if (!d.open) d.showModal();
 }
 function checkout() {
-  const c = cartGet(); if (!c.items.length) return openCart(); const T = cartTotals(c), saved = store.get('clienteDatos') || {};
+  const c = cartGet(); if (!c.items.length) return openCart(); const saved = store.get('clienteDatos') || {}, sh = SHOP(); let cup = null;
+  const T0 = cartTotals(c); if (sh.minPed && T0.sub - T0.desc < sh.minPed) { toast(`El pedido mínimo es de ${money(sh.minPed)}. Te faltan ${money(sh.minPed - (T0.sub - T0.desc))}.`, true); return openCart(); }
   $('#formTitle').textContent = 'Finalizar pedido';
   $('#formBody').innerHTML = `<div class="two"><div class="fld"><label class="l">Tu nombre *</label><input id="kNom" value="${esc(saved.nombre || '')}"></div><div class="fld"><label class="l">Tu WhatsApp *</label><input id="kTel" inputmode="tel" value="${esc(saved.tel || '')}"></div></div>
     <div class="fld"><label class="l">Tu mail <em>te mandamos el detalle del pedido</em></label><input id="kMail" type="email" value="${esc(saved.email || '')}"></div>
-    <div class="two"><div class="fld"><label class="l">Entrega</label><select id="kEnt"><option value="retiro">Retiro en el taller</option><option value="envio">Envío a domicilio</option></select></div><div class="fld hidden" id="kDirF"><label class="l">Dirección</label><input id="kDir" value="${esc(saved.dir || '')}"></div></div>
+    <div class="two"><div class="fld"><label class="l">Entrega</label><select id="kEnt"><option value="retiro">Retiro en el taller</option><option value="envio">Envío a domicilio${sh.env ? ' (' + money(sh.env) + (sh.envGratis ? ', gratis desde ' + money(sh.envGratis) : '') + ')' : ''}</option></select></div><div class="fld hidden" id="kDirF"><label class="l">Dirección</label><input id="kDir" value="${esc(saved.dir || '')}"></div></div>
     <div class="fld"><label class="l">Comentarios <em>colores, fecha que lo necesitas…</em></label><textarea id="kNot" rows="2"></textarea></div>
-    ${cartSummary(T)}<div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn ghost" id="kBack">← Volver al carrito</button><button type="button" class="btn acc" id="kOk">Confirmar pedido</button></div>`;
-  $('#kEnt').onchange = () => $('#kDirF').classList.toggle('hidden', $('#kEnt').value !== 'envio');
+    ${(sh.cup || []).length ? `<div class="fld"><label class="l">Código de descuento</label><div style="display:flex;gap:6px"><input id="kCup" style="flex:1;text-transform:uppercase"><button type="button" class="btn ghost" id="kCupOk">Aplicar</button></div></div>` : ''}
+    <div id="kSum"></div><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn ghost" id="kBack">← Volver al carrito</button><button type="button" class="btn acc" id="kOk">Confirmar pedido</button></div>`;
+  const opts = () => ({ cupon: cup, envio: $('#kEnt').value === 'envio' }), draw = () => { $('#kSum').innerHTML = cartSummary(cartTotals(cartGet(), opts())); };
+  draw();
+  $('#kEnt').onchange = () => { $('#kDirF').classList.toggle('hidden', $('#kEnt').value !== 'envio'); draw(); };
+  if ($('#kCupOk')) $('#kCupOk').onclick = () => { const r = findCoupon($('#kCup').value, cartTotals(cartGet())); if (r.error) { cup = null; toast(r.error, true); } else { cup = r.c; toast(`Código ${cup.c} aplicado ✔`); } draw(); };
   $('#kBack').onclick = () => openCart();
   $('#kOk').onclick = async () => {
-    const info = { nombre: $('#kNom').value.trim(), tel: $('#kTel').value.trim(), email: $('#kMail').value.trim(), ent: $('#kEnt').value, dir: $('#kDir').value.trim(), notas: $('#kNot').value.trim() };
+    const info = { nombre: $('#kNom').value.trim(), tel: $('#kTel').value.trim(), email: $('#kMail').value.trim(), ent: $('#kEnt').value, dir: $('#kDir').value.trim(), notas: $('#kNot').value.trim(), cupon: cup };
     if (!info.nombre || !info.tel) return toast('Completa tu nombre y tu WhatsApp', true);
     if (info.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(info.email)) return toast('Revisa tu mail', true);
     if (info.ent === 'envio' && !info.dir) return toast('Escribe la dirección de envío', true);
+    if ($('#kCup') && $('#kCup').value.trim() && !cup) return toast('Toca “Aplicar” para usar tu código de descuento, o bórralo', true);
     store.set('clienteDatos', { nombre: info.nombre, tel: info.tel, email: info.email, dir: info.dir });
     $('#kOk').disabled = true; $('#kOk').textContent = 'Enviando…';
     try { await sendCart(info); } catch (e) { console.warn(e); toast('No se pudo enviar el pedido: ' + e.message, true); $('#kOk').disabled = false; $('#kOk').textContent = 'Confirmar pedido'; }
   };
 }
 async function sendCart(info) {
-  const c = cartGet(), T = cartTotals(c), nro = 'P' + Date.now().toString(36).slice(-5).toUpperCase();
+  const c = cartGet(), T = cartTotals(c, { cupon: info.cupon, envio: info.ent === 'envio' }), nro = 'P' + Date.now().toString(36).slice(-5).toUpperCase(), sh = SHOP();
   const items = []; for (const it of c.items) items.push({ tool: it.tool, producto: it.name + (it.det ? ' · ' + it.det : ''), cant: it.qty, unit: it.unit, total: it.qty * it.unit, thumb: it.thumb, diseno: it.diseno, medidas: it.medidas, img: it.img ? (await IDB.get('cartimg:' + it.id)) || null : null });
-  const base = { tipo: 'carrito', nro, cliente: info.nombre, contacto: info.tel, email: info.email, entrega: info.ent === 'envio' ? 'Envío a ' + info.dir : 'Retiro en el taller', notas: info.notas, subtotal: T.sub, pct: T.pct, motivo: T.why, descuento: T.desc, total: T.total, cur: Settings.currency, fecha: new Date().toISOString(), producto: `${items.length} producto${items.length > 1 ? 's' : ''}: ${items.map(i => i.producto).join(' / ')}`.slice(0, 300), precio: T.total, thumb: items[0]?.thumb || null };
+  const base = { tipo: 'carrito', nro, cliente: info.nombre, contacto: info.tel, email: info.email, entrega: info.ent === 'envio' ? 'Envío a ' + info.dir : 'Retiro en el taller', notas: info.notas, subtotal: T.sub, pct: T.pct, motivo: T.why, descuento: T.desc, cupon: T.cupCode, cupDesc: T.cupDesc, envio: T.envio, sena: T.sena, senaPct: sh.sena || 0, pago: sh.pago || '', total: T.total, cur: Settings.currency, fecha: new Date().toISOString(), producto: `${items.length} producto${items.length > 1 ? 's' : ''}: ${items.map(i => i.producto).join(' / ')}`.slice(0, 300), precio: T.total, thumb: items[0]?.thumb || null };
   let data = { ...base, items }; if (JSON.stringify(data).length > 2.6e6) { data = { ...base, items: items.map(i => ({ ...i, img: null })), notas: (info.notas ? info.notas + ' · ' : '') + 'Las imágenes eran muy pesadas: pídeselas por WhatsApp.' }; }
   let inbox = false; if (CUSTOMER && CUSTOMER.ib) { await inboxCall('almix_inbox_send', { p_inbox: CUSTOMER.ib, p_data: data }, CUSTOMER.su, CUSTOMER.sk); inbox = true; }
   let mailed = false; const mail = { ...base, marca: Settings.brand, wa: Settings.wa || '', items: items.map(i => ({ producto: i.producto, cant: i.cant, unit: i.unit, total: i.total, thumb: i.thumb, diseno: i.diseno })) };
@@ -102,13 +121,15 @@ async function sendCart(info) {
   store.set('lastOrder', { ...mail, items: mail.items.map(i => ({ ...i, thumb: null })) }); cartClear(false);
   orderDone(mail, { inbox, mailed });
 }
-function orderText(o) { return `Pedido ${o.nro} · ${o.marca}\n` + o.items.map(i => `• ${i.cant} × ${i.producto} = ${money(i.total)}`).join('\n') + `\nSubtotal: ${money(o.subtotal)}` + (o.pct ? `\nDescuento ${o.pct} %: − ${money(o.descuento)}` : '') + `\n*Total: ${money(o.total)}*\nEntrega: ${o.entrega}` + (o.notas ? `\nComentarios: ${o.notas}` : '') + `\nNombre: ${o.cliente} · ${o.contacto}${o.email ? ' · ' + o.email : ''}`; }
+function orderExtras(o) { const l = []; if (o.pct) l.push([`Descuento ${o.pct} %`, -o.descuento]); if (o.cupon) l.push([`Código ${o.cupon}`, -o.cupDesc]); if (o.envio) l.push(['Envío', o.envio]); return l; }
+function orderText(o) { return `Pedido ${o.nro} · ${o.marca}\n` + o.items.map(i => `• ${i.cant} × ${i.producto} = ${money(i.total)}`).join('\n') + `\nSubtotal: ${money(o.subtotal)}` + orderExtras(o).map(([k, v]) => `\n${k}: ${v < 0 ? '− ' : ''}${money(Math.abs(v))}`).join('') + `\n*Total: ${money(o.total)}*` + (o.sena ? `\nSeña para empezar: ${money(o.sena)}` : '') + `\nEntrega: ${o.entrega}` + (o.notas ? `\nComentarios: ${o.notas}` : '') + `\nNombre: ${o.cliente} · ${o.contacto}${o.email ? ' · ' + o.email : ''}`; }
 function receiptHTML(o) {
-  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pedido ${esc(o.nro)}</title><style>body{font-family:system-ui,sans-serif;max-width:640px;margin:24px auto;padding:0 16px;color:#1d1f2b}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #eee;text-align:left}td:last-child,th:last-child{text-align:right}.t{font-size:20px;font-weight:800}</style></head><body>
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pedido ${esc(o.nro)}</title><style>body{font-family:system-ui,sans-serif;max-width:640px;margin:24px auto;padding:0 16px;color:#1d1f2b}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #eee;text-align:left}td:last-child,th:last-child{text-align:right}.t{font-size:20px;font-weight:800}.pay{background:#fff4e6;border-radius:12px;padding:12px;margin-top:12px;white-space:pre-line}</style></head><body>
   <h2>${esc(o.marca)}</h2><p>Pedido <b>${esc(o.nro)}</b> · ${new Date(o.fecha).toLocaleString('es')}</p><p>${esc(o.cliente)} · ${esc(o.contacto)}${o.email ? ' · ' + esc(o.email) : ''}<br>${esc(o.entrega)}${o.notas ? '<br>Comentarios: ' + esc(o.notas) : ''}</p>
   <table><tr><th>Producto</th><th>Cant.</th><th>Precio</th><th>Total</th></tr>${o.items.map(i => `<tr><td>${esc(i.producto)}</td><td>${i.cant}</td><td>${money(i.unit)}</td><td>${money(i.total)}</td></tr>`).join('')}
-  <tr><td colspan="3">Subtotal</td><td>${money(o.subtotal)}</td></tr>${o.pct ? `<tr><td colspan="3">Descuento ${o.pct} %</td><td>− ${money(o.descuento)}</td></tr>` : ''}<tr class="t"><td colspan="3">Total</td><td>${money(o.total)}</td></tr></table>
-  <p style="color:#6b7080;font-size:13px">El taller te contacta para confirmar el pedido, la seña y la fecha de entrega.</p><script>setTimeout(()=>print(),400)<\/script></body></html>`;
+  <tr><td colspan="3">Subtotal</td><td>${money(o.subtotal)}</td></tr>${orderExtras(o).map(([k, v]) => `<tr><td colspan="3">${esc(k)}</td><td>${v < 0 ? '− ' : ''}${money(Math.abs(v))}</td></tr>`).join('')}<tr class="t"><td colspan="3">Total</td><td>${money(o.total)}</td></tr></table>
+  ${o.sena ? `<div class="pay"><b>Seña para empezar: ${money(o.sena)}</b>${o.pago ? '\n' + esc(o.pago) : ''}</div>` : o.pago ? `<div class="pay">${esc(o.pago)}</div>` : ''}
+  <p style="color:#6b7080;font-size:13px">El taller te contacta para confirmar el pedido y la fecha de entrega.</p><script>setTimeout(()=>print(),400)<\/script></body></html>`;
 }
 function orderDone(o, st) {
   const d = $('#formDlg'), em = CUSTOMER && CUSTOMER.em; $('#formTitle').textContent = '✅ ¡Pedido enviado!';
@@ -116,7 +137,8 @@ function orderDone(o, st) {
   $('#formBody').innerHTML = `<p style="font-size:16px">Gracias, <b>${esc(o.cliente)}</b>. Tu pedido <b>${esc(o.nro)}</b> por <b>${money(o.total)}</b> ${st.inbox ? `ya le llegó a ${esc(o.marca)}` : 'está listo para enviar'}.</p>
     ${st.mailed ? `<p class="note">📧 ${o.email ? `Te mandamos el detalle a <b>${esc(o.email)}</b> (revisa también la carpeta de spam).` : 'El taller recibió el detalle por mail.'}</p>` : ''}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${Settings.wa ? `<a class="btn acc" target="_blank" href="https://wa.me/${Settings.wa}?text=${encodeURIComponent('¡Hola! ' + orderText(o))}">💬 Avisar por WhatsApp</a>` : ''}${!st.mailed && mailto ? `<a class="btn ghost" href="${mailto}">📧 Enviar por mail</a>` : ''}<button type="button" class="btn ghost" id="oRec">🧾 Ver comprobante</button><button type="button" class="btn ghost" id="oEnd">Listo</button></div>
-    <p class="note" style="margin-top:10px">El taller te contacta para confirmar los detalles, la seña y la fecha de entrega.</p>`;
+    ${o.sena || o.pago ? `<div class="carttimer" style="white-space:pre-line;margin-top:10px">${o.sena ? `💳 <b>Seña para empezar: ${money(o.sena)}</b>` : ''}${o.pago ? (o.sena ? '\n' : '') + esc(o.pago) : ''}</div>` : ''}
+    <p class="note" style="margin-top:10px">El taller te contacta para confirmar los detalles y la fecha de entrega.</p>`;
   $('#oRec').onclick = () => { const w = window.open(URL.createObjectURL(new Blob([receiptHTML(o)], { type: 'text/html' })), '_blank'); if (!w) toast('Permite las ventanas emergentes para ver el comprobante', true); };
   $('#oEnd').onclick = () => { d.close(); location.hash = '#/'; };
   d.querySelector('.df').classList.add('hidden'); if (!d.open) d.showModal();
@@ -174,8 +196,10 @@ function texto(d) {
   const l = ['Pedido ' + limpio(d.nro) + ' · ' + limpio(d.marca), ''];
   (d.items || []).slice(0, 50).forEach(function (i) { l.push(Number(i.cant) + ' x ' + limpio(i.producto) + ' = ' + plata(d, i.total)); });
   l.push('', 'Subtotal: ' + plata(d, d.subtotal)); if (Number(d.pct)) l.push('Descuento ' + Number(d.pct) + ' %: - ' + plata(d, d.descuento));
+  if (d.cupon) l.push('Código ' + limpio(d.cupon) + ': - ' + plata(d, d.cupDesc)); if (Number(d.envio)) l.push('Envío: ' + plata(d, d.envio));
   l.push('TOTAL: ' + plata(d, d.total), '', 'Cliente: ' + limpio(d.cliente) + ' · ' + limpio(d.contacto) + ' · ' + limpio(d.email), 'Entrega: ' + limpio(d.entrega));
   if (d.notas) l.push('Comentarios: ' + limpio(d.notas));
+  if (Number(d.sena)) l.push('', 'Seña para empezar: ' + plata(d, d.sena)); if (d.pago) l.push(String(d.pago).slice(0, 500));
   return l.join('\\n');
 }
 function armar(d, imgs) {
@@ -188,9 +212,10 @@ function armar(d, imgs) {
   });
   return '<div style="font-family:Arial,sans-serif;max-width:620px;color:#1d1f2b"><h2>' + h(d.marca) + '</h2><p>Pedido <b>' + h(d.nro) + '</b></p>' +
     '<table style="width:100%;border-collapse:collapse">' + filas + '</table>' +
-    '<p style="text-align:right">Subtotal: ' + plata(d, d.subtotal) + (Number(d.pct) ? '<br>Descuento ' + Number(d.pct) + ' %: - ' + plata(d, d.descuento) : '') + '<br><b style="font-size:20px">Total: ' + plata(d, d.total) + '</b></p>' +
+    '<p style="text-align:right">Subtotal: ' + plata(d, d.subtotal) + (Number(d.pct) ? '<br>Descuento ' + Number(d.pct) + ' %: - ' + plata(d, d.descuento) : '') + (d.cupon ? '<br>Código ' + h(d.cupon) + ': - ' + plata(d, d.cupDesc) : '') + (Number(d.envio) ? '<br>Envío: ' + plata(d, d.envio) : '') + '<br><b style="font-size:20px">Total: ' + plata(d, d.total) + '</b></p>' +
     '<p>Cliente: <b>' + h(d.cliente) + '</b> · ' + h(d.contacto) + ' · ' + h(d.email) + '<br>Entrega: ' + h(d.entrega) + (d.notas ? '<br>Comentarios: ' + h(d.notas) : '') + '</p>' +
-    '<p style="color:#6b7080;font-size:13px">El taller te contacta para confirmar el pedido, la seña y la fecha de entrega.</p></div>';
+    (Number(d.sena) || d.pago ? '<p style="background:#fff4e6;border-radius:10px;padding:10px">' + (Number(d.sena) ? '<b>Seña para empezar: ' + plata(d, d.sena) + '</b><br>' : '') + String(d.pago || '').slice(0, 500).split(/\\n/).map(h).join('<br>') + '</p>' : '') +
+    '<p style="color:#6b7080;font-size:13px">El taller te contacta para confirmar el pedido y la fecha de entrega.</p></div>';
 }`;
 function openGmailSetup() {
   const d = $('#formDlg'); $('#formTitle').textContent = '📧 Mails de pedidos por Gmail';
@@ -211,7 +236,23 @@ function openGmailSetup() {
   d.querySelector('.df').classList.add('hidden'); d.returnValue = ''; d.onclose = () => d.querySelector('.df').classList.remove('hidden'); if (!d.open) d.showModal();
 }
 $('#bClientLink').closest('.fld').insertAdjacentHTML('afterend', `<div class="fld"><label class="l">Pedidos por mail y contacto</label><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost sm" id="bGmail">📧 Mails por Gmail</button><button type="button" class="btn ghost sm" id="bContact">🟢 Botón de contacto</button></div></div>`);
-$('#bGmail').addEventListener('click', openGmailSetup); $('#bContact').addEventListener('click', editContactBtn);
+$('#bGmail').addEventListener('click', openGmailSetup);
+$('#bContact').insertAdjacentHTML('afterend', '<button type="button" class="btn ghost sm" id="bShop">🛒 Envío, seña y cupones</button>');
+function parseCoupons(t) {
+  return String(t || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const [c, v, ve, mi] = l.split(/[:;,]/).map(x => (x || '').trim()); const pct = /%/.test(v || ''), n = +String(v || '').replace(/[^\d.]/g, '');
+    return c && n > 0 ? { c: c.toUpperCase(), ...(pct ? { p: Math.min(100, n) } : { m: n }), ...(/^\d{4}-\d{2}-\d{2}$/.test(ve || '') ? { v: ve } : {}), ...(+mi > 0 ? { min: +mi } : {}) } : null; }).filter(Boolean);
+}
+function shopForLink() { const s = store.get('shopCfg') || {}; const o = { env: +s.env || 0, envGratis: +s.envGratis || 0, minPed: +s.minPed || 0, sena: Math.min(100, +s.sena || 0), pago: String(s.pago || '').slice(0, 500), cup: parseCoupons(s.cupones) }; return o.env || o.minPed || o.sena || o.pago || o.cup.length ? o : null; }
+$('#bShop').addEventListener('click', async () => {
+  const s = store.get('shopCfg') || {};
+  const r = await formDialog('Tienda: envío, seña y cupones', [
+    { k: 'env', label: 'Costo de envío a domicilio (0 = no se cobra)', t: 'num', v: s.env || 0, half: true }, { k: 'envGratis', label: 'Envío gratis desde (monto, 0 = nunca)', t: 'num', v: s.envGratis || 0, half: true },
+    { k: 'minPed', label: 'Pedido mínimo (0 = sin mínimo)', t: 'num', v: s.minPed || 0, half: true }, { k: 'sena', label: 'Seña para empezar (% del total)', t: 'num', v: s.sena ?? 50, half: true },
+    { k: 'pago', label: 'Cómo te pagan la seña (alias, CVU, link de pago…): lo ve el cliente al terminar el pedido y en el mail', t: 'area', v: s.pago || '' },
+    { k: 'cupones', label: 'Cupones, uno por renglón: CÓDIGO:descuento:vence:mínimo · ej. BIENVENIDA:10%:2026-12-31 · AMIGOS:500::5000', t: 'area', v: s.cupones || '' },
+  ]); if (!r) return;
+  store.set('shopCfg', r); const n = parseCoupons(r.cupones).length; toast(`Guardado ✔ ${n ? n + ' cupón' + (n > 1 ? 'es' : '') + '. ' : ''}Vuelve a crear tu enlace para clientes para que lo incluya.`);
+}); $('#bContact').addEventListener('click', editContactBtn);
 
 /* ---- Interfaz del cliente ---- */
 if (CUSTOMER) {

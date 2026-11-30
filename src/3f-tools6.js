@@ -194,7 +194,7 @@ tool({
     P.area('fContactos', 'Ficha · Familiares (uno por renglón: nombre y teléfono)', 'Ana (hija) 5491122334455\nJuan (hijo) 5491166778899', { if: fichaOn }),
     P.text('fDir', 'Ficha · Barrio o dirección (opcional)', '', { if: fichaOn }), P.area('fMed', 'Ficha · Salud: medicación, alergias, grupo sanguíneo (opcional)', '', { if: fichaOn }),
     P.img('fFoto', 'Ficha · Foto (opcional, ayuda a reconocerla)', null, { if: fichaOn }),
-    P.note('<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn acc sm" data-ficha="pub">🌐 Publicar o actualizar la ficha</button><button type="button" class="btn ghost sm" data-ficha="ver">👁 Ver ficha</button><button type="button" class="btn ghost sm" data-ficha="nueva">＋ Ficha nueva</button></div><span id="fichaSt"></span><br>Quien escanee verá estos datos: no pongas la dirección completa si no quieres.', { if: fichaOn }),
+    P.note('<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn acc sm" data-ficha="pub">🌐 Publicar o actualizar la ficha</button><button type="button" class="btn ghost sm" data-ficha="ver">👁 Ver ficha</button><button type="button" class="btn ghost sm" data-ficha="nueva">＋ Ficha nueva</button><button type="button" class="btn ghost sm owner" data-ficha="lista">📋 Mis fichas</button></div><span id="fichaSt"></span><br>Quien escanee verá estos datos: no pongas la dirección completa si no quieres.', { if: fichaOn }),
     P.num('ancho', 'Ancho (mm)', 56, 30, 90, 1), P.num('gbase', 'Grosor (mm)', 2.4, 1.6, 5, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1),
     P.hdr('Colores'), P.color('c1', 'Medalla (clara)', '#ffffff'), P.color('c2', 'Texto y QR (oscuro)', '#1d3557'),
   ],
