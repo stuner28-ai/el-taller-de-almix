@@ -21,6 +21,7 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Cartel LED: la tapa difusora encaja y la tira LED entra en el canal.
 - [ ] Reloj: la máquina de reloj entra en el agujero de 8 mm.
 - [ ] Litofanías: contraste correcto a contraluz con 0,8–3 mm.
+- [ ] Litofanía con texto agregado desde el editor de imágenes: la frase se lee a contraluz.
 - [ ] Mapa estelar, QR y placa de mascota: el QR se escanea impreso.
 
 ## Celular
@@ -36,4 +37,5 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Presupuesto en PDF con logo, guardado desde el navegador.
 - [ ] Etiqueta de envío 10 × 15 cm en la impresora térmica.
 - [ ] Tienda descargada: el carrito arma el pedido por WhatsApp.
+- [ ] Stickers con imagen propia de fondo y varios diseños: colores y recorte correctos impresos.
 - [ ] Stickers: la hoja A4 imprime al tamaño correcto en papel adhesivo (medir un sticker con regla).

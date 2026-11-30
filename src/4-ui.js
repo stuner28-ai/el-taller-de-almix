@@ -77,7 +77,7 @@ function renderParams() {
       else if (f.t === 'color') html += `<div class="colr"><input type="color" id="${id}" value="${st[f.k]}"><span class="note">${st[f.k]}</span></div>`;
       else if (f.t === 'font') html += `<select id="${id}" style="font-family:'${st[f.k]}';font-size:16px">${fontOptions(st[f.k])}</select>`;
       else if (f.t === 'file') html += `<label class="drop" id="${id}"><span style="font-size:28px">📄</span><div><b>${st[f.k] ? esc(st[f.k].name) : 'Elegir archivo'}</b>${st[f.k] ? 'Clic para cambiarlo' : 'Si no subes uno se usa un ejemplo'}</div><input type="file" accept="${f.accept || ''}" hidden></label>`;
-      else if (f.t === 'img') html += `<label class="drop" id="${id}"><span class="thumb"></span><div><b>Arrastra o elige una imagen</b>JPG, PNG o WebP. ${f.sample ? 'Mostrando ejemplo.' : ''}</div><input type="file" accept="image/*" hidden></label>`;
+      else if (f.t === 'img') html += `<label class="drop" id="${id}"><span class="thumb"></span><div><b>Arrastra o elige una imagen</b>JPG, PNG o WebP. ${f.sample ? 'Mostrando ejemplo.' : ''}</div><input type="file" accept="image/*" hidden></label>${st[f.k] ? `<button class="btn ghost sm" data-edimg="${i}" style="margin-top:6px">✏️ Editar imagen · recortar, rotar, texto</button>` : ''}`;
     }
     html += '</div>';
   });
@@ -91,7 +91,7 @@ function renderParams() {
     const el = $('#f' + i), im = st[f.k], th = el.querySelector('.thumb');
     if (im) { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d'); const s = Math.max(64 / im.width, 64 / im.height); x.drawImage(im, (64 - im.width * s) / 2, (64 - im.height * s) / 2, im.width * s, im.height * s); th.replaceWith(c); }
     const inp = el.querySelector('input');
-    const take = async file => { if (!file) return; try { const img = await loadImageFile(file); S.images[t.id + '.' + f.k] = img; st[f.k] = img; renderParams(); rebuild(true); } catch (e) { toast(e.message, true); } };
+    const take = async file => { if (!file) return; try { const img = await loadImageFile(file); delete origImages[t.id + '.' + f.k]; delete ieSaved[t.id + '.' + f.k]; S.images[t.id + '.' + f.k] = img; st[f.k] = img; renderParams(); rebuild(true); } catch (e) { toast(e.message, true); } };
     inp.addEventListener('change', () => take(inp.files[0]));
     el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('over'); });
     el.addEventListener('dragleave', () => el.classList.remove('over'));

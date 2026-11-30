@@ -220,6 +220,7 @@ body.dark .card .go{border-color:var(--ink)}body.dark .pill.warn{background:#3a1
   #qres{position:static!important}
 }
 body.tool-open{padding-bottom:0}
+@media (max-width:860px){ #imgEd .db{grid-template-columns:1fr!important} }
 @media (max-width:860px){ header nav{justify-content:flex-start} #btnOrder{order:-4} #btn3mf{order:-3} #btnStl{order:-2} #btnSvg{order:-1} }
 @media (max-width:520px){ #brandName{display:none} .brand .logo{flex:none} }
 @media (max-width:860px){ .hero > div[style]{flex-wrap:wrap;width:100%} .hero > div[style] .btn{flex:1 1 auto;justify-content:center} }
@@ -2977,7 +2978,7 @@ function renderParams() {
       else if (f.t === 'color') html += `<div class="colr"><input type="color" id="${id}" value="${st[f.k]}"><span class="note">${st[f.k]}</span></div>`;
       else if (f.t === 'font') html += `<select id="${id}" style="font-family:'${st[f.k]}';font-size:16px">${fontOptions(st[f.k])}</select>`;
       else if (f.t === 'file') html += `<label class="drop" id="${id}"><span style="font-size:28px">📄</span><div><b>${st[f.k] ? esc(st[f.k].name) : 'Elegir archivo'}</b>${st[f.k] ? 'Clic para cambiarlo' : 'Si no subes uno se usa un ejemplo'}</div><input type="file" accept="${f.accept || ''}" hidden></label>`;
-      else if (f.t === 'img') html += `<label class="drop" id="${id}"><span class="thumb"></span><div><b>Arrastra o elige una imagen</b>JPG, PNG o WebP. ${f.sample ? 'Mostrando ejemplo.' : ''}</div><input type="file" accept="image/*" hidden></label>`;
+      else if (f.t === 'img') html += `<label class="drop" id="${id}"><span class="thumb"></span><div><b>Arrastra o elige una imagen</b>JPG, PNG o WebP. ${f.sample ? 'Mostrando ejemplo.' : ''}</div><input type="file" accept="image/*" hidden></label>${st[f.k] ? `<button class="btn ghost sm" data-edimg="${i}" style="margin-top:6px">✏️ Editar imagen · recortar, rotar, texto</button>` : ''}`;
     }
     html += '</div>';
   });
@@ -2991,7 +2992,7 @@ function renderParams() {
     const el = $('#f' + i), im = st[f.k], th = el.querySelector('.thumb');
     if (im) { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d'); const s = Math.max(64 / im.width, 64 / im.height); x.drawImage(im, (64 - im.width * s) / 2, (64 - im.height * s) / 2, im.width * s, im.height * s); th.replaceWith(c); }
     const inp = el.querySelector('input');
-    const take = async file => { if (!file) return; try { const img = await loadImageFile(file); S.images[t.id + '.' + f.k] = img; st[f.k] = img; renderParams(); rebuild(true); } catch (e) { toast(e.message, true); } };
+    const take = async file => { if (!file) return; try { const img = await loadImageFile(file); delete origImages[t.id + '.' + f.k]; delete ieSaved[t.id + '.' + f.k]; S.images[t.id + '.' + f.k] = img; st[f.k] = img; renderParams(); rebuild(true); } catch (e) { toast(e.message, true); } };
     inp.addEventListener('change', () => take(inp.files[0]));
     el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('over'); });
     el.addEventListener('dragleave', () => el.classList.remove('over'));
@@ -4778,46 +4779,153 @@ document.querySelector('#grid').addEventListener('click', e => {
 function pushRecent(id) { const r = recents().filter(x => x !== id); r.unshift(id); store.set('recent', r.slice(0, 8)); }
 
 /* ============================== STICKERS Y ETIQUETAS PARA PACKAGING ============================== */
-tool({ id: 'stickers', name: 'Stickers y etiquetas', cat: 'negocio', emo: '🏷️', grad: ['#ffe9a8', '#e76f51'], tags: ['Nuevo'], desc: 'Hojas A4 de stickers con tu logo y marca para cerrar bolsas, cajas y packaging. Se imprimen en papel adhesivo.', link: 'stickers' });
-const STK = Object.assign({ forma: 'circulo', tam: 50, t1: '', t2: '¡Gracias por tu compra!', fondo: '#ffffff', tinta: '#1d1f2b', acento: '#ff6a3d', borde: true, logo: true, corte: true }, store.get('stickers') || {});
+tool({ id: 'stickers', name: 'Stickers y etiquetas', cat: 'negocio', emo: '🏷️', grad: ['#ffe9a8', '#e76f51'], tags: ['Nuevo'], desc: 'Hojas A4 de stickers con tu logo, tus imágenes y tu marca para cerrar bolsas, cajas y packaging. Se imprimen en papel adhesivo.', link: 'stickers' });
+const STK_DEF = { forma: 'circulo', tam: 50, t1: '', t2: '¡Gracias por tu compra!', fondo: '#ffffff', tinta: '#1d1f2b', acento: '#ff6a3d', borde: true, corte: true, imgSrc: 'logo', img: '', imgLayout: 'arriba', imgTam: 40, cant: 0 };
+const STK = (() => { const o = store.get('stickers') || {}; if (o.designs) return o; return { designs: [Object.assign({}, STK_DEF, o)], active: 0 }; })();
+const stkSize = s => [s.tam, s.forma === 'rect' ? s.tam * 0.62 : s.forma === 'ovalo' ? s.tam * 0.7 : s.tam];
 function stickerHTML(s) {
-  const r = s.forma === 'circulo' ? '50%' : s.forma === 'ovalo' ? '50% / 40%' : '14%', w = s.tam, h = s.forma === 'rect' ? s.tam * 0.62 : s.forma === 'ovalo' ? s.tam * 0.7 : s.tam;
-  const t1 = esc(s.t1 || Settings.brand), t2 = esc(s.t2), logo = s.logo && Settings.logo ? `<img src="${Settings.logo}" style="max-height:${h * 0.38}mm;max-width:${w * 0.55}mm;display:block;margin:0 auto ${h * 0.03}mm">` : '';
-  return `<div class="stk" style="width:${w}mm;height:${h}mm;border-radius:${r};background:${s.fondo};color:${s.tinta};${s.borde ? `box-shadow:inset 0 0 0 ${w * 0.035}mm ${s.acento};` : ''}${s.corte ? 'outline:0.2mm dashed #bbb;outline-offset:0.8mm;' : ''}">
-    <div style="padding:${w * 0.1}mm;text-align:center;line-height:1.1">${logo}<div style="font-weight:800;font-size:${Math.min(w * 0.13, h * 0.17)}mm">${t1}</div>${t2 ? `<div style="font-size:${Math.min(w * 0.075, h * 0.1)}mm;margin-top:${h * 0.03}mm;color:${s.acento};font-weight:700">${t2}</div>` : ''}</div></div>`;
+  const [w, h] = stkSize(s), r = s.forma === 'circulo' ? '50%' : s.forma === 'ovalo' ? '50% / 40%' : '14%';
+  const t1 = esc(s.t1 || Settings.brand), t2 = esc(s.t2), src = s.imgSrc === 'logo' ? Settings.logo : s.imgSrc === 'propia' ? s.img : '', k = (s.imgTam || 40) / 100;
+  const bg = src && s.imgLayout === 'fondo' ? `background-image:url(${src});background-size:cover;background-position:center;` : '';
+  const img = src && s.imgLayout !== 'fondo' ? `<img src="${src}" style="max-height:${h * (s.imgLayout === 'solo' ? Math.min(0.9, k * 2) : k)}mm;max-width:${w * (s.imgLayout === 'solo' ? 0.85 : 0.7)}mm;display:block;margin:0 auto ${s.imgLayout === 'solo' ? 0 : h * 0.03}mm">` : '';
+  const txt = s.imgLayout === 'solo' && src ? '' : `<div style="font-weight:800;font-size:${Math.min(w * 0.13, h * 0.17)}mm${bg ? ';text-shadow:0 0 1.2mm ' + s.fondo + ',0 0 2mm ' + s.fondo : ''}">${t1}</div>${t2 ? `<div style="font-size:${Math.min(w * 0.075, h * 0.1)}mm;margin-top:${h * 0.03}mm;color:${s.acento};font-weight:700${bg ? ';text-shadow:0 0 1.2mm ' + s.fondo : ''}">${t2}</div>` : ''}`;
+  return `<div class="stk" style="width:${w}mm;height:${h}mm;border-radius:${r};background-color:${s.fondo};${bg}color:${s.tinta};${s.borde ? `box-shadow:inset 0 0 0 ${w * 0.035}mm ${s.acento};` : ''}${s.corte ? 'outline:0.2mm dashed #bbb;outline-offset:0.8mm;' : ''}">
+    <div style="padding:${w * 0.1}mm;text-align:center;line-height:1.1">${img}${txt}</div></div>`;
+}
+/* Reparte la hoja A4 entre los diseños: cantidad fija o automática en partes iguales */
+function sheetPlan() {
+  const D = STK.designs, area = s => { const [w, h] = stkSize(s); return (w + 4) * (h + 4); }, capArea = 194 * 281 * 0.88;
+  const fixed = D.reduce((a, s) => a + (s.cant > 0 ? s.cant * area(s) : 0), 0), autos = D.filter(s => !(s.cant > 0));
+  const per = autos.length ? Math.max(0, Math.floor((capArea - fixed) / autos.reduce((a, s) => a + area(s), 0))) : 0;
+  return D.map(s => s.cant > 0 ? s.cant : per);
 }
 function renderStickers() {
-  const s = STK, F = (k, label, html) => `<div class="fld"><label class="l">${label}</label>${html}</div>`;
-  $('#stickers').innerHTML = `<div class="hero"><div><h1>Stickers y etiquetas</h1><p>Diseña tus stickers para packaging e imprímelos en una hoja A4 de papel adhesivo (mate o brillante). Usa tu logo y tu marca de Ajustes.</p></div>
+  const F = (label, html) => `<div class="fld"><label class="l">${label}</label>${html}</div>`, s = STK.designs[STK.active] || STK.designs[0];
+  $('#stickers').innerHTML = `<div class="hero"><div><h1>Stickers y etiquetas</h1><p>Diseña tus stickers para packaging e imprímelos en una hoja A4 de papel adhesivo. Puedes combinar hasta 6 diseños en la misma hoja.</p></div>
     <div style="display:flex;gap:8px"><button class="btn acc" id="stPrint">🖨 Imprimir hoja A4</button></div></div>
+  <div class="toolbar"><div class="chips" style="margin:0">${STK.designs.map((d, i) => `<button class="chip${i === STK.active ? ' on' : ''}" data-sd="${i}">Diseño ${i + 1}</button>`).join('')}${STK.designs.length < 6 ? '<button class="chip" id="stAdd">＋ Agregar diseño</button>' : ''}</div>${STK.designs.length > 1 ? '<button class="btn ghost sm" id="stDel" style="margin-left:auto">🗑 Quitar este diseño</button>' : ''}</div>
   <div class="qgrid" style="grid-template-columns:340px 1fr">
     <div class="box">
-      ${F('', 'Forma', `<select id="st_forma">${[['circulo', 'Círculo'], ['cuadrado', 'Cuadrado redondeado'], ['rect', 'Rectángulo (etiqueta)'], ['ovalo', 'Óvalo']].map(([v, l]) => `<option value="${v}"${s.forma === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`)}
-      ${F('', 'Tamaño (mm)', `<input type="number" id="st_tam" value="${s.tam}" min="20" max="120">`)}
-      ${F('', 'Texto principal (vacío = nombre de tu marca)', `<input type="text" id="st_t1" value="${esc(s.t1)}">`)}
-      ${F('', 'Texto secundario', `<input type="text" id="st_t2" value="${esc(s.t2)}">`)}
-      <div class="three">${F('', 'Fondo', `<input type="color" id="st_fondo" value="${s.fondo}">`)}${F('', 'Texto', `<input type="color" id="st_tinta" value="${s.tinta}">`)}${F('', 'Acento', `<input type="color" id="st_acento" value="${s.acento}">`)}</div>
-      <label class="chk"><input type="checkbox" id="st_logo"${s.logo ? ' checked' : ''}> Usar mi logo${Settings.logo ? '' : ' (cárgalo en Ajustes)'}</label>
-      <label class="chk" style="margin-top:6px"><input type="checkbox" id="st_borde"${s.borde ? ' checked' : ''}> Borde de color</label>
+      <div class="hdr" style="margin-top:0">Imagen</div>
+      ${F('Imagen del sticker', `<select id="st_imgSrc">${[['logo', 'Mi logo (de Ajustes)'], ['propia', 'Subir otra imagen'], ['ninguna', 'Sin imagen']].map(([v, l]) => `<option value="${v}"${s.imgSrc === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`)}
+      <div id="stImgBox" class="${s.imgSrc === 'propia' ? '' : 'hidden'}"><label class="drop" id="stDrop">${s.img ? `<img src="${s.img}" alt="">` : '<span>🖼️</span>'}<div><b>${s.img ? 'Cambiar imagen' : 'Elegir imagen'}</b>PNG, JPG o WebP · arrastra aquí</div><input type="file" accept="image/*" hidden></label></div>
+      ${s.imgSrc === 'logo' && !Settings.logo ? '<p class="note">Todavía no cargaste tu logo: hazlo en Ajustes o elige "Subir otra imagen".</p>' : ''}
+      <div class="${s.imgSrc === 'ninguna' ? 'hidden' : ''}">${F('Ubicación de la imagen', `<select id="st_imgLayout">${[['arriba', 'Arriba del texto'], ['fondo', 'De fondo (cubre todo)'], ['solo', 'Solo la imagen (sin texto)']].map(([v, l]) => `<option value="${v}"${s.imgLayout === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`)}
+      ${s.imgLayout === 'fondo' ? '' : F('Tamaño de la imagen (%)', `<div class="rng"><input type="range" id="st_imgTam" min="10" max="90" value="${s.imgTam}"><span class="note">${s.imgTam} %</span></div>`)}</div>
+      <div class="hdr">Forma y textos</div>
+      ${F('Forma', `<select id="st_forma">${[['circulo', 'Círculo'], ['cuadrado', 'Cuadrado redondeado'], ['rect', 'Rectángulo (etiqueta)'], ['ovalo', 'Óvalo']].map(([v, l]) => `<option value="${v}"${s.forma === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`)}
+      <div class="two">${F('Tamaño (mm)', `<input type="number" id="st_tam" value="${s.tam}" min="20" max="120">`)}${F('Cantidad (0 = auto)', `<input type="number" id="st_cant" value="${s.cant || 0}" min="0" max="200">`)}</div>
+      ${F('Texto principal (vacío = tu marca)', `<input type="text" id="st_t1" value="${esc(s.t1)}">`)}
+      ${F('Texto secundario', `<input type="text" id="st_t2" value="${esc(s.t2)}">`)}
+      <div class="three">${F('Fondo', `<input type="color" id="st_fondo" value="${s.fondo}">`)}${F('Texto', `<input type="color" id="st_tinta" value="${s.tinta}">`)}${F('Acento', `<input type="color" id="st_acento" value="${s.acento}">`)}</div>
+      <label class="chk"><input type="checkbox" id="st_borde"${s.borde ? ' checked' : ''}> Borde de color</label>
       <label class="chk" style="margin-top:6px"><input type="checkbox" id="st_corte"${s.corte ? ' checked' : ''}> Línea guía de corte</label>
       <p class="note" id="stCount"></p>
     </div>
-    <div class="box"><div id="stPrev" style="display:flex;flex-wrap:wrap;gap:6mm;justify-content:center;align-items:center;min-height:60mm"></div></div>
+    <div class="box"><div class="hdr" style="margin-top:0">Vista previa de la hoja</div><div id="stPrev" style="display:flex;flex-wrap:wrap;gap:5mm;justify-content:center;align-items:center;min-height:60mm"></div></div>
   </div>`;
-  const upd = () => {
-    for (const k of ['forma', 'tam', 't1', 't2', 'fondo', 'tinta', 'acento']) { const el = $('#st_' + k); STK[k] = el.type === 'number' ? clamp(+el.value || 50, 20, 120) : el.value; }
-    for (const k of ['logo', 'borde', 'corte']) STK[k] = $('#st_' + k).checked;
-    store.set('stickers', STK);
-    $('#stPrev').innerHTML = stickerHTML(STK).repeat(3);
-    const h = STK.forma === 'rect' ? STK.tam * 0.62 : STK.forma === 'ovalo' ? STK.tam * 0.7 : STK.tam, per = Math.floor(194 / (STK.tam + 4)) * Math.floor(281 / (h + 4));
-    $('#stCount').textContent = `Entran ${per} stickers por hoja A4.`;
+  const save = () => { try { store.set('stickers', STK); } catch (e) { toast('La imagen es muy pesada para guardarla: usa una más chica', true); } };
+  const preview = () => { const plan = sheetPlan(); $('#stPrev').innerHTML = STK.designs.map((d, i) => stickerHTML(d).repeat(Math.min(plan[i], 4))).join(''); $('#stCount').textContent = `En la hoja A4: ${plan.map((n, i) => `${n} del diseño ${i + 1}`).join(' · ')}.`; };
+  const upd = e => {
+    const id = e && e.target && e.target.id; if (!id || !id.startsWith('st_')) return;
+    const k = id.slice(3), el = e.target; s[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? clamp(+el.value || 0, k === 'tam' ? 20 : 0, k === 'tam' ? 120 : 200) : el.type === 'range' ? +el.value : el.value;
+    save(); if (['imgSrc', 'imgLayout'].includes(k)) renderStickers(); else { if (k === 'imgTam') el.nextElementSibling.textContent = el.value + ' %'; preview(); }
   };
-  $('#stickers').oninput = upd; $('#stickers').onchange = upd; upd();
-  $('#stPrint').onclick = () => {
-    const h = STK.forma === 'rect' ? STK.tam * 0.62 : STK.forma === 'ovalo' ? STK.tam * 0.7 : STK.tam, per = Math.max(1, Math.floor(194 / (STK.tam + 4)) * Math.floor(281 / (h + 4)));
-    printDoc('Stickers', 'A4', '.sheet{width:210mm;height:297mm;padding:8mm;display:flex;flex-wrap:wrap;gap:4mm;align-content:flex-start;justify-content:center}.stk{display:flex;align-items:center;justify-content:center;overflow:hidden;font-family:"Plus Jakarta Sans",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}', `<div class="sheet">${stickerHTML(STK).repeat(per)}</div>`);
-  };
+  $('#stickers').oninput = upd; $('#stickers').onchange = upd;
+  $('#stickers').querySelectorAll('[data-sd]').forEach(b => b.onclick = () => { STK.active = +b.dataset.sd; save(); renderStickers(); });
+  const add = $('#stAdd'); if (add) add.onclick = () => { STK.designs.push(Object.assign({}, s, { img: s.img, cant: 0 })); STK.active = STK.designs.length - 1; save(); renderStickers(); };
+  const del = $('#stDel'); if (del) del.onclick = () => { STK.designs.splice(STK.active, 1); STK.active = Math.max(0, STK.active - 1); save(); renderStickers(); };
+  const drop = $('#stDrop'); if (drop) {
+    const take = async f => { if (!f) return; s.img = await resizeImage(await loadImageFile(f), 600, 'image/png'); s.imgSrc = 'propia'; save(); renderStickers(); };
+    drop.querySelector('input').onchange = e => take(e.target.files[0]);
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); }); drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+    drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); take(e.dataTransfer.files[0]); });
+  }
+  preview();
+  $('#stPrint').onclick = () => { const plan = sheetPlan(); printDoc('Stickers', 'A4', '.sheet{width:210mm;min-height:297mm;padding:8mm;display:flex;flex-wrap:wrap;gap:4mm;align-content:flex-start;justify-content:center}.stk{display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;font-family:"Plus Jakarta Sans",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}', `<div class="sheet">${STK.designs.map((d, i) => stickerHTML(d).repeat(plan[i])).join('')}</div>`); };
 }
+
+/* ============================== EDITOR DE IMÁGENES ============================== */
+/* Recortar, rotar, espejar, ajustar color y agregar texto a cualquier imagen de una herramienta */
+document.body.insertAdjacentHTML('beforeend', `<dialog id="imgEd" style="width:min(980px,96vw)"><div class="dh">Editar imagen</div>
+  <div class="db" style="display:grid;grid-template-columns:1fr 260px;gap:14px;max-height:78vh;overflow:auto">
+    <div><canvas id="ieCv" style="width:100%;border-radius:10px;background:#20222c;touch-action:none;cursor:crosshair"></canvas><p class="note">Arrastra sobre la imagen para recortar. Toca fuera del recuadro y arrastra de nuevo para cambiarlo.</p></div>
+    <div>
+      <div class="hdr" style="margin-top:0">Recorte</div>
+      <div class="seg" id="ieAsp">${[['0', 'Libre'], ['1', '1:1'], ['1.333', '4:3'], ['0.75', '3:4'], ['1.778', '16:9']].map(([v, l]) => `<button data-a="${v}">${l}</button>`).join('')}</div>
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn ghost sm" id="ieRl">⟲ Rotar</button><button class="btn ghost sm" id="ieRr">⟳ Rotar</button><button class="btn ghost sm" id="ieFh">⇋ Espejo</button><button class="btn ghost sm" id="ieFv">⇵ Voltear</button><button class="btn ghost sm" id="ieNoCrop">Sin recorte</button></div>
+      <div class="hdr">Color</div>
+      <div class="fld"><label class="l">Brillo <em id="ieBv">0</em></label><input type="range" id="ieB" min="-60" max="60" value="0" style="width:100%"></div>
+      <div class="fld"><label class="l">Contraste <em id="ieCv2">0</em></label><input type="range" id="ieC" min="-60" max="80" value="0" style="width:100%"></div>
+      <div class="fld"><label class="l">Saturación <em id="ieSv">0</em></label><input type="range" id="ieS" min="-100" max="100" value="0" style="width:100%"></div>
+      <label class="chk"><input type="checkbox" id="ieBw"> Blanco y negro</label>
+      <div class="hdr">Texto sobre la imagen</div>
+      <div class="fld"><input type="text" id="ieT" placeholder="Ej: Siempre juntos" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:8px"></div>
+      <div class="fld"><select id="ieF" style="width:100%"></select></div>
+      <div class="two"><div class="fld"><label class="l">Tamaño</label><input type="range" id="ieTs" min="3" max="30" value="10" style="width:100%"></div><div class="fld"><label class="l">Color</label><input type="color" id="ieTc" value="#ffffff"></div></div>
+      <div class="seg" id="iePos">${[['arriba', 'Arriba'], ['centro', 'Centro'], ['abajo', 'Abajo']].map(([v, l]) => `<button data-p="${v}">${l}</button>`).join('')}</div>
+      <label class="chk" style="margin-top:6px"><input type="checkbox" id="ieTo" checked> Contorno para que se lea</label>
+    </div>
+  </div>
+  <div class="df"><button class="btn ghost" id="ieReset">Restaurar original</button><span style="flex:1"></span><button class="btn ghost" id="ieCancel">Cancelar</button><button class="btn acc" id="ieOk">Aplicar</button></div></dialog>`);
+const IE = { key: null, idx: null, src: null, rot: 0, fh: false, fv: false, crop: null, asp: 0, b: 0, c: 0, s: 0, bw: false, t: '', font: 'Poppins', ts: 10, tc: '#ffffff', pos: 'abajo', to: true, base: null, drag: null };
+const origImages = {}, ieSaved = {};
+const IE_KEYS = ['rot', 'fh', 'fv', 'crop', 'asp', 'b', 'c', 's', 'bw', 't', 'font', 'ts', 'tc', 'pos', 'to'];
+function ieBase() {
+  const im = IE.src, s = Math.min(1, 1600 / Math.max(im.width, im.height)), w = Math.round(im.width * s), h = Math.round(im.height * s), r = IE.rot % 2, c = document.createElement('canvas');
+  c.width = r ? h : w; c.height = r ? w : h; const x = c.getContext('2d'); x.translate(c.width / 2, c.height / 2); x.rotate(IE.rot * Math.PI / 2); x.scale(IE.fh ? -1 : 1, IE.fv ? -1 : 1); x.drawImage(im, -w / 2, -h / 2, w, h); return c;
+}
+function ieOutput() {
+  const b = IE.base, cr = IE.crop || { x: 0, y: 0, w: 1, h: 1 }, sx = Math.round(cr.x * b.width), sy = Math.round(cr.y * b.height), sw = Math.max(2, Math.round(cr.w * b.width)), sh = Math.max(2, Math.round(cr.h * b.height));
+  const c = document.createElement('canvas'); c.width = sw; c.height = sh; const x = c.getContext('2d');
+  x.filter = `brightness(${100 + IE.b}%) contrast(${100 + IE.c}%) saturate(${IE.bw ? 0 : 100 + IE.s}%)`; x.drawImage(b, sx, sy, sw, sh, 0, 0, sw, sh); x.filter = 'none';
+  if (IE.t.trim()) {
+    const px = sh * IE.ts / 100; x.font = fontCss(IE.font, px); x.textAlign = 'center'; x.textBaseline = 'middle';
+    const y = IE.pos === 'arriba' ? px * 0.9 : IE.pos === 'centro' ? sh / 2 : sh - px * 0.9;
+    if (IE.to) { x.lineJoin = 'round'; x.lineWidth = px * 0.14; x.strokeStyle = IE.tc.toLowerCase() === '#ffffff' ? '#000' : '#fff'; x.strokeText(IE.t, sw / 2, y, sw * 0.94); }
+    x.fillStyle = IE.tc; x.fillText(IE.t, sw / 2, y, sw * 0.94);
+  }
+  return c;
+}
+function ieDraw() {
+  const cv = $('#ieCv'), b = IE.base, maxW = 1100, k = Math.min(1, maxW / b.width); cv.width = Math.round(b.width * k); cv.height = Math.round(b.height * k);
+  const x = cv.getContext('2d'); x.filter = `brightness(${100 + IE.b}%) contrast(${100 + IE.c}%) saturate(${IE.bw ? 0 : 100 + IE.s}%)`; x.drawImage(b, 0, 0, cv.width, cv.height); x.filter = 'none';
+  const cr = IE.crop;
+  if (cr) { x.fillStyle = 'rgba(0,0,0,.55)'; x.beginPath(); x.rect(0, 0, cv.width, cv.height); x.rect(cr.x * cv.width, cr.y * cv.height, cr.w * cv.width, cr.h * cv.height); x.fill('evenodd'); x.strokeStyle = '#ff6a3d'; x.lineWidth = 2; x.strokeRect(cr.x * cv.width, cr.y * cv.height, cr.w * cv.width, cr.h * cv.height); }
+  if (IE.t.trim()) { const o = ieOutput(), c0 = cr || { x: 0, y: 0, w: 1, h: 1 }; x.globalAlpha = 0.95; x.drawImage(o, c0.x * cv.width, c0.y * cv.height, c0.w * cv.width, c0.h * cv.height); x.globalAlpha = 1; if (cr) { x.strokeStyle = '#ff6a3d'; x.strokeRect(cr.x * cv.width, cr.y * cv.height, cr.w * cv.width, cr.h * cv.height); } }
+  document.querySelectorAll('#ieAsp button').forEach(bt => bt.classList.toggle('on', +bt.dataset.a === IE.asp));
+  document.querySelectorAll('#iePos button').forEach(bt => bt.classList.toggle('on', bt.dataset.p === IE.pos));
+  $('#ieBv').textContent = IE.b; $('#ieCv2').textContent = IE.c; $('#ieSv').textContent = IE.s;
+}
+function ieAspectCrop() { if (!IE.asp) return; const b = IE.base, A = IE.asp * b.height / b.width; let w = 1, h = w / A; if (h > 1) { h = 1; w = A; } IE.crop = { x: (1 - w) / 2, y: (1 - h) / 2, w, h }; }
+function openImgEditor(i) {
+  const f = S.tool.params[i], key = S.tool.id + '.' + f.k, cur = S.state[f.k]; if (!cur) return;
+  if (!origImages[key]) origImages[key] = cur;
+  Object.assign(IE, { key, idx: i, src: origImages[key], rot: 0, fh: false, fv: false, crop: null, asp: 0, b: 0, c: 0, s: 0, bw: false, t: '', drag: null }, ieSaved[key] || {});
+  IE.base = ieBase();
+  $('#ieF').innerHTML = [...FONTS, ...customFonts].map(([n]) => `<option${n === IE.font ? ' selected' : ''}>${n}</option>`).join('');
+  $('#ieB').value = IE.b; $('#ieC').value = IE.c; $('#ieS').value = IE.s; $('#ieBw').checked = IE.bw; $('#ieT').value = IE.t; $('#ieTs').value = IE.ts; $('#ieTc').value = IE.tc; $('#ieTo').checked = IE.to;
+  $('#imgEd').showModal(); requestAnimationFrame(ieDraw);
+}
+$('#params').addEventListener('click', e => { const b = e.target.closest('[data-edimg]'); if (!b) return; e.preventDefault(); openImgEditor(+b.dataset.edimg); });
+const ieCv = () => $('#ieCv');
+$('#imgEd').addEventListener('pointerdown', e => { if (e.target.id !== 'ieCv') return; const r = ieCv().getBoundingClientRect(); IE.drag = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; e.target.setPointerCapture(e.pointerId); });
+$('#imgEd').addEventListener('pointermove', e => {
+  if (!IE.drag || e.target.id !== 'ieCv') return; const r = ieCv().getBoundingClientRect(); let x1 = clamp((e.clientX - r.left) / r.width, 0, 1), y1 = clamp((e.clientY - r.top) / r.height, 0, 1); const [x0, y0] = IE.drag;
+  if (IE.asp) { const b = IE.base, A = IE.asp * b.height / b.width, w = Math.abs(x1 - x0), h = w / A; y1 = clamp(y0 + Math.sign(y1 - y0 || 1) * h, 0, 1); }
+  const cr = { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) }; if (cr.w > 0.02 && cr.h > 0.02) { IE.crop = cr; ieDraw(); }
+});
+$('#imgEd').addEventListener('pointerup', () => { IE.drag = null; });
+$('#ieAsp').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; IE.asp = +b.dataset.a; IE.asp ? ieAspectCrop() : null; ieDraw(); });
+$('#iePos').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; IE.pos = b.dataset.p; ieDraw(); });
+const ieRe = () => { IE.base = ieBase(); IE.crop = null; if (IE.asp) ieAspectCrop(); ieDraw(); };
+$('#ieRl').onclick = () => { IE.rot = (IE.rot + 3) % 4; ieRe(); }; $('#ieRr').onclick = () => { IE.rot = (IE.rot + 1) % 4; ieRe(); };
+$('#ieFh').onclick = () => { IE.fh = !IE.fh; ieRe(); }; $('#ieFv').onclick = () => { IE.fv = !IE.fv; ieRe(); }; $('#ieNoCrop').onclick = () => { IE.crop = null; IE.asp = 0; ieDraw(); };
+$('#imgEd').addEventListener('input', e => { const id = e.target.id; if (id === 'ieB') IE.b = +e.target.value; else if (id === 'ieC') IE.c = +e.target.value; else if (id === 'ieS') IE.s = +e.target.value; else if (id === 'ieT') IE.t = e.target.value; else if (id === 'ieTs') IE.ts = +e.target.value; else if (id === 'ieTc') IE.tc = e.target.value; else return; ieDraw(); });
+$('#imgEd').addEventListener('change', async e => { const id = e.target.id; if (id === 'ieBw') IE.bw = e.target.checked; else if (id === 'ieTo') IE.to = e.target.checked; else if (id === 'ieF') { IE.font = e.target.value; await ensureFont(IE.font); } else return; ieDraw(); });
+$('#ieCancel').onclick = () => $('#imgEd').close();
+$('#ieReset').onclick = () => { const f = S.tool.params[IE.idx]; S.images[IE.key] = origImages[IE.key]; S.state[f.k] = origImages[IE.key]; delete origImages[IE.key]; delete ieSaved[IE.key]; $('#imgEd').close(); renderParams(); rebuild(true); toast('Imagen original restaurada'); };
+$('#ieOk').onclick = async () => { if (IE.t.trim()) await ensureFont(IE.font); const out = ieOutput(), f = S.tool.params[IE.idx]; ieSaved[IE.key] = Object.fromEntries(IE_KEYS.map(k => [k, IE[k]])); S.images[IE.key] = out; S.state[f.k] = out; $('#imgEd').close(); renderParams(); rebuild(true); toast('Imagen editada ✔'); };
 /* ============================== INICIO ============================== */
 for (const t of TOOLS) { const v = I18N_TOOLS[t.id]; if (v) { I18N_DICT[t.name] = [v[0], v[2]]; I18N_DICT[t.desc] = [v[1], v[3]]; } }
 applyBrand(); fillPrinterSelects(); renderLoadedSwatches(); applyTheme(); $('#langSel').value = Settings.lang || 'es'; route(); if (Settings.lang && Settings.lang !== 'es') translateAll();
