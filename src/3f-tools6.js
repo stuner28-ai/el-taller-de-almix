@@ -234,3 +234,65 @@ tool({
     return { parts: [part('Medalla', R.geo(base, w, h, pxmm, 0, p.gbase), p.c1), part('Texto y QR', R.geo(top, w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1.5, eps: 0.2 }), p.c2)], note: notes.join(' ') };
   }
 });
+
+/* ---------- COLGANTES PARA PUERTA ---------- */
+tool({
+  id: 'colgante', name: 'Colgantes para puerta', cat: 'deco', emo: '🚪', grad: ['#a1c4fd', '#ff9a9e'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Carteles que se cuelgan del picaporte: “No molestar”, el nombre del cuarto de los chicos, oficinas, hoteles o consultorios.',
+  params: [
+    P.area('texto', 'Texto', 'Cuarto\nde Mateo'), P.font('font', 'Tipografía', 'Luckiest Guy'), P.sel('adorno', 'Adorno (arriba del texto)', 'estrella', ORN_OPTS), ADIMG(),
+    P.sel('forma', 'Forma', 'arco', [['arco', 'Punta redondeada'], ['rect', 'Rectángulo'], ['nube', 'Abajo en nube']]),
+    P.num('ancho', 'Ancho (mm)', 90, 60, 140, 1), P.num('alto', 'Alto (mm)', 190, 120, 240, 1), P.num('agujero', 'Diámetro del agujero del picaporte (mm)', 42, 25, 70, 0.5), P.chk('ranura', 'Ranura lateral para colgarlo fácil', true),
+    P.num('gbase', 'Grosor (mm)', 2.4, 1.6, 4, 0.2), P.num('rel', 'Relieve (mm)', 1, 0.4, 2.5, 0.1), P.chk('borde', 'Borde en relieve', true),
+    P.hdr('Colores'), P.color('c1', 'Colgante', '#a1c4fd'), P.color('c2', 'Texto y borde', '#1d3557'),
+    ...TSP(), ...DECORP(),
+  ],
+  async build(p) {
+    await ensureFont(p.font);
+    const W = p.ancho, H = p.alto, pxmm = clamp(Math.sqrt(3e6 / ((W + 6) * (H + 6))), 4, 10), w = Math.ceil((W + 6) * pxmm), h = Math.ceil((H + 6) * pxmm), x0 = 3 * pxmm, y0 = 3 * pxmm, Wp = W * pxmm, Hp = H * pxmm, cx = w / 2;
+    const hr = p.agujero / 2 * pxmm, hy = y0 + Math.max(hr + 10 * pxmm, Wp * 0.36);
+    const shp = (x, ins) => {
+      const a = x0 + ins, b = y0 + ins, W2 = Wp - 2 * ins, H2 = Hp - 2 * ins; x.beginPath();
+      if (p.forma === 'arco') { x.moveTo(a, b + W2 / 2); x.arc(a + W2 / 2, b + W2 / 2, W2 / 2, Math.PI, 0); x.lineTo(a + W2, b + H2 - 6 * pxmm); x.quadraticCurveTo(a + W2, b + H2, a + W2 - 6 * pxmm, b + H2); x.lineTo(a + 6 * pxmm, b + H2); x.quadraticCurveTo(a, b + H2, a, b + H2 - 6 * pxmm); x.closePath(); x.fill(); }
+      else if (p.forma === 'nube') { const r = W2 / 6; x.roundRect(a, b, W2, H2 - r, 8 * pxmm); x.fill(); for (let k = 0; k < 3; k++) { x.beginPath(); x.arc(a + r * (1 + 2 * k), b + H2 - r * 1.2, r * 1.05, 0, 7); x.fill(); } }
+      else { x.roundRect(a, b, W2, H2, 8 * pxmm); x.fill(); }
+    };
+    const hole = drawField(w, h, x => { x.beginPath(); x.arc(cx, hy, hr, 0, 7); x.fill(); if (p.ranura) x.fillRect(cx, hy - 4 * pxmm, Wp, 8 * pxmm); });
+    const outer = drawField(w, h, x => shp(x, 0)), base = R.sub(outer, hole), ins = p.borde ? 2.2 * pxmm : 1.2 * pxmm, holeB = R.bin(hole);
+    const inner = R.sub(drawField(w, h, x => shp(x, ins)), R.dilate(holeB, w, h, ins));
+    const rim = p.borde ? R.union(R.sub(base, drawField(w, h, x => shp(x, 1.4 * pxmm))), R.inter(R.sub(R.dilate(holeB, w, h, 1.4 * pxmm), hole), outer)) : null;
+    const top0 = hy + hr + 6 * pxmm, bot = y0 + Hp - (p.forma === 'nube' ? W / 4 : 10) * pxmm, orn = p.adorno !== 'ninguno', os = orn ? Math.min(Wp * 0.4, (bot - top0) * 0.3) : 0;
+    const top = drawField(w, h, x => {
+      if (orn) ORNAMENTS[p.adorno][1](x, cx, top0 + os / 2, os);
+      const t0 = top0 + (orn ? os + 4 * pxmm : 0), th = bot - t0;
+      if (p.texto.trim() && th > 5 * pxmm) drawText(x, p.texto, p.font, fitText(p.texto, p.font, (Wp - 16 * pxmm) / pxmm, th / pxmm) * pxmm, cx, t0 + th / 2);
+    });
+    const relief = rim ? R.union(R.inter(top, inner), rim) : R.inter(top, inner);
+    return { parts: [part('Colgante', R.geo(base, w, h, pxmm, 0, p.gbase), p.c1), part('Texto y borde', R.geo(relief, w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 2 }), p.c2)], note: `Colgante de ${W} × ${H} mm con agujero de ${p.agujero} mm. Si no entra en tu cama, imprímelo en diagonal o bájale el alto.` };
+  }
+});
+
+/* ---------- MARCADORES DE COPAS ---------- */
+tool({
+  id: 'copa', name: 'Marcadores de copas', cat: 'deco', emo: '🥂', grad: ['#f6d365', '#b5179e'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Anillos con nombre que se enganchan en el pie de la copa para que nadie confunda la suya. Souvenir ideal para casamientos y cumpleaños: usa “Lote” para todos los invitados.',
+  params: [
+    P.text('texto', 'Nombre', 'Sofi'), P.font('font', 'Tipografía', 'Pacifico'),
+    P.sel('forma', 'Etiqueta', 'corazon', [['corazon', 'Corazón'], ['circulo', 'Círculo'], ['estrella', 'Estrella'], ['etiqueta', 'Rectángulo']]),
+    P.num('tam', 'Tamaño de la etiqueta (mm)', 26, 16, 40, 0.5), P.num('tallo', 'Diámetro del pie de la copa (mm)', 8, 5, 14, 0.5),
+    P.num('gbase', 'Grosor (mm)', 2.4, 1.6, 4, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1),
+    P.hdr('Colores'), P.color('c1', 'Marcador', '#b5179e'), P.color('c2', 'Nombre', '#ffffff'),
+    ...TSP(),
+  ],
+  async build(p) {
+    await ensureFont(p.font);
+    const T = p.tam, ri = p.tallo / 2 + 0.3, ro = ri + 2.2, L = T + 2 * ro + 8, pxmm = clamp(Math.sqrt(2e6 / (L * (T + 8))), 8, 16), w = Math.ceil((L + 8) * pxmm), h = Math.ceil((T + 8) * pxmm), cy = h / 2;
+    const rx = 4 * pxmm + ro * pxmm, tx = rx + (ro + T / 2 - 1) * pxmm, Tp = T * pxmm;
+    const tag = (x, k = 1) => { const s = Tp * k; x.beginPath(); if (p.forma === 'corazon') { heartPath(x, tx, cy + s * 0.05, s * 1.12); x.fill(); } else if (p.forma === 'estrella') { starPath(x, tx, cy + s * 0.04, s * 0.56, s * 0.3); x.fill(); } else if (p.forma === 'etiqueta') { x.roundRect(tx - s / 2, cy - s * 0.36, s, s * 0.72, s * 0.14); x.fill(); } else { x.arc(tx, cy, s / 2, 0, 7); x.fill(); } };
+    const body = drawField(w, h, x => { x.beginPath(); x.arc(rx, cy, ro * pxmm, 0, 7); x.fill(); x.fillRect(rx, cy - 1.8 * pxmm, tx - rx, 3.6 * pxmm); tag(x); });
+    const cut = drawField(w, h, x => { x.beginPath(); x.arc(rx, cy, ri * pxmm, 0, 7); x.fill(); x.save(); x.translate(rx, cy); x.rotate(-Math.PI / 2 - 0.35); x.fillRect(0, -(p.tallo * 0.42) * pxmm, (ro + 1) * pxmm, p.tallo * 0.84 * pxmm); x.restore(); });
+    const b2 = R.sub(body, cut), inner = drawField(w, h, x => tag(x, 0.78));
+    const top = drawField(w, h, x => { if (p.texto.trim()) drawText(x, p.texto, p.font, fitText(p.texto, p.font, Tp * 0.74 / pxmm, Tp * 0.42 / pxmm) * pxmm, tx, cy + (p.forma === 'corazon' ? -Tp * 0.04 : 0)); });
+    return { parts: [part('Marcador', R.geo(b2, w, h, pxmm, 0, p.gbase), p.c1), part('Nombre', R.geo(R.inter(R.dilate(R.bin(top), w, h, 0.15 * pxmm), inner), w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1 }), p.c2)], note: `Anillo para pies de copa de ${p.tallo} mm. Imprímelo en PETG o TPU para que se abra y cierre sin quebrarse. Para todos los invitados usa 📦 Lote.` };
+  }
+});
