@@ -60,7 +60,7 @@ function renderOrders() {
   rows.sort((a, b) => (a.entrega || '9999').localeCompare(b.entrega || '9999'));
   $('#orders').innerHTML = `
   <div class="hero"><div><h1>Pedidos</h1><p>Todo se guarda en este navegador. Exporta a Excel para tener respaldo.</p></div>
-  <div style="display:flex;gap:8px"><button class="btn ghost" id="oThx">💌 Tarjetas</button><button class="btn ghost" id="oCsv">⬇ Exportar Excel (CSV)</button><button class="btn acc" id="oNew">＋ Nuevo pedido</button></div></div>
+  <div style="display:flex;gap:8px"><button class="btn ghost" id="oInbox">📥 Pedidos online</button><button class="btn ghost" id="oThx">💌 Tarjetas</button><button class="btn ghost" id="oCsv">⬇ Exportar Excel (CSV)</button><button class="btn acc" id="oNew">＋ Nuevo pedido</button></div></div>
   <div class="cards4">
     <div class="stat"><small>Pedidos activos</small><b>${act.length}</b></div>
     <div class="stat"><small>Por cobrar</small><b>${money(porCobrar)}</b></div>
@@ -73,7 +73,7 @@ function renderOrders() {
   ${rows.map(o => { const late = o.entrega && o.entrega < today() && !['entregado', 'cancelado'].includes(o.estado); const e = ESTADOS.find(x => x[0] === o.estado) || ESTADOS[0]; return `<tr>
     <td style="white-space:nowrap;${late ? 'color:#e63946;font-weight:800' : ''}">${o.entrega ? o.entrega.split('-').reverse().join('/') : '—'}${late ? ' ⚠' : ''}</td>
     <td><b>${esc(o.cliente)}</b>${o.contacto ? `<br><small style="color:var(--muted)">${esc(o.contacto)}</small>` : ''}</td>
-    <td>${o.thumb ? `<img src="${o.thumb}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:8px;float:left;margin-right:8px">` : ''}${esc(o.producto)}${o.notas ? `<br><small style="color:var(--muted)">${esc(o.notas)}</small>` : ''}${o.diseno ? `<br><a href="${esc(o.diseno)}" style="font-size:12px;font-weight:800;color:var(--accent)">🔗 Abrir diseño</a>` : ''}</td>
+    <td>${o.thumb ? `<img src="${o.thumb}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:8px;float:left;margin-right:8px">` : ''}${esc(o.producto)}${o.notas ? `<br><small style="color:var(--muted)">${esc(o.notas)}</small>` : ''}${o.diseno ? `<br><a href="${esc(o.diseno)}" style="font-size:12px;font-weight:800;color:var(--accent)">🔗 Abrir diseño</a>` : ''}${o.hasImg ? ` <a href="#" data-oimg="${o.id}" style="font-size:12px;font-weight:800;color:var(--accent)">⬇ Imagen</a>` : ''}</td>
     <td>${o.cant || 1}</td><td style="white-space:nowrap">${money(o.precio)}</td><td style="white-space:nowrap">${money(o.precio - (o.sena || 0))}</td>
     <td><select data-st="${o.id}" style="border-color:${e[2]};color:${e[2]}">${ESTADOS.map(x => `<option value="${x[0]}"${x[0] === o.estado ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></td>
     <td style="white-space:nowrap">${o.contacto ? `<a class="ibtn" title="Escribir por WhatsApp" target="_blank" href="https://wa.me/${o.contacto.replace(/\D/g, '')}?text=${encodeURIComponent(`Hola ${o.cliente}! Te escribo de ${Settings.brand} por tu pedido: ${o.producto}.`)}">💬</a>` : ''}${o.entrega ? `<a class="ibtn" target="_blank" title="Agregar a Google Calendar" href="${gcalLink(o)}">📅</a>` : ''}<button class="ibtn" data-lbl="${o.id}" title="Etiqueta de envío">🏷</button><button class="ibtn" data-thx="${o.id}" title="Tarjeta de agradecimiento">💌</button><button class="ibtn" data-ed="${o.id}" title="Editar">✏️</button><button class="ibtn" data-del="${o.id}" title="Borrar">🗑</button></td></tr>`; }).join('')}
@@ -85,7 +85,8 @@ function renderOrders() {
     const csv = '﻿' + cols.join(';') + '\n' + list.map(o => cols.map(c => `"${String(o[c] ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
     download(new Blob([csv], { type: 'text/csv' }), `pedidos_${slug(Settings.brand)}_${today()}.csv`);
   };
-  $('#oThx').onclick = () => printThanks(null);
+  $('#oThx').onclick = () => printThanks(null); $('#oInbox').onclick = () => openInbox(); refreshInboxBadge();
+  $('#orders').querySelectorAll('[data-oimg]').forEach(b => b.onclick = async () => { const d = await IDB.get('img:' + b.dataset.oimg); if (!d) return toast('No se encontró la imagen', true); const a = document.createElement('a'); a.href = d; a.download = 'imagen_cliente.jpg'; a.click(); });
   $('#orders').querySelectorAll('[data-lbl]').forEach(b => b.onclick = () => printLabel(list.find(x => x.id === b.dataset.lbl)));
   $('#orders').querySelectorAll('[data-thx]').forEach(b => b.onclick = () => printThanks(list.find(x => x.id === b.dataset.thx)));
   $('#orders').querySelectorAll('[data-of]').forEach(b => b.onclick = () => { ofilter = b.dataset.of; renderOrders(); });

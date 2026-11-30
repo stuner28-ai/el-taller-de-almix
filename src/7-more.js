@@ -28,13 +28,15 @@ let CUSTOMER = null;
 })();
 const customerTools = () => TOOLS.filter(t => !t.link && (!CUSTOMER.t || CUSTOMER.t.includes(t.id)));
 function clientPrice(e) { const fp = CUSTOMER && CUSTOMER.fp && S.tool ? CUSTOMER.fp[S.tool.id] : 0; if (fp) return fp; if (!e) return 0; const r = CUSTOMER.r || 1; return Math.max(CUSTOMER.min || 0, Math.ceil(e.price / r) * r); }
-$('#btnOrder').addEventListener('click', () => {
+$('#btnOrder').addEventListener('click', async () => {
   if (!S.parts.length) return toast('Tu diseño todavía no está listo', true);
+  const info = await clientInfo(); if (!info) return; let sent = false;
+  try { sent = await sendToInbox(info); } catch (er) { console.warn(er); }
   const sz = new THREE.Box3().setFromObject(Viewer.group).getSize(new THREE.Vector3()), e = estimate();
   const det = S.tool.params.filter(f => (f.t === 'text' || f.t === 'area') && (!f.if || f.if(S.state)) && String(S.state[f.k]).trim()).map(f => `• ${f.label}: ${String(S.state[f.k]).replace(/\n/g, ' / ')}`);
   const font = S.tool.params.find(f => f.t === 'font' && (!f.if || f.if(S.state))); if (font) det.push(`• Tipografía: ${S.state[font.k]}`);
   const img = S.tool.params.some(f => f.t === 'img' && (!f.if || f.if(S.state)) && S.images[S.tool.id + '.' + f.k]);
-  const msg = `¡Hola ${Settings.brand}! Quiero pedir:\n*${S.tool.name}*\n${det.join('\n')}\n• Medidas: ${sz.x.toFixed(0)} × ${sz.y.toFixed(0)} × ${sz.z.toFixed(0)} mm\n• Precio estimado: ${money(clientPrice(e))}\n\nMi diseño: ${shareLink()}${img ? '\n\n(Te envío la imagen que usé por acá)' : ''}`;
+  const msg = `¡Hola ${Settings.brand}! Soy ${info.nombre}. Quiero pedir:\n*${S.tool.name}*\n${det.join('\n')}${info.notas ? '\n• Comentarios: ' + info.notas : ''}\n• Medidas: ${sz.x.toFixed(0)} × ${sz.y.toFixed(0)} × ${sz.z.toFixed(0)} mm\n• Precio estimado: ${money(clientPrice(e))}\n\nMi diseño: ${location.origin + location.pathname + '#/d/' + S.tool.id + '/' + packJSON(designState())}${sent ? '\n\n(Ya te llegó el pedido completo, con la imagen, a tu sección Pedidos online)' : img ? '\n\n(Te envío la imagen que usé por acá)' : ''}`;
   if (!Settings.wa) return toast('Este enlace no tiene WhatsApp configurado', true);
   window.open(`https://wa.me/${Settings.wa}?text=${encodeURIComponent(msg)}`, '_blank');
 });
@@ -48,11 +50,12 @@ $('#bClientLink').addEventListener('click', async () => {
     <div class="two" style="margin-top:8px"><div class="fld"><label class="l">Redondear precios a</label><select name="r">${[1, 10, 50, 100, 500, 1000].map(v => `<option${(store.get('clientRound') || 10) === v ? ' selected' : ''}>${v}</option>`).join('')}</select></div><div class="fld"><label class="l">Precio mínimo</label><input type="number" name="min" value="${store.get('clientMin') || 0}"></div></div>
     <div id="clOut"></div>`;
   d.returnValue = ''; d.showModal();
-  d.onclose = () => {
+  d.onclose = async () => {
     if (d.returnValue !== 'ok') return;
+    const ib = await sha32(ensureSyncCode()), sv = sync();
     const t = [...$('#formBody').querySelectorAll('input[type=checkbox]:checked')].map(i => i.value), r = +$('#formBody [name=r]').value, min = +$('#formBody [name=min]').value || 0;
     store.set('clientTools', t); store.set('clientRound', r); store.set('clientMin', min);
-    const cfg = { b: Settings.brand, wa: Settings.wa, ig: Settings.ig, pr: Settings.printer, d: Settings.density, cur: Settings.currency, q: Object.assign(quoteDefaults(), store.get('quote') || {}), pp: printProfile(), t, r, min, fp: store.get('fixedPrices') || {} };
+    const cfg = { b: Settings.brand, wa: Settings.wa, ig: Settings.ig, pr: Settings.printer, d: Settings.density, cur: Settings.currency, q: Object.assign(quoteDefaults(), store.get('quote') || {}), pp: printProfile(), t, r, min, fp: store.get('fixedPrices') || {}, ib, ...(sv.url && sv.url !== SYNC_DEFAULT.url ? { su: sv.url, sk: sv.key } : {}) };
     delete cfg.q.name; const url = location.origin + location.pathname + '?c=' + packJSON(cfg);
     navigator.clipboard.writeText(url).catch(() => { });
     const d2 = $('#formDlg'); $('#formTitle').textContent = 'Tu enlace para clientes';

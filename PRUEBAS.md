@@ -28,6 +28,7 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Abrir la página, elegir una herramienta, escribir texto y descargar el 3MF.
 - [ ] Instalar como app (📲) y abrirla sin conexión.
 - [ ] Enlace para clientes: el cliente diseña y el pedido llega por WhatsApp.
+- [ ] Pedidos online: el pedido del cliente (con su imagen) aparece en Pedidos → 📥 Pedidos online.
 - [ ] Sincronización en la nube: subir desde la compu y bajar en el celular.
 - [ ] Medidor con foto: medir algo con una tarjeta como referencia.
 
