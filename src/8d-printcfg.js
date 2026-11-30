@@ -14,6 +14,7 @@ const CFG_TOOL = {
   litofania: ['lito'], lampara: ['lito', { brim: 0 }], abanico: ['lito', { brim: 0, tips: ['Imprime cada hoja plana sobre la cama.'] }], fotopuzzle: ['lito', { brim: 0 }], litobox: ['lito'], lightbox: ['texto', { ironing: false, layer: 0.16 }], shadowbox: ['texto', { ironing: false, layer: 0.16 }],
   letrero: ['texto'], llavero: ['texto', { walls: 4 }], lote: ['texto', { walls: 4 }], recuerdos: ['texto', { walls: 4 }], sello: ['texto', { ironing: false, layer: 0.12, tips: ['Capa 0.12 para que el relieve del sello salga nítido.'] }],
   equipaje: ['texto', { walls: 3, infill: 40, material: 'PETG o TPU' }],
+  idescolar: ['texto', { walls: 3, infill: 100, material: 'PETG', tips: ['Si lleva chip NFC, agrega la pausa a la altura indicada.'] }],
   nfcstand: ['pieza', { walls: 3, infill: 20, support: false, tips: ['Se imprime parado: no necesita soportes.', 'Mete el sticker NFC por la ranura de arriba al terminar.'] }],
   braille: ['texto', { layer: 0.12, walls: 3, infill: 30, ironing: false, tips: ['Capa de 0.12 mm: los puntos de braille salen redondos.', 'Sin planchado, para no aplastar los puntos.', 'Pide que una persona que lea braille revise el cartel.'] }],
   colgante: ['texto', { walls: 3, infill: 25 }], copa: ['texto', { walls: 3, infill: 100, material: 'PETG o TPU', tips: ['PETG o TPU: el anillo se abre sin quebrarse.'] }],

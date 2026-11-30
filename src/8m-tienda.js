@@ -59,7 +59,7 @@ async function cartAdd() {
   if (!S.parts.length) return toast('Tu diseño todavía no está listo', true);
   const e = estimate(), unit = clientPrice(e), qty = Math.max(1, Math.round(+$('#cQty').value || 1)), key = batchKey(S.tool);
   let det = key ? String(S.state[key] || '').replace(/\n/g, ' ') : '';
-  if (S.tool.id === 'medallaid' && S.state.qrModo === 'ficha') det += ` · ficha ${fichaCur().token}${(store.get('fichaPub') || {})[fichaCur().token] ? '' : ' (sin publicar)'}`;
+  if ((S.tool.id === 'medallaid' && S.state.qrModo === 'ficha') || (S.tool.id === 'idescolar' && (S.state.qr || S.state.nfc))) det += ` · ficha ${fichaCur().token}${(store.get('fichaPub') || {})[fichaCur().token] ? '' : ' (sin publicar)'}`;
   const imgF = S.tool.params.find(f => f.t === 'img' && (!f.if || f.if(S.state)) && S.images[S.tool.id + '.' + f.k]), id = uid();
   if (imgF) { const im = S.state[imgF.k]; try { await IDB.set('cartimg:' + id, await resizeImage(im.toDataURL ? im.toDataURL('image/png') : imgToData(im), 1000)); } catch (er) { } }
   const sz = new THREE.Box3().setFromObject(Viewer.group).getSize(new THREE.Vector3()), c = cartGet();

@@ -15,7 +15,7 @@ async function fichaPublish(st = S.state) {
   const pub = store.get('fichaPub') || {}; pub[c.token] = JSON.stringify({ ...data, foto: !!data.foto }); store.set('fichaPub', pub);
 }
 async function fichaStatus() {
-  const el = $('#fichaSt'); if (!el || !S.tool || S.tool.id !== 'medallaid') return; const c = fichaCur(), pub = (store.get('fichaPub') || {})[c.token];
+  const el = $('#fichaSt'); if (!el || !S.tool || !['medallaid', 'idescolar'].includes(S.tool.id)) return; const c = fichaCur(), pub = (store.get('fichaPub') || {})[c.token];
   if (!pub) { el.innerHTML = '<b style="color:#e63946">Ficha sin publicar.</b>'; return; }
   const d = await fichaData(S.state); el.innerHTML = pub === JSON.stringify({ ...d, foto: !!d.foto }) ? '<b style="color:#2a9d8f">✔ Ficha publicada y al día.</b>' : '<b style="color:#e9a23b">Hay cambios sin publicar.</b>';
 }
@@ -26,7 +26,7 @@ document.addEventListener('click', async e => {
   if (a === 'nueva') { if (!confirm('¿Empezar una ficha nueva? La anterior sigue funcionando con su medalla ya impresa.')) return; store.set('fichaCur', null); fichaCur(); rebuild(true); setTimeout(fichaStatus, 600); toast('Ficha nueva creada: el QR cambió'); return; }
   if (a === 'pub') { b.disabled = true; try { await fichaPublish(); toast('Ficha publicada ✔'); } catch (er) { toast(er.message, true); } finally { b.disabled = false; fichaStatus(); } }
 });
-const _rebuildFicha = rebuild; rebuild = function (now) { _rebuildFicha(now); if (S.tool && S.tool.id === 'medallaid') setTimeout(fichaStatus, 700); };
+const _rebuildFicha = rebuild; rebuild = function (now) { _rebuildFicha(now); if (S.tool && ['medallaid', 'idescolar'].includes(S.tool.id)) setTimeout(fichaStatus, 700); };
 
 /* ---- Página pública que se abre al escanear ---- */
 async function renderFicha(token) {

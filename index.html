@@ -3688,6 +3688,79 @@ tool({
   }
 });
 
+/* ---------- IDENTIFICADOR ESCOLAR (mochila, chapita o llavero, con QR y/o chip NFC) ---------- */
+const idOn = p => p.qr || p.nfc;
+tool({
+  id: 'idescolar', name: 'Identificador para mochilas', cat: 'texto', emo: '🎒', grad: ['#fbc2eb', '#3a86ff'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Identificador con forma de mochila, chapita o llavero, con el nombre y, si quieres, un QR y/o un chip NFC que abren una ficha para avisar a la familia si se pierde.',
+  params: [
+    P.seg('forma', 'Diseño', 'mochila', [['mochila', 'Mochila'], ['chapita', 'Chapita'], ['llavero', 'Llavero']]),
+    P.text('nombre', 'Nombre', 'Valentina'), P.text('curso', 'Curso o grado (opcional)', '3° B'), P.font('font', 'Tipografía', 'Fredoka'),
+    P.sel('adorno', 'Ícono (si no lleva QR)', 'estrella', ORN_OPTS.filter(o => o[0] !== 'imagen')),
+    P.chk('qr', 'Agregar QR (abre la ficha)', true), P.chk('nfc', 'Agregar chip NFC (abre la misma ficha)', false),
+    P.sel('tag', 'Chip NFC (sticker)', '25', [['25', 'Redondo 25 mm (NTAG213/215)'], ['20', 'Redondo 20 mm']], { if: p => p.nfc }),
+    P.area('fNotas', 'Ficha · Mensaje para quien lo encuentre', 'Si me encontrás perdido o encontrás mis cosas, por favor avisá a mi familia.', { if: idOn }),
+    P.area('fContactos', 'Ficha · Familia (uno por renglón: nombre y teléfono)', 'Mamá 5491122334455\nPapá 5491166778899', { if: idOn }),
+    P.note('<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn acc sm" data-ficha="pub">🌐 Publicar o actualizar la ficha</button><button type="button" class="btn ghost sm" data-ficha="ver">👁 Ver ficha</button><button type="button" class="btn ghost sm" data-ficha="nueva">＋ Ficha nueva</button></div><span id="fichaSt"></span>', { if: idOn }),
+    P.num('ancho', 'Ancho (mm)', 62, 40, 100, 1), P.num('gbase', 'Grosor (mm)', 3.2, 2.4, 6, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1),
+    P.hdr('Colores'), P.color('c1', 'Cuerpo', '#3a86ff'), P.color('c3', 'Bolsillo', '#ffd166', { if: p => p.forma === 'mochila' }), P.color('c2', 'Nombre y QR', '#1d1f2b'),
+    ...TSP(),
+  ],
+  async build(p) {
+    await ensureFont(p.font); await ensureFont('Poppins');
+    const F = p.forma, W = p.ancho, H = F === 'mochila' ? W * 1.22 : F === 'chapita' ? W * 0.62 : W * 0.42, mg = 8, pxmm = clamp(Math.sqrt(3e6 / ((W + 2 * mg) * (H + 2 * mg))), 8, 14);
+    const w = Math.ceil((W + 2 * mg) * pxmm), h = Math.ceil((H + 2 * mg) * pxmm), x0 = mg * pxmm, y0 = mg * pxmm, Wp = W * pxmm, Hp = H * pxmm, cx = w / 2;
+    let q = null; if (p.qr) { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; q = qrcode(0, 'L'); q.addData(fichaURL(fichaCur().token)); q.make(); }
+    const td = p.nfc ? (F === 'llavero' ? 20 : +p.tag) : 0;
+    let shape, hole, pocket = null, qx = 0, qy = 0, qs = 0, chip = null, textBox, ornBox = null;
+    if (F === 'mochila') {
+      const bt = y0 + 0.17 * Hp, hc = y0 + 0.13 * Hp;
+      shape = drawField(w, h, x => { x.beginPath(); x.roundRect(x0, bt, Wp, Hp - (bt - y0), 0.2 * Wp); x.fill(); x.beginPath(); x.arc(cx, hc, 0.17 * Wp, 0, 7); x.fill(); x.fillRect(x0 + 0.06 * Wp, bt + 0.05 * Hp, 0.05 * Wp, 0.5 * Hp); x.fillRect(x0 + 0.89 * Wp, bt + 0.05 * Hp, 0.05 * Wp, 0.5 * Hp); });
+      hole = drawField(w, h, x => { x.beginPath(); x.arc(cx, hc, 0.1 * Wp, 0, 7); x.fill(); });
+      const py0 = y0 + 0.62 * Hp, py1 = y0 + 0.95 * Hp;
+      pocket = drawField(w, h, x => { x.beginPath(); x.roundRect(x0 + 0.1 * Wp, py0, 0.8 * Wp, py1 - py0, 0.08 * Wp); x.fill(); });
+      textBox = [cx, (py0 + py1) / 2, 0.72 * Wp, (py1 - py0) * 0.8];
+      if (q) { qs = Math.min(0.38 * Hp, 0.66 * Wp); qx = cx - qs / 2; qy = y0 + 0.215 * Hp; } else ornBox = [cx, y0 + 0.4 * Hp, 0.32 * Hp];
+      chip = [cx, (py0 + py1) / 2];
+    } else {
+      const tabR = (F === 'chapita' ? 4.6 : 4.2) * pxmm, tx = x0 + 1 * pxmm;
+      shape = drawField(w, h, x => { x.beginPath(); x.roundRect(x0, y0, Wp, Hp, Math.min(Hp * 0.18, 5 * pxmm)); x.fill(); x.beginPath(); x.arc(tx - 3 * pxmm, y0 + Hp / 2, tabR, 0, 7); x.fill(); });
+      hole = drawField(w, h, x => { x.beginPath(); x.arc(tx - 3.6 * pxmm, y0 + Hp / 2, 1.9 * pxmm, 0, 7); x.fill(); });
+      const m = 3 * pxmm; let left = x0 + m, right = x0 + Wp - m;
+      if (q) { qs = Hp - 2 * m; qx = right - qs; qy = y0 + m; right = qx - 2 * pxmm; }
+      else if (F === 'chapita') { ornBox = [left + (Hp - 2 * m) * 0.45, y0 + Hp / 2, (Hp - 2 * m) * 0.8]; left += (Hp - 2 * m) * 0.95; }
+      textBox = [(left + right) / 2, y0 + Hp / 2, right - left, Hp - 2 * m];
+      chip = [x0 + Wp * (q ? 0.36 : 0.5), y0 + Hp / 2];
+    }
+    const base = R.sub(shape, hole);
+    const txt = drawField(w, h, x => {
+      const [tcx, tcy, tw, th] = textBox, rows = [[p.nombre, p.font, p.curso ? 0.62 : 1], [p.curso, 'Poppins', 0.28]].filter(r => String(r[0]).trim());
+      let y = tcy - th * (rows.length > 1 ? 0.45 : 0.5) + 0;
+      if (rows.length === 1) drawText(x, rows[0][0], rows[0][1], fitText(rows[0][0], rows[0][1], tw / pxmm, th * 0.9 / pxmm) * pxmm, tcx, tcy);
+      else for (const r of rows) { const rh = th * r[2]; drawText(x, r[0], r[1], fitText(r[0], r[1], tw / pxmm, rh * 0.9 / pxmm) * pxmm, tcx, y + rh / 2); y += rh + th * 0.06; }
+      if (ornBox && p.adorno !== 'ninguno') ORNAMENTS[p.adorno][1](x, ornBox[0], ornBox[1], ornBox[2]);
+    });
+    const qrF = q ? drawField(w, h, x => drawQR(x, q, qx, qy, qs)) : null;
+    const top = R.dilate(R.bin(txt), w, h, 0.16 * pxmm);
+    let body, pauseZ = 0;
+    if (td) {
+      const z1 = 0.8, pr = 0.9, rest = Math.max(0.8, p.gbase - z1 - pr); pauseZ = z1 + pr;
+      const ch = drawField(w, h, x => { x.beginPath(); x.arc(chip[0], chip[1], (td / 2 + 0.3) * pxmm, 0, 7); x.fill(); });
+      body = merge([R.geo(base, w, h, pxmm, 0, z1), R.geo(R.sub(base, ch), w, h, pxmm, z1 - 0.01, pr + 0.02), R.geo(base, w, h, pxmm, pauseZ, rest)]);
+    } else body = R.geo(base, w, h, pxmm, 0, p.gbase);
+    const G = td ? 0.8 + 0.9 + Math.max(0.8, p.gbase - 1.7) : p.gbase, pk = 0.6;
+    const parts = [part('Cuerpo', body, p.c1)];
+    if (pocket) { parts.push(part('Bolsillo', R.geo(R.inter(pocket, base), w, h, pxmm, G - 0.01, pk + 0.01), p.c3)); parts.push(part('Nombre y QR', merge([R.geo(R.inter(top, pocket), w, h, pxmm, G + pk - 0.01, p.rel + 0.01, { minArea: 1.5 }), qrF ? R.geo(qrF, w, h, pxmm, G - 0.01, p.rel + 0.01, { minArea: 1, eps: 0.2 }) : null, R.geo(R.sub(R.inter(top, base), pocket), w, h, pxmm, G - 0.01, p.rel + 0.01, { minArea: 1.5 })]), p.c2)); }
+    else parts.push(part('Nombre y QR', R.geo(R.inter(R.union(top, qrF), base), w, h, pxmm, G - 0.01, p.rel + 0.01, { minArea: 1.5, eps: 0.2 }), p.c2));
+    if (td) parts[0].chip = true;
+    const mod = q ? qs / q.getModuleCount() / pxmm : 0, notes = [];
+    if (q) notes.push(mod < 0.8 ? `⚠ Los cuadraditos del QR miden ${mod.toFixed(2)} mm: agranda el ancho a ${Math.ceil(W * 0.8 / mod)} mm para que se escanee bien.` : `QR con cuadraditos de ${mod.toFixed(2)} mm.`);
+    if (idOn(p)) notes.push('Publica la ficha (botón 🌐) antes de imprimir.');
+    if (td) notes.push(`Chip NFC de ${td} mm: pausa la impresión a ${pauseZ.toFixed(2)} mm, mete el sticker en el hueco y sigue. Graba en el chip el enlace de la ficha (👁 Ver ficha) con la app “NFC Tools”.`);
+    return { parts, note: notes.join(' '), html: td ? `<b>Pausa para el chip</b><br>A los <b>${pauseZ.toFixed(2)} mm</b>: mete el sticker NFC y sigue imprimiendo.` : undefined };
+  }
+});
+
 /* ============================== INTERFAZ ============================== */
 const CATS = [['all', 'Todas'], ['fav', '★ Favoritas'], ['rec', '🕘 Recientes'], ['luz', 'Litofanías y luz'], ['texto', 'Nombres y texto'], ['imagen', 'De imagen a 3D'], ['org', 'Organización'], ['deco', 'Hogar y deco'], ['juegos', 'Juegos'], ['negocio', 'Negocio']];
 tool({ id: 'cotizador', name: 'Cotizador de impresión', cat: 'negocio', emo: '💲', grad: ['#43e97b', '#1a8f5a'], desc: 'Calcula costo y precio de venta: filamento, luz, desgaste, mano de obra y margen.', link: 'quote' });
@@ -4486,7 +4559,7 @@ $('#bClientLink').addEventListener('click', async () => {
     store.set('clientTools', t); store.set('clientRound', r); store.set('clientMin', min);
     const dq = $('#formBody [name=dq]').value.trim(), dm = $('#formBody [name=dm]').value.trim(), ct = Math.max(0, +$('#formBody [name=ct]').value || 0), kit = $('#formBody [name=kit]').checked;
     store.set('clientDq', dq); store.set('clientDm', dm); store.set('clientCt', ct); store.set('clientKit', kit); const cbx = store.get('contactBtn');
-    const cfg = { b: Settings.brand, wa: Settings.wa, ig: Settings.ig, pr: Settings.printer, d: Settings.density, cur: Settings.currency, q: { fill: Object.assign(quoteDefaults(), store.get('quote') || {}).fill }, k: priceCoef(), dq, dm, ct, kit, gm: store.get('gmailUrl') || '', em: store.get('ownerMail') || '', cb: cbx && cbx.on ? cbx : null, sh: shopForLink(), rv: resenasForLink(), pp: printProfile(), t, r, min, fp: store.get('fixedPrices') || {}, ib, ...(sv.url && sv.url !== SYNC_DEFAULT.url ? { su: sv.url, sk: sv.key } : {}) };
+    const cfg = { b: Settings.brand, wa: Settings.wa, ig: Settings.ig, pr: Settings.printer, d: Settings.density, cur: Settings.currency, q: { fill: Object.assign(quoteDefaults(), store.get('quote') || {}).fill }, k: priceCoef(), dq, dm, ct, kit, gm: store.get('gmailUrl') || '', em: store.get('ownerMail') || '', cb: cbx && cbx.on ? cbx : null, sh: shopForLink(), nc: +store.get('nfcChip') || 0, rv: resenasForLink(), pp: printProfile(), t, r, min, fp: store.get('fixedPrices') || {}, ib, ...(sv.url && sv.url !== SYNC_DEFAULT.url ? { su: sv.url, sk: sv.key } : {}) };
     delete cfg.q.name; const url = location.origin + location.pathname + '?c=' + packJSON(cfg);
     navigator.clipboard.writeText(url).catch(() => { }); store.set('clientUrl', url);
     const d2 = $('#formDlg'); $('#formTitle').textContent = 'Tu enlace para clientes';
@@ -4647,6 +4720,7 @@ const I18N_TOOLS = {
   lapiz: ['Pencil flags', 'Name flag that slides onto a pencil so it does not get lost.', 'Bandeirinhas para lápis', 'Bandeirinha com nome que se encaixa no lápis para não perder.'],
   etiqueta: ['Name labels', 'Thin name plates with an icon to stick on notebooks, pencil cases, lunch boxes or bottles.', 'Etiquetas com nome', 'Plaquinhas finas com nome e ícone para colar em cadernos, estojos, lancheiras ou garrafas.'],
   medallaid: ['ID tag for older people', 'Tag or medal for older people or people with Alzheimer who may get lost. The QR opens a page with their details and a button to alert the family with the location.', 'Medalha de identificação para idosos', 'Medalha ou plaquinha para idosos ou pessoas com Alzheimer que podem se perder. O QR abre uma ficha com os dados e um botão para avisar a família com a localização.'],
+  idescolar: ['Backpack ID tags', 'Backpack-shaped tag, tag or keychain with the name and, optionally, a QR and/or NFC chip that open a card to alert the family.', 'Identificador para mochilas', 'Identificador em forma de mochila, plaquinha ou chaveiro com o nome e, se quiser, QR e/ou chip NFC.'],
   kitnfc: ['NFC kit for businesses', 'Cards, keychains, round tags and a counter sign with an NFC chip, all with the same brand: tapping the phone opens your WhatsApp, Instagram or reviews.', 'Kit NFC para negócios', 'Cartões, chaveiros, fichas redondas e uma placa de balcão com chip NFC, todos com a mesma marca.'],
   kitcuidado: ['ID kit for people who may get lost', 'Tag, medal, bracelet plate and wallet card with the same details and the same QR that opens a card with a button to alert the family with the location.', 'Kit de identificação para pessoas que podem se perder', 'Plaquinha, medalha, placa para pulseira e cartão para a carteira com os mesmos dados e o mesmo QR.'],
   nfcstand: ['NFC counter sign', 'Standing sign for the counter or table with a hidden NFC chip: customers tap their phone to open your Instagram, WhatsApp, menu or reviews.', 'Placa de balcão NFC', 'Placa em pé para o balcão ou a mesa com um chip NFC escondido.'],
@@ -5450,6 +5524,7 @@ const CFG_TOOL = {
   litofania: ['lito'], lampara: ['lito', { brim: 0 }], abanico: ['lito', { brim: 0, tips: ['Imprime cada hoja plana sobre la cama.'] }], fotopuzzle: ['lito', { brim: 0 }], litobox: ['lito'], lightbox: ['texto', { ironing: false, layer: 0.16 }], shadowbox: ['texto', { ironing: false, layer: 0.16 }],
   letrero: ['texto'], llavero: ['texto', { walls: 4 }], lote: ['texto', { walls: 4 }], recuerdos: ['texto', { walls: 4 }], sello: ['texto', { ironing: false, layer: 0.12, tips: ['Capa 0.12 para que el relieve del sello salga nítido.'] }],
   equipaje: ['texto', { walls: 3, infill: 40, material: 'PETG o TPU' }],
+  idescolar: ['texto', { walls: 3, infill: 100, material: 'PETG', tips: ['Si lleva chip NFC, agrega la pausa a la altura indicada.'] }],
   nfcstand: ['pieza', { walls: 3, infill: 20, support: false, tips: ['Se imprime parado: no necesita soportes.', 'Mete el sticker NFC por la ranura de arriba al terminar.'] }],
   braille: ['texto', { layer: 0.12, walls: 3, infill: 30, ironing: false, tips: ['Capa de 0.12 mm: los puntos de braille salen redondos.', 'Sin planchado, para no aplastar los puntos.', 'Pide que una persona que lea braille revise el cartel.'] }],
   colgante: ['texto', { walls: 3, infill: 25 }], copa: ['texto', { walls: 3, infill: 100, material: 'PETG o TPU', tips: ['PETG o TPU: el anillo se abre sin quebrarse.'] }],
@@ -5537,6 +5612,7 @@ const PRESETS = {
   neon: [['🍸 Bar', { texto: 'Bar', font: 'Pacifico', tam: 60 }], ['💗 Love', { texto: 'Love', font: 'Great Vibes', tam: 60 }], ['🎮 Game', { texto: 'GAME', font: 'Bangers', tam: 50 }]],
   posavasos: [['☕ Café', { modo: 'texto', texto: 'Café\ncon amor', font: 'Pacifico', forma: 'circulo', borde: true, fondo: 'ninguno', c1: '#3d2b1f', c2: '#f4a261', c3: '#ffffff' }], ['🌿 Hogar', { modo: 'adorno', adorno: 'flor', forma: 'hexagono', borde: true, fondo: 'puntos', c1: '#f1faee', c2: '#2a9d8f', c3: '#2a9d8f', cFondo: '#a8dadc' }], ['🍺 Bar', { modo: 'texto', texto: 'SALUD!', font: 'Bebas Neue', forma: 'insignia', borde: false, fondo: 'rayas', c1: '#1d1f2b', c3: '#ffd166', cFondo: '#444a5e' }], ['❤️ Pareja', { modo: 'adorno', adorno: 'corazon', forma: 'cuadrado', borde: true, fondo: 'corazones', fondoTam: 8, c1: '#ffffff', c2: '#e63946', c3: '#e63946', cFondo: '#ffc2c7' }]],
   equipaje: [['✈️ Viajera', { texto: 'Valentina Gómez', font: 'Righteous', c1: '#ffd166', c2: '#1d3557' }], ['🎒 Mochila', { texto: 'Mateo', linea: 'Si me encontrás, avisame', font: 'Luckiest Guy', ancho: 75, alto: 45, c1: '#3a86ff', c2: '#ffffff' }], ['🖤 Elegante', { texto: 'A. Martínez', font: 'Montserrat', qr: false, c1: '#1d1f2b', c2: '#e9c46a' }]],
+  idescolar: [['🎒 Mochila con QR', { forma: 'mochila', qr: true, nfc: false, c1: '#3a86ff', c3: '#ffd166', c2: '#1d1f2b' }], ['🎒 Mochila QR + NFC', { forma: 'mochila', qr: true, nfc: true, c1: '#e75480', c3: '#ffffff', c2: '#1d1f2b' }], ['🪪 Chapita', { forma: 'chapita', qr: true, c1: '#ffffff', c2: '#1d3557' }], ['🔑 Llavero NFC', { forma: 'llavero', qr: false, nfc: true, c1: '#2a9d8f', c2: '#ffffff' }]],
   nfcstand: [['📸 Instagram', { texto: 'Acercá tu celular\ny seguinos', sub: '@eltallerdealmix', c1: '#1d3557', c2: '#ffffff' }], ['⭐ Reseñas', { texto: '¿Te gustó?\nDejanos tu reseña', sub: 'Acercá tu celular', c1: '#ffffff', c2: '#1d3557' }], ['🍽️ Menú', { texto: 'Mirá el menú', sub: 'Acercá tu celular', font: 'Pacifico', c1: '#264653', c2: '#e9c46a' }]],
   braille: [['🚻 Baño', { texto: 'Baño', adorno: 'ninguno', c1: '#1d3557', c2: '#ffffff' }], ['🚪 Oficina', { texto: 'Oficina 2', ancho: 160, alto: 90, c1: '#ffffff', c2: '#1d3557' }], ['🩺 Consultorio', { texto: 'Consultorio\n1', alto: 130, c1: '#2a9d8f', c2: '#ffffff' }], ['🔥 Salida', { texto: 'Salida', ancho: 160, alto: 80, c1: '#38b000', c2: '#ffffff' }]],
   colgante: [['🧸 Cuarto', { texto: 'Cuarto\nde Mateo', font: 'Luckiest Guy', adorno: 'estrella', forma: 'arco', c1: '#a1c4fd', c2: '#1d3557' }], ['🤫 No molestar', { texto: 'No\nmolestar', font: 'Pacifico', adorno: 'luna', forma: 'rect', c1: '#1d3557', c2: '#ffd166' }], ['🌸 Princesa', { texto: 'Lola', font: 'Dancing Script', adorno: 'corona', forma: 'nube', c1: '#ffafcc', c2: '#ffffff' }], ['💼 Oficina', { texto: 'En\nreunión', font: 'Bebas Neue', adorno: 'ninguno', forma: 'rect', c1: '#ffffff', c2: '#e63946' }]],
@@ -6134,7 +6210,7 @@ async function cartAdd() {
   if (!S.parts.length) return toast('Tu diseño todavía no está listo', true);
   const e = estimate(), unit = clientPrice(e), qty = Math.max(1, Math.round(+$('#cQty').value || 1)), key = batchKey(S.tool);
   let det = key ? String(S.state[key] || '').replace(/\n/g, ' ') : '';
-  if (S.tool.id === 'medallaid' && S.state.qrModo === 'ficha') det += ` · ficha ${fichaCur().token}${(store.get('fichaPub') || {})[fichaCur().token] ? '' : ' (sin publicar)'}`;
+  if ((S.tool.id === 'medallaid' && S.state.qrModo === 'ficha') || (S.tool.id === 'idescolar' && (S.state.qr || S.state.nfc))) det += ` · ficha ${fichaCur().token}${(store.get('fichaPub') || {})[fichaCur().token] ? '' : ' (sin publicar)'}`;
   const imgF = S.tool.params.find(f => f.t === 'img' && (!f.if || f.if(S.state)) && S.images[S.tool.id + '.' + f.k]), id = uid();
   if (imgF) { const im = S.state[imgF.k]; try { await IDB.set('cartimg:' + id, await resizeImage(im.toDataURL ? im.toDataURL('image/png') : imgToData(im), 1000)); } catch (er) { } }
   const sz = new THREE.Box3().setFromObject(Viewer.group).getSize(new THREE.Vector3()), c = cartGet();
@@ -6366,7 +6442,7 @@ async function fichaPublish(st = S.state) {
   const pub = store.get('fichaPub') || {}; pub[c.token] = JSON.stringify({ ...data, foto: !!data.foto }); store.set('fichaPub', pub);
 }
 async function fichaStatus() {
-  const el = $('#fichaSt'); if (!el || !S.tool || S.tool.id !== 'medallaid') return; const c = fichaCur(), pub = (store.get('fichaPub') || {})[c.token];
+  const el = $('#fichaSt'); if (!el || !S.tool || !['medallaid', 'idescolar'].includes(S.tool.id)) return; const c = fichaCur(), pub = (store.get('fichaPub') || {})[c.token];
   if (!pub) { el.innerHTML = '<b style="color:#e63946">Ficha sin publicar.</b>'; return; }
   const d = await fichaData(S.state); el.innerHTML = pub === JSON.stringify({ ...d, foto: !!d.foto }) ? '<b style="color:#2a9d8f">✔ Ficha publicada y al día.</b>' : '<b style="color:#e9a23b">Hay cambios sin publicar.</b>';
 }
@@ -6377,7 +6453,7 @@ document.addEventListener('click', async e => {
   if (a === 'nueva') { if (!confirm('¿Empezar una ficha nueva? La anterior sigue funcionando con su medalla ya impresa.')) return; store.set('fichaCur', null); fichaCur(); rebuild(true); setTimeout(fichaStatus, 600); toast('Ficha nueva creada: el QR cambió'); return; }
   if (a === 'pub') { b.disabled = true; try { await fichaPublish(); toast('Ficha publicada ✔'); } catch (er) { toast(er.message, true); } finally { b.disabled = false; fichaStatus(); } }
 });
-const _rebuildFicha = rebuild; rebuild = function (now) { _rebuildFicha(now); if (S.tool && S.tool.id === 'medallaid') setTimeout(fichaStatus, 700); };
+const _rebuildFicha = rebuild; rebuild = function (now) { _rebuildFicha(now); if (S.tool && ['medallaid', 'idescolar'].includes(S.tool.id)) setTimeout(fichaStatus, 700); };
 
 /* ---- Página pública que se abre al escanear ---- */
 async function renderFicha(token) {
@@ -6427,7 +6503,12 @@ const KITS = {
     name: 'Kit escolar completo', emo: '🎒', title: 'Kit escolar', grad: ['#ffecd2', '#fcb69f'], key: 'kit', who: s => s.nombre,
     desc: 'Arma en un paso etiquetas, banderitas para lápices, regla, llavero, señalador y sello con el mismo nombre, letra y colores. Con precio total y descarga de todo junto.',
     intro: 'Escribe el nombre una vez y elige letra, colores e ícono: armamos todas las piezas iguales. Elige cuántas quieres de cada una.',
-    fields: [['nombre', 'Nombre', 'text', 'Valentina'], ['curso', 'Curso o grado <em>opcional, va en las etiquetas</em>', 'text', '3° B'], ['font', 'Tipografía', 'font', 'Fredoka'], ['icono', 'Ícono', 'orn', 'estrella'], ['bg', 'Color de fondo', 'color', '#3a86ff'], ['fg', 'Color de las letras', 'color', '#ffffff']],
+    ficha: s => !!(s.qr || s.nfc),
+    fields: [['nombre', 'Nombre', 'text', 'Valentina'], ['curso', 'Curso o grado <em>opcional, va en las etiquetas</em>', 'text', '3° B'], ['font', 'Tipografía', 'font', 'Fredoka'], ['icono', 'Ícono', 'orn', 'estrella'], ['bg', 'Color de fondo', 'color', '#3a86ff'], ['fg', 'Color de las letras', 'color', '#ffffff'],
+      ['qr', '➕ Identificación con QR <em>abre una ficha para avisar a la familia (suma al precio)</em>', 'chk', false], ['nfc', '➕ Chip NFC <em>al acercar un celular abre la misma ficha (suma el chip al precio)</em>', 'chk', false],
+      ['idForma', 'Diseño del identificador', 'sel', 'mochila', [['mochila', '🎒 Forma de mochila'], ['chapita', '🪪 Chapita'], ['llavero', '🔑 Llavero']], s => s.qr || s.nfc],
+      ['fNotas', 'Ficha · Mensaje para quien encuentre al chico o sus cosas', 'area', 'Si me encontrás perdido o encontrás mis cosas, por favor avisá a mi familia.', null, s => s.qr || s.nfc],
+      ['fContactos', 'Ficha · Familia <em>uno por renglón: nombre y teléfono con código de país</em>', 'area', 'Mamá 5491122334455\nPapá 5491166778899', null, s => s.qr || s.nfc]],
     items: [
       ['etiqueta', 'etiqueta', '🏷️ Etiquetas para cuadernos y loncheras', 6, s => ({ texto: s.nombre + (s.curso ? '\n' + s.curso : ''), font: s.font, adorno: s.icono, c1: s.bg, c2: s.fg })],
       ['lapiz', 'lapiz', '✏️ Banderitas para lápices', 6, s => ({ texto: s.nombre, font: s.font, adorno: 'ninguno', c1: s.bg, c2: s.fg })],
@@ -6435,6 +6516,7 @@ const KITS = {
       ['llavero', 'llavero', '🔑 Llavero para la mochila', 1, s => ({ fuente: 'texto', texto: s.nombre, font: s.font, adorno: s.icono, adPos: 'izquierda', c1: s.fg, c2: s.bg })],
       ['senalador', 'senalador', '🔖 Señalador', 1, s => ({ texto: s.nombre, font: s.font, adorno: s.icono, c1: s.bg, c2: s.fg })],
       ['sello', 'sello', '🖍️ Sello con el nombre', 0, s => ({ fuente: 'texto', texto: s.nombre, font: s.font, adorno: 'ninguno', c1: s.bg, c2: '#ffffff' })],
+      ['ident', 'idescolar', '🎒 Identificador para la mochila', 1, s => ({ forma: s.idForma || 'mochila', nombre: s.nombre, curso: s.curso, font: s.font, adorno: s.icono, qr: !!s.qr, nfc: !!s.nfc, fNotas: s.fNotas, fContactos: s.fContactos, c1: s.bg, c2: s.fg === '#ffffff' ? '#1d1f2b' : s.fg, c3: '#ffd166' }), s => s.qr || s.nfc],
     ],
   },
   nfc: {
@@ -6466,11 +6548,14 @@ const KITS = {
     ],
   },
 };
+const kidFicha = s => ({ ...s, fNombre: s.nombre + (s.curso ? ' · ' + s.curso : ''), tel: (fichaContacts(s.fContactos)[0] || {}).t || '', linea: 'Si me encontrás, escaneá', fDir: '', fMed: '' });
 const kitFicha = s => ({ nombre: s.nombre, linea: s.linea, tel: s.tel, verTel: true, font: s.font, fNombre: s.fNombre, fNotas: s.fNotas, fContactos: s.fContactos, fDir: s.fDir, fMed: s.fMed, c1: s.bg, c2: s.fg });
 for (const [id, k] of Object.entries(KITS)) tool({ id: id === 'escolar' ? 'kitescolar' : 'kit' + id, name: k.name, cat: id === 'nfc' ? 'negocio' : id === 'cuidado' ? 'deco' : 'texto', emo: k.emo, grad: k.grad, tags: ['Nuevo', 'Multicolor'], desc: k.desc, link: id === 'escolar' ? 'kit' : 'kit/' + id });
 let KIT = 'escolar';
 const kitDef = () => KITS[KIT];
-function kitState() { const k = kitDef(); return Object.assign(Object.fromEntries(k.fields.map(f => [f[0], f[3]])), { qty: Object.fromEntries(k.items.map(i => [i[0], i[3]])) }, store.get(k.key) || {}); }
+function kitState() { const k = kitDef(), st = Object.assign(Object.fromEntries(k.fields.map(f => [f[0], f[3]])), store.get(k.key) || {}); st.qty = Object.assign(Object.fromEntries(k.items.map(i => [i[0], i[3]])), st.qty || {}); return st; }
+const kitItems = s => kitDef().items.filter(i => !i[5] || i[5](s));
+const kitHasFicha = s => { const f = kitDef().ficha; return typeof f === 'function' ? f(s) : !!f; };
 function kitItemState(key, s) { const it = kitDef().items.find(i => i[0] === key), t = TOOLS.find(x => x.id === it[1]); return Object.assign(defaults(t), it[4](s)); }
 /* Precio de una pieza ya construida, con la misma fórmula del visor */
 function priceForParts(t, parts) {
@@ -6480,7 +6565,7 @@ function priceForParts(t, parts) {
 let kitCalc = null, kitTimer = 0;
 async function kitCompute() {
   const s = kitState(), out = [], my = kitCalc = {};
-  for (const it of kitDef().items) {
+  for (const it of kitItems(s)) {
     const q = +s.qty[it[0]] || 0; if (!q) continue; const t = TOOLS.find(x => x.id === it[1]); if (!t) continue;
     const st = kitItemState(it[0], s); let unit = 0;
     try { if (s.font) await ensureFont(s.font); const parts = await buildFor(t, st); unit = priceForParts(t, parts); } catch (e) { console.warn('kit', it[0], e); }
@@ -6489,7 +6574,8 @@ async function kitCompute() {
   return out;
 }
 function kitField(f, s) {
-  const [k, label, t, , opts] = f, v = s[k] ?? '';
+  const [k, label, t, , opts, cond] = f, v = s[k] ?? ''; if (cond && !cond(s)) return '';
+  if (t === 'chk') return `<label class="chk" style="grid-column:1/-1;margin:4px 0"><input type="checkbox" data-kf="${k}"${v ? ' checked' : ''}> ${label}</label>`;
   const inp = t === 'area' ? `<textarea data-kf="${k}" rows="2">${esc(v)}</textarea>` : t === 'font' ? `<select data-kf="${k}">${FONT_OPTS().map(o => `<option${o[0] === v ? ' selected' : ''}>${o[0]}</option>`).join('')}</select>`
     : t === 'orn' ? `<select data-kf="${k}">${ORN_OPTS.filter(o => o[0] !== 'imagen').map(o => `<option value="${o[0]}"${o[0] === v ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>`
     : t === 'sel' ? `<select data-kf="${k}">${opts.map(o => `<option value="${o[0]}"${o[0] === v ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>`
@@ -6501,25 +6587,25 @@ function renderKit(id = 'escolar') {
   const others = Object.entries(KITS).filter(([x]) => x !== KIT).map(([x, o]) => `<a class="btn ghost sm" href="#/kit${x === 'escolar' ? '' : '/' + x}">${o.emo} ${o.title}</a>`).join('');
   el.innerHTML = `<div class="hero"><div><h1>${k.emo} ${k.title}</h1><p>${k.intro}</p><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${others}</div></div>${CUSTOMER ? '<a class="btn ghost" href="#/">← Volver</a>' : ''}</div>
     <div class="kitgrid"><div class="box"><div class="kitf">${k.fields.map(f => kitField(f, s)).join('')}</div>
-      ${k.ficha ? `<div class="box" style="margin:8px 0;padding:10px;background:#f6f7fb"><b>🌐 Ficha online</b><p class="note" style="margin:4px 0">Todas las piezas con QR abren esta ficha. Quien la escanee ve estos datos.</p><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn acc sm" data-kfi="pub">🌐 Publicar o actualizar</button><button type="button" class="btn ghost sm" data-kfi="ver">👁 Ver ficha</button><button type="button" class="btn ghost sm" data-kfi="nueva">＋ Ficha nueva</button></div><div id="kfSt" class="note" style="margin-top:4px"></div></div>` : ''}
+      ${kitHasFicha(s) ? `<div class="box" style="margin:8px 0;padding:10px;background:#f6f7fb"><b>🌐 Ficha online</b><p class="note" style="margin:4px 0">Todas las piezas con QR abren esta ficha. Quien la escanee ve estos datos.</p><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn acc sm" data-kfi="pub">🌐 Publicar o actualizar</button><button type="button" class="btn ghost sm" data-kfi="ver">👁 Ver ficha</button><button type="button" class="btn ghost sm" data-kfi="nueva">＋ Ficha nueva</button></div><div id="kfSt" class="note" style="margin-top:4px"></div>${KIT === 'escolar' && s.nfc ? `<p class="note" style="margin:6px 0 0">📶 Graba en el chip NFC este enlace: <code style="user-select:all">${esc(fichaURL(fichaCur().token))}</code></p>` : ''}</div>` : ''}
       <div class="hdr">Qué lleva el kit</div>
-      ${k.items.map(i => `<div class="kitrow"><span style="flex:1">${i[2]}</span><input type="number" min="0" max="100" data-kq="${i[0]}" value="${+s.qty[i[0]] || 0}"><button type="button" class="ibtn" data-kv="${i[0]}" title="Ver y retocar esta pieza">👁</button><b data-kp="${i[0]}" style="min-width:92px;text-align:right">…</b></div>`).join('')}
+      ${kitItems(s).map(i => `<div class="kitrow"><span style="flex:1">${i[2]}</span><input type="number" min="0" max="100" data-kq="${i[0]}" value="${+s.qty[i[0]] || 0}"><button type="button" class="ibtn" data-kv="${i[0]}" title="Ver y retocar esta pieza">👁</button><b data-kp="${i[0]}" style="min-width:92px;text-align:right">…</b></div>`).join('')}
     </div><div class="box" id="kitSum"><p class="note">Calculando precios…</p></div></div>`;
-  const save = () => { const st = kitState(); el.querySelectorAll('[data-kf]').forEach(i => st[i.dataset.kf] = i.value); el.querySelectorAll('[data-kq]').forEach(i => st.qty[i.dataset.kq] = Math.max(0, Math.round(+i.value || 0))); store.set(k.key, st); clearTimeout(kitTimer); kitTimer = setTimeout(kitRefresh, 700); kitFichaSt(); };
-  el.querySelectorAll('input,select,textarea').forEach(i => i.addEventListener('input', save));
+  const save = e => { const st = kitState(); el.querySelectorAll('[data-kf]').forEach(i => st[i.dataset.kf] = i.type === 'checkbox' ? i.checked : i.value); if (e && e.target && e.target.type === 'checkbox') { store.set(k.key, st); return renderKit(KIT); } el.querySelectorAll('[data-kq]').forEach(i => st.qty[i.dataset.kq] = Math.max(0, Math.round(+i.value || 0))); store.set(k.key, st); clearTimeout(kitTimer); kitTimer = setTimeout(kitRefresh, 700); kitFichaSt(); };
+  el.querySelectorAll('input,select,textarea').forEach(i => i.addEventListener(i.type === 'checkbox' ? 'change' : 'input', save));
   el.querySelectorAll('[data-kv]').forEach(b => b.onclick = () => { const it = k.items.find(x => x[0] === b.dataset.kv); window.open(location.origin + location.pathname + location.search + '#/d/' + it[1] + '/' + packJSON(kitItemState(b.dataset.kv, kitState())), '_blank'); });
   el.querySelectorAll('[data-kfi]').forEach(b => b.onclick = async () => {
     const a = b.dataset.kfi;
     if (a === 'ver') return window.open(fichaURL(fichaCur().token), '_blank');
     if (a === 'nueva') { if (!confirm('¿Empezar una ficha nueva? El QR de las piezas cambia.')) return; store.set('fichaCur', null); fichaCur(); kitRefresh(); kitFichaSt(); return; }
-    b.disabled = true; try { await fichaPublish(kitState()); toast('Ficha publicada ✔'); } catch (e) { toast(e.message, true); } finally { b.disabled = false; kitFichaSt(); }
+    b.disabled = true; try { await fichaPublish(KIT === 'escolar' ? kidFicha(kitState()) : kitState()); toast('Ficha publicada ✔'); } catch (e) { toast(e.message, true); } finally { b.disabled = false; kitFichaSt(); }
   });
   kitFichaSt(); kitRefresh();
 }
 async function kitFichaSt() {
-  const el = $('#kfSt'); if (!el || !kitDef().ficha) return; const c = fichaCur(), pub = (store.get('fichaPub') || {})[c.token];
+  const el = $('#kfSt'); if (!el || !kitHasFicha(kitState())) return; const c = fichaCur(), pub = (store.get('fichaPub') || {})[c.token];
   if (!pub) { el.innerHTML = '<b style="color:#e63946">Ficha sin publicar: publícala antes de imprimir.</b>'; return; }
-  const d = await fichaData(kitState()); el.innerHTML = pub === JSON.stringify({ ...d, foto: !!d.foto }) ? '<b style="color:#2a9d8f">✔ Ficha publicada y al día.</b>' : '<b style="color:#e9a23b">Hay cambios sin publicar.</b>';
+  const d = await fichaData(KIT === 'escolar' ? kidFicha(kitState()) : kitState()); el.innerHTML = pub === JSON.stringify({ ...d, foto: !!d.foto }) ? '<b style="color:#2a9d8f">✔ Ficha publicada y al día.</b>' : '<b style="color:#e9a23b">Hay cambios sin publicar.</b>';
 }
 async function kitRefresh() {
   const sum = $('#kitSum'); if (!sum) return; sum.innerHTML = '<p class="note">Calculando precios…</p>';
@@ -6528,21 +6614,21 @@ async function kitRefresh() {
   const units = list.reduce((a, r) => a + r.q, 0), sub = list.reduce((a, r) => a + r.q * r.unit, 0), d = CUSTOMER ? discountFor(units + cartRaw().items.reduce((a, i) => a + i.qty, 0), sub) : { pct: 0 };
   $('#kitSum').innerHTML = `<h3 style="margin-top:0">Total del kit</h3><div class="cartsum"><div><span>${units} piezas</span><span>${money(sub)}</span></div>${d.pct ? `<div style="color:#2a9d8f"><span>${esc(d.why)}</span><span>− ${money(sub * d.pct / 100)}</span></div>` : ''}<div class="ctot"><span>Total</span><span>${money(sub * (1 - d.pct / 100))}</span></div>${d.next ? `<p class="note">🎁 ${esc(d.next)}</p>` : ''}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${CUSTOMER ? '<button type="button" class="btn acc" id="kAdd">🛒 Agregar el kit al carrito</button>' : '<button type="button" class="btn acc" id="kZip">⬇ Descargar kit (3MF)</button><button type="button" class="btn ghost" id="kOrd">📋 Crear pedido</button>'}</div>
-    <p class="note">Toca 👁 para ver o retocar una pieza por separado.${CUSTOMER ? '' : ' El ZIP trae un 3MF por pieza con sus colores y la configuración recomendada; imprime la cantidad indicada en el nombre.'}${KIT === 'nfc' ? ' Necesitas un sticker NFC (NTAG213/215) por pieza.' : ''}</p>`;
+    <p class="note">Toca 👁 para ver o retocar una pieza por separado.${CUSTOMER ? '' : ' El ZIP trae un 3MF por pieza con sus colores y la configuración recomendada; imprime la cantidad indicada en el nombre.'}${list.some(r => ['nfc', 'nfcstand'].includes(r.tool)) ? ` Necesitas un sticker NFC (NTAG213/215) por pieza${nfcChip() ? `; el precio ya incluye ${money(nfcChip())} por chip` : ''}.` : ''}</p>`;
   if (CUSTOMER) $('#kAdd').onclick = () => {
-    if (k.ficha && !(store.get('fichaPub') || {})[fichaCur().token]) return toast('Primero publica la ficha (botón 🌐) para que el QR funcione', true);
-    const c = cartGet(); for (const r of list) c.items.push({ id: uid(), tool: r.tool, name: r.t.name, emo: r.t.emo, det: `${who} (${k.title.toLowerCase()})${k.ficha ? ' · ficha ' + fichaCur().token : ''} · ${r.label.replace(/^\S+\s/, '')}`, qty: r.q, unit: r.unit, thumb: null, diseno: location.origin + location.pathname + '#/d/' + r.tool + '/' + packJSON(r.st), medidas: '', img: false });
+    if (kitHasFicha(s) && !(store.get('fichaPub') || {})[fichaCur().token]) return toast('Primero publica la ficha (botón 🌐) para que el QR funcione', true);
+    const c = cartGet(); for (const r of list) c.items.push({ id: uid(), tool: r.tool, name: r.t.name, emo: r.t.emo, det: `${who} (${k.title.toLowerCase()})${kitHasFicha(s) ? ' · ficha ' + fichaCur().token : ''} · ${r.label.replace(/^\S+\s/, '')}`, qty: r.q, unit: r.unit, thumb: null, diseno: location.origin + location.pathname + '#/d/' + r.tool + '/' + packJSON(r.st), medidas: '', img: false });
     if (c.items.length === list.length && cartMins()) c.exp = Date.now() + cartMins() * 60000; cartSave(c); toast('Kit agregado al carrito 🛒'); openCart();
   };
   else {
     $('#kZip').onclick = async () => {
-      if (k.ficha && !(store.get('fichaPub') || {})[fichaCur().token] && !confirm('La ficha todavía no está publicada: el QR va a abrir una página vacía. ¿Descargar igual?')) return;
+      if (kitHasFicha(s) && !(store.get('fichaPub') || {})[fichaCur().token] && !confirm('La ficha todavía no está publicada: el QR va a abrir una página vacía. ¿Descargar igual?')) return;
       const files = {}; toast('Generando el kit…');
       try { for (const r of list) { await nextFrame(); const parts = await buildFor(r.t, r.st), cfg = printCfg(r.tool, r.st); files[`${slug(who)}_${r.id}_x${r.q}.3mf`] = threeMF(parts, slotsFor(parts), `${r.t.name} · ${who}`, cfg); }
         download(new Blob([zipSync(files, { level: 6 })], { type: 'application/zip' }), `${slug(k.title)}_${slug(who)}.zip`); toast('Kit listo ✔'); }
       catch (e) { toast('No se pudo generar el kit: ' + e.message, true); }
     };
-    $('#kOrd').onclick = () => { const o = store.get('orders') || []; o.push({ id: uid(), creado: today(), cliente: '', contacto: '', producto: `${k.title} · ${who}: ` + list.map(r => `${r.q} ${r.label.replace(/^\S+\s/, '').toLowerCase()}`).join(', '), cant: 1, precio: Math.round(sub), sena: 0, estado: 'pendiente', entrega: '', notas: k.ficha ? 'Ficha ' + fichaCur().token : '' }); if (saveList('orders', o)) { toast('Pedido creado: completa el cliente en Pedidos ✔'); location.hash = '#/orders'; } };
+    $('#kOrd').onclick = () => { const o = store.get('orders') || []; o.push({ id: uid(), creado: today(), cliente: '', contacto: '', producto: `${k.title} · ${who}: ` + list.map(r => `${r.q} ${r.label.replace(/^\S+\s/, '').toLowerCase()}`).join(', '), cant: 1, precio: Math.round(sub), sena: 0, estado: 'pendiente', entrega: '', notas: kitHasFicha(s) ? 'Ficha ' + fichaCur().token + (KIT === 'escolar' && s.nfc ? ' · grabar en el chip: ' + fichaURL(fichaCur().token) : '') : '' }); if (saveList('orders', o)) { toast('Pedido creado: completa el cliente en Pedidos ✔'); location.hash = '#/orders'; } };
   }
 }
 
@@ -6923,6 +7009,25 @@ renderStats = function () {
     <div class="cards4"><div class="stat"><small>Pedidos online</small><b>${l.length}</b></div><div class="stat"><small>Vendido online</small><b>${money(tot)}</b></div><div class="stat"><small>Este mes</small><b>${money(totM)}</b><small>${lm.length} pedido${lm.length === 1 ? '' : 's'}</small></div><div class="stat"><small>Ticket promedio</small><b>${money(tot / l.length)}</b></div></div>
     <div class="two" style="margin-top:12px"><div><b>Lo más pedido</b>${top.map(([n, q]) => `<div style="margin:6px 0"><small>${esc(n)} · ${q} u.</small><div style="height:8px;border-radius:4px;background:var(--line)"><div style="height:8px;border-radius:4px;background:var(--accent);width:${Math.round(q / maxQ * 100)}%"></div></div></div>`).join('')}</div>
     <div><b>Cupones y gift cards</b>${Object.keys(cups).length ? Object.entries(cups).sort((a, b) => b[1] - a[1]).map(([c, n]) => `<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 0"><small>${esc(c)}</small><b>${n}</b></div>`).join('') : '<p class="note">Ningún pedido usó códigos todavía.</p>'}<p class="note">${Math.round(l.filter(v => v.cupon).length / l.length * 100)} % de los pedidos usó un código.</p></div></div>`}</div>`);
+};
+
+/* ============================== PRECIO DEL CHIP NFC ============================== */
+/* Las piezas con chip NFC suman al precio lo que cobras por cada sticker (se configura en el Cotizador). */
+const NFC_TOOLS = ['nfc', 'nfcstand'];
+const nfcChip = () => CUSTOMER ? +(CUSTOMER.nc || 0) : +(store.get('nfcChip') || 0);
+const _estimateN = estimate;
+estimate = function () {
+  const e = _estimateN(); if (!e || !S.tool || !(NFC_TOOLS.includes(S.tool.id) || S.parts.some(p => p.chip))) return e;
+  const c = nfcChip(); if (c > 0 && !e.fixed) { e.chip = c; e.price += c; } return e;
+};
+const _clientPriceN = clientPrice;
+clientPrice = function (e) { const v = _clientPriceN(e); if (!e || !e.chip || (CUSTOMER && CUSTOMER.fp && S.tool && CUSTOMER.fp[S.tool.id])) return v; const r = (CUSTOMER && CUSTOMER.r) || 1; return Math.ceil((v + e.chip) / r) * r; };
+const _renderQuoteN = renderQuote;
+renderQuote = function () {
+  _renderQuoteN(); const q = $('#quote'); if (!q) return;
+  q.insertAdjacentHTML('beforeend', `<div class="box" style="margin-top:16px"><h3 style="margin-top:0">📶 Chip NFC</h3><p class="note">Lo que le cobras al cliente por cada sticker NFC (el chip más tu ganancia). Se suma solo al precio de las piezas NFC, también en los kits y en tu enlace para clientes.</p>
+    <div class="fld" style="max-width:260px"><label class="l">Precio por chip <em>${esc(Settings.currency)}</em></label><input type="number" id="nfcChipIn" min="0" step="any" value="${+(store.get('nfcChip') || 0)}"></div></div>`);
+  $('#nfcChipIn').onchange = e => { store.set('nfcChip', Math.max(0, +e.target.value || 0)); toast('Precio del chip guardado ✔ Vuelve a crear tu enlace para clientes para que lo incluya.'); };
 };
 /* ============================== INICIO ============================== */
 for (const t of TOOLS) { const v = I18N_TOOLS[t.id]; if (v) { I18N_DICT[t.name] = [v[0], v[2]]; I18N_DICT[t.desc] = [v[1], v[3]]; } }
