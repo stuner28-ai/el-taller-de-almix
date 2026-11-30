@@ -45,9 +45,12 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Clientes: los mensajes 💬 🎁 💲 abren WhatsApp con el texto correcto.
 - [ ] Stock: cargar unidades listas a un producto del Catálogo, entregar un pedido de ese producto y confirmar que descuenta.
 - [ ] Tienda descargada: los productos con stock muestran “Listo para entregar” y los demás “Se hace a pedido”.
+- [ ] Mensajes rápidos (💬 en Pedidos): cada mensaje abre WhatsApp con los datos del pedido bien completados.
 
 ## Herramientas nuevas
 - [ ] Posavasos en PETG con hueco para corcho: el corcho entra justo y el vaso caliente no lo deforma.
 - [ ] Señalador de 1.8 mm: queda flexible y la borla pasa por el agujero.
 - [ ] Estaca para plantas en PETG: se clava en la tierra sin quebrarse y el texto se lee de lejos.
 - [ ] Stencil de 0.8 mm: se despega entero de la cama, los puentes aguantan y la pintura no se corre.
+- [ ] Tarjeta de presentación con capa 0.12: los datos chicos se leen y el QR se escanea impreso.
+- [ ] Pin con traba de alfiler: la traba entra en el rebaje y queda firme pegada.

@@ -195,3 +195,99 @@ tool({
     };
   }
 });
+
+/* ---------- TARJETAS DE PRESENTACIÓN ---------- */
+/* Pega una máscara binaria (de imageMasks) dentro de un campo, con su esquina en ox, oy */
+function blitMask(f, w, h, m, ox, oy) { ox = Math.round(ox); oy = Math.round(oy); for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const X = x + ox, Y = y + oy; if (m.sil[y * m.w + x] && X >= 0 && X < w && Y >= 0 && Y < h) f[Y * w + X] = 1; } return f; }
+tool({
+  id: 'tarjeta', name: 'Tarjetas de presentación 3D', cat: 'texto', emo: '💼', grad: ['#e0c3fc', '#3a3d5c'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Tarjetas de presentación en relieve con tu nombre, datos de contacto, logo y un QR a tu WhatsApp, Instagram o web. Ideales para entregar con cada pedido.',
+  params: [
+    P.text('nombre', 'Nombre o marca', 'El taller de Almix'), P.font('font', 'Tipografía del nombre', 'Righteous'),
+    P.text('cargo', 'Debajo del nombre', 'Impresiones 3D'),
+    P.area('datos', 'Datos de contacto (uno por renglón)', 'WhatsApp 11 5555-5555\n@eltallerdealmix'), P.font('font2', 'Tipografía de los datos', 'Poppins'),
+    P.img('logo', 'Logo (opcional)', null), P.sel('silueta', 'Cómo recortar el logo', 'oscuro', SIL_OPTS.filter(o => o[0] !== 'ia'), { if: p => p.logo }), P.num('umbral', 'Umbral del logo', 0.5, 0.05, 0.95, 0.01, { if: p => p.logo }),
+    P.chk('qr', 'Código QR', true), P.text('qrTxt', 'El QR lleva a', 'https://instagram.com/eltallerdealmix', { if: p => p.qr }),
+    P.num('ancho', 'Ancho (mm)', 85, 60, 120, 1), P.num('alto', 'Alto (mm)', 55, 35, 90, 1), P.num('radio', 'Redondeo de esquinas (mm)', 3, 0, 12, 0.5),
+    P.num('gbase', 'Grosor (mm)', 1.2, 0.8, 3, 0.1), P.num('rel', 'Relieve (mm)', 0.6, 0.4, 1.6, 0.1), P.chk('borde', 'Borde en relieve', true), P.chk('grueso', 'Engrosar las letras chicas (se imprimen mejor)', true),
+    P.hdr('Colores'), P.color('c1', 'Tarjeta', '#1d1f2b'), P.color('c2', 'Relieve', '#ffffff'),
+    ...TSP(), ...DECORP(),
+  ],
+  async build(p) {
+    await ensureFont(p.font); await ensureFont(p.font2);
+    const W = p.ancho, H = p.alto, pxmm = clamp(Math.sqrt(3e6 / ((W + 4) * (H + 4))), 6, 14), w = Math.ceil((W + 4) * pxmm), h = Math.ceil((H + 4) * pxmm);
+    const x0 = 2 * pxmm, y0 = 2 * pxmm, Wp = W * pxmm, Hp = H * pxmm, m = (p.borde ? 4.5 : 3.5) * pxmm;
+    const card = drawField(w, h, x => { x.beginPath(); x.roundRect(x0, y0, Wp, Hp, p.radio * pxmm); x.fill(); });
+    const rim = p.borde ? R.sub(card, drawField(w, h, x => { x.beginPath(); x.roundRect(x0 + 1.2 * pxmm, y0 + 1.2 * pxmm, Wp - 2.4 * pxmm, Hp - 2.4 * pxmm, Math.max(0, p.radio - 1.2) * pxmm); x.fill(); })) : null;
+    let q = null; if (p.qr && p.qrTxt.trim()) { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; q = qrcode(0, 'L'); q.addData(p.qrTxt.trim()); q.make(); }
+    const qs = q ? Math.min(Hp - 2 * m, Math.max(Wp * 0.3, q.getModuleCount() * 1.15 * pxmm)) : 0;
+    const cx0 = x0 + m, cx1 = x0 + Wp - m - (q ? qs + 3 * pxmm : 0), cw = cx1 - cx0, ccx = (cx0 + cx1) / 2;
+    const lines = p.datos.split('\n').map(s => s.trim()).filter(Boolean), avail = Hp - 2 * m;
+    let logoM = null, logoH = 0;
+    if (p.logo) { const lh = avail * 0.3, k = Math.min(cw / p.logo.width, lh / p.logo.height); logoM = imageMasks(p.logo, p.logo.width * k / pxmm, pxmm, p.silueta, p.umbral, 0); logoH = logoM.h + 2 * pxmm; }
+    const hN = (avail - logoH) * (lines.length ? 0.3 : 0.6), hC = p.cargo.trim() ? (avail - logoH) * 0.16 : 0, hD = avail - logoH - hN - hC - (hC ? 1.5 : 0) * pxmm - (lines.length ? 2 : 0) * pxmm;
+    let top = drawField(w, h, x => {
+      let y = y0 + m + logoH;
+      const sN = p.nombre.trim() ? fitText(p.nombre, p.font, cw / pxmm, hN / pxmm) : 8; if (p.nombre.trim()) drawText(x, p.nombre, p.font, sN * pxmm, ccx, y + hN / 2); y += hN;
+      if (hC) { y += 1.5 * pxmm; drawText(x, p.cargo, p.font2, Math.min(fitText(p.cargo, p.font2, cw / pxmm, hC / pxmm), sN * 0.55) * pxmm, ccx, y + hC / 2); y += hC; }
+      if (lines.length && hD > 0) { y += 2 * pxmm; const t = lines.join('\n'); drawText(x, t, p.font2, fitText(t, p.font2, cw / pxmm, hD / pxmm) * pxmm, ccx, y + hD / 2); }
+    });
+    if (p.grueso) top = R.dilate(R.bin(top), w, h, 0.22 * pxmm);
+    if (q) top = R.union(top, drawField(w, h, x => { const n = q.getModuleCount(), md = qs / n, qx = x0 + Wp - m - qs, qy = y0 + (Hp - qs) / 2; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) { x.fillRect(qx + c * md, qy + r * md, md + 0.5, md + 0.5); const k = md * 0.3; if (r && c && q.isDark(r - 1, c - 1) && !q.isDark(r - 1, c) && !q.isDark(r, c - 1)) x.fillRect(qx + c * md - k, qy + r * md - k, 2 * k, 2 * k); if (r && c < n - 1 && q.isDark(r - 1, c + 1) && !q.isDark(r - 1, c) && !q.isDark(r, c + 1)) x.fillRect(qx + (c + 1) * md - k, qy + r * md - k, 2 * k, 2 * k); } }));
+    if (logoM) top = R.union(top, blitMask(new Float32Array(w * h), w, h, logoM, ccx - logoM.w / 2, y0 + m));
+    const relief = rim ? R.union(R.inter(top, card), rim) : R.inter(top, card);
+    return {
+      parts: [part('Tarjeta', R.geo(card, w, h, pxmm, 0, p.gbase), p.c1), part('Relieve', R.geo(relief, w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1, eps: 0.2 }), p.c2)],
+      note: `Tarjeta de ${W} × ${H} mm.${q ? ' Escanea el QR de la vista previa antes de imprimir.' : ''} Con capa de 0.12 mm y boquilla 0.4 las letras chicas salen más nítidas; si un dato no se lee, achica el texto o sácalo.`
+    };
+  }
+});
+
+/* ---------- PINS Y BROCHES ---------- */
+tool({
+  id: 'pin', name: 'Pins y broches', cat: 'deco', emo: '📍', grad: ['#ffecd2', '#fc6c85'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Pins para mochilas, camperas y souvenirs, con texto, adorno o tu logo. Traen el rebaje atrás para pegar la traba del alfiler o un imán.',
+  params: [
+    P.seg('modo', 'Centro', 'texto', [['texto', 'Texto'], ['adorno', 'Adorno o imagen']]),
+    P.area('texto', 'Texto', 'Amo\nel 3D', { if: p => p.modo === 'texto' }), P.font('font', 'Tipografía', 'Luckiest Guy', { if: p => p.modo === 'texto' }),
+    P.sel('adorno', 'Adorno', 'corazon', ORN_OPTS.slice(1), { if: p => p.modo === 'adorno' }), ADIMG(),
+    P.sel('forma', 'Forma', 'circulo', [['circulo', 'Círculo'], ['corazon', 'Corazón'], ['estrella', 'Estrella'], ['hexagono', 'Hexágono'], ['insignia', 'Ondulado'], ['contorno', 'Siguiendo el dibujo']]),
+    P.num('diam', 'Tamaño (mm)', 38, 18, 70, 1), P.num('escala', 'Tamaño del centro (%)', 100, 40, 130, 1, { if: p => p.forma !== 'contorno' }),
+    P.num('gbase', 'Grosor de la base (mm)', 3, 2, 6, 0.2), P.num('rel', 'Relieve (mm)', 1, 0.4, 2.5, 0.1),
+    P.chk('borde', 'Borde en relieve', true, { if: p => p.forma !== 'contorno' }), P.num('anchoB', 'Ancho del borde (mm)', 1.6, 0.8, 5, 0.2, { if: p => p.borde && p.forma !== 'contorno' }),
+    P.sel('atras', 'Atrás', 'alfiler', [['alfiler', 'Rebaje para traba de alfiler'], ['iman', 'Hueco para imán redondo'], ['nada', 'Liso']]),
+    P.num('imanD', 'Diámetro del imán (mm)', 10, 4, 25, 0.5, { if: p => p.atras === 'iman' }), P.num('imanH', 'Alto del imán (mm)', 2, 1, 5, 0.1, { if: p => p.atras === 'iman' }),
+    P.hdr('Colores'), P.color('c1', 'Base', '#fc6c85'), P.color('c2', 'Borde', '#ffffff', { if: p => p.borde && p.forma !== 'contorno' }), P.color('c3', 'Relieve', '#ffffff'),
+    ...TSP(p => p.modo === 'texto'), ...RELIEFP(), ...DECORP(),
+  ],
+  async build(p) {
+    if (p.modo === 'texto') await ensureFont(p.font);
+    const D = p.diam, pxmm = clamp(Math.sqrt(3e6 / ((D + 10) ** 2)), 6, 16), w = Math.ceil((D + 10) * pxmm), h = w, cx = w / 2, cy = h / 2, Rp = D / 2 * pxmm, cont = p.forma === 'contorno';
+    const shp = (x, r) => {
+      x.fillStyle = '#fff';
+      if (p.forma === 'corazon') { heartPath(x, cx, cy + r * 0.12, r * 2.2); x.fill(); }
+      else if (p.forma === 'estrella') { starPath(x, cx, cy + r * 0.08, r * 1.08, r * 0.62); x.fill(); }
+      else medalShape(x, p.forma, cx, cy, r);
+    };
+    const inset = p.forma === 'estrella' ? 0.55 : p.forma === 'corazon' ? 0.62 : 0.78, s = (cont ? Rp * 2 : Rp * 2 * inset * p.escala / 100) - (p.borde && !cont ? 2 * p.anchoB * pxmm : 0);
+    const top = drawField(w, h, x => {
+      const yc = cy + (p.forma === 'corazon' ? -Rp * 0.06 : 0);
+      if (p.modo === 'adorno') ORNAMENTS[p.adorno][1](x, cx, yc, s * 0.9);
+      else if (p.texto.trim()) drawText(x, p.texto, p.font, fitText(p.texto, p.font, s / pxmm * (cont ? 0.9 : 0.8), s / pxmm * (cont ? 0.8 : 0.66)) * pxmm, cx, yc);
+    });
+    let base, inner;
+    if (cont) { const b = R.bin(top); if (!b.some(v => v)) throw new Error('Escribe un texto o elige un adorno'); base = R.fromBin(R.fillHoles(R.bin(R.dilate(b, w, h, 2.6 * pxmm)), w, h), w, h, 0.8); inner = base; }
+    else { const rw = p.borde ? p.anchoB * pxmm : 0; base = drawField(w, h, x => shp(x, Rp)); if (rw) { const bb0 = R.bin(base), inv = new Uint8Array(bb0.length); for (let k = 0; k < inv.length; k++) inv[k] = 1 - bb0[k]; inner = R.sub(base, R.dilate(inv, w, h, rw)); } else inner = base; }
+    const bb = R.bbox(base, w, h); if (!bb) throw new Error('La forma quedó vacía');
+    let rec = null, dz = 0, recNote = '';
+    if (p.atras === 'alfiler') { const L = Math.min(bb.w / pxmm * 0.6, 26), Wd = 6.5; dz = Math.min(1, p.gbase - 1.2); rec = drawField(w, h, x => { x.beginPath(); x.roundRect(bb.cx - L * pxmm / 2, bb.cy - Wd * pxmm / 2, L * pxmm, Wd * pxmm, 2 * pxmm); x.fill(); }); recNote = ` Pega una traba de alfiler de hasta ${L.toFixed(0)} mm en el rebaje de atrás con pegamento de contacto o cianoacrilato.`; }
+    if (p.atras === 'iman') { dz = Math.min(p.imanH + 0.2, p.gbase - 0.8); rec = drawField(w, h, x => { x.beginPath(); x.arc(bb.cx, bb.cy, (p.imanD + 0.3) / 2 * pxmm, 0, 7); x.fill(); }); recNote = ` Hueco para imán de ${p.imanD} × ${p.imanH} mm${p.imanH + 0.2 > p.gbase - 0.8 ? ' (sube el grosor de la base para que entre entero)' : ''}.`; }
+    let g;
+    if (rec && dz > 0.2) { if (R._rec) R._rec.push({ f: base, w, h, pxmm, z0: 0, depth: p.gbase }); R._inner = true; try { g = merge([R.geo(R.sub(base, rec), w, h, pxmm, 0, dz), R.geo(base, w, h, pxmm, dz - 0.01, p.gbase - dz + 0.01)]); } finally { R._inner = false; } }
+    else g = R.geo(base, w, h, pxmm, 0, p.gbase);
+    const parts = [part('Base', g, p.c1)];
+    if (p.borde && !cont) parts.push(part('Borde', R.geo(R.sub(base, inner), w, h, pxmm, p.gbase - 0.01, p.rel + 0.01), p.c2));
+    parts.push(part('Relieve', R.geo(R.inter(top, inner), w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 2 }), p.c3));
+    return { parts, note: `Pin de ${(bb.w / pxmm).toFixed(0)} × ${(bb.h / pxmm).toFixed(0)} mm.${recNote}` };
+  }
+});

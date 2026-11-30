@@ -161,7 +161,7 @@ if (sync().auto && !CUSTOMER) syncDown(true).then(ch => { if (ch) setTimeout(() 
 R.thin = (f, w, h, pxmm) => {
   if (w * h > 4e6) return null; const o = new Uint8Array(w * h); for (let k = 0; k < o.length; k++) o[k] = f[k] > 0.5 ? 0 : 1;
   const d = R.edt(o, w, h); let tot = 0, thin = 0; const lim = 0.8 * pxmm / 2;
-  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const k = y * w + x, v = d[k]; if (v <= 0) continue; if (v >= d[k - 1] && v >= d[k + 1] && v >= d[k - w] && v >= d[k + w]) { tot++; if (v < lim) thin++; } }
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const k = y * w + x, v = d[k]; if (v <= 0) continue; if (v >= d[k - 1] && v >= d[k + 1] && v >= d[k - w] && v >= d[k + w] && v >= d[k - w - 1] && v >= d[k - w + 1] && v >= d[k + w - 1] && v >= d[k + w + 1]) { tot++; if (v < lim) thin++; } }
   return { tot, thin };
 };
 const _rgeo = R.geo; R.geo = function (f, w, h, pxmm, z0, depth, opt) { if (R._chk && !R._inner) { const t = R.thin(f, w, h, pxmm); if (t) R._chk.push(t); } return _rgeo.call(R, f, w, h, pxmm, z0, depth, opt); };
@@ -206,6 +206,8 @@ $('#btnTheme').addEventListener('click', () => { store.set('theme', document.bod
 const I18N_TOOLS = {
   posavasos: ['Custom coasters', 'Coasters with text, ornament or logo, raised rim, background pattern and a recess underneath for cork or rubber.', 'Porta-copos personalizados', 'Porta-copos com texto, enfeite ou logo, borda elevada, padrão de fundo e encaixe para cortiça.'],
   senalador: ['Bookmarks', 'Bookmarks with a name or quote, ornament, ribbon tips and a hole for a tassel. Great as souvenirs.', 'Marcadores de livro', 'Marcadores com nome ou frase, enfeite, pontas de fita e furo para cordão. Ótimos como lembrancinha.'],
+  tarjeta: ['3D business cards', 'Raised business cards with your name, contact details, logo and a QR code to your WhatsApp, Instagram or website. Great to hand out with every order.', 'Cartões de visita 3D', 'Cartões de visita em relevo com seu nome, contatos, logo e um QR para seu WhatsApp, Instagram ou site. Ótimos para entregar com cada pedido.'],
+  pin: ['Pins and badges', 'Pins for backpacks, jackets and souvenirs with text, an ornament or your logo. They have a recess on the back for a pin clasp or a magnet.', 'Pins e broches', 'Pins para mochilas, jaquetas e lembrancinhas com texto, enfeite ou seu logo. Têm um rebaixo atrás para o fecho de alfinete ou um ímã.'],
   estaca: ['Plant stakes', 'Signs on a stake for pots and gardens: plant name, icon and a second line with care tips. Use “Batch” for the whole garden.', 'Estacas para plantas', 'Plaquinhas com estaca para vasos e hortas: nome da planta, ícone e uma segunda linha com cuidados. Use “Lote” para a horta inteira.'],
   stencil: ['Painting stencils', 'Thin stencils for spray paint, brush or sponge: text, logos or drawings. Automatic bridges keep the middle of letters like O from falling out.', 'Moldes vazados (stencil)', 'Moldes finos para pintar com spray, pincel ou esponja: textos, logos ou desenhos. Pontes automáticas evitam que o miolo de letras como O caia.'],
   finanzas: ['Cash and expenses', 'Log your expenses and see the real net profit of the month.', 'Caixa e despesas', 'Anote suas despesas e veja o lucro líquido do mês.'],
