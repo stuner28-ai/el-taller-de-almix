@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link id="gfonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Pacifico&family=Lobster&family=Fredoka:wght@700&family=Baloo+2:wght@800&family=Bebas+Neue&family=Anton&family=Permanent+Marker&family=Dancing+Script:wght@700&family=Righteous&family=Bangers&family=Luckiest+Guy&family=Poppins:wght@800&family=Montserrat:wght@800&family=Great+Vibes&family=Sniglet:wght@800&family=Roboto+Slab:wght@700&display=swap">
+<link id="gfonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Pacifico&family=Lobster&family=Fredoka:wght@700&family=Baloo+2:wght@800&family=Bebas+Neue&family=Anton&family=Permanent+Marker&family=Dancing+Script:wght@700&family=Righteous&family=Bangers&family=Luckiest+Guy&family=Poppins:wght@800&family=Montserrat:wght@800&family=Great+Vibes&family=Sniglet:wght@800&family=Roboto+Slab:wght@700&family=Allerta+Stencil&family=Stardos+Stencil:wght@700&family=Big+Shoulders+Stencil+Display:wght@800&display=swap">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script type="importmap">
 { "imports": {
@@ -626,7 +626,7 @@ const R = {
 const FONTS = [
   ['Fredoka', 700], ['Pacifico', 400], ['Lobster', 400], ['Baloo 2', 800], ['Bebas Neue', 400], ['Anton', 400],
   ['Permanent Marker', 400], ['Dancing Script', 700], ['Great Vibes', 400], ['Righteous', 400], ['Bangers', 400],
-  ['Luckiest Guy', 400], ['Poppins', 800], ['Montserrat', 800], ['Sniglet', 800], ['Roboto Slab', 700], ['Arial', 700], ['Georgia', 700]
+  ['Luckiest Guy', 400], ['Poppins', 800], ['Montserrat', 800], ['Sniglet', 800], ['Roboto Slab', 700], ['Allerta Stencil', 400], ['Stardos Stencil', 700], ['Big Shoulders Stencil Display', 800], ['Arial', 700], ['Georgia', 700]
 ];
 const customFonts = [];
 function fontWeight(fam) { const f = FONTS.find(x => x[0] === fam) || customFonts.find(x => x[0] === fam); return f ? f[1] : 700; }
@@ -967,6 +967,7 @@ const ORNAMENTS = {
   nota: ['Nota musical', (x, c, y, s) => { x.beginPath(); x.ellipse(c - s * 0.12, y + s * 0.3, s * 0.17, s * 0.13, -0.4, 0, 7); x.fill(); x.fillRect(c + s * 0.02, y - s * 0.44, s * 0.08, s * 0.76); x.beginPath(); x.moveTo(c + s * 0.1, y - s * 0.44); x.quadraticCurveTo(c + s * 0.36, y - s * 0.3, c + s * 0.3, y - s * 0.06); x.quadraticCurveTo(c + s * 0.26, y - s * 0.24, c + s * 0.1, y - s * 0.24); x.fill(); }],
   arcoiris: ['Arcoíris', (x, c, y, s) => { x.lineWidth = s * 0.09; for (const r of [0.44, 0.31, 0.18]) { x.beginPath(); x.arc(c, y + s * 0.22, s * r, Math.PI, 0); x.stroke(); } }],
   diamante: ['Diamante', (x, c, y, s) => { x.beginPath(); x.moveTo(c - s * 0.42, y - s * 0.14); x.lineTo(c - s * 0.22, y - s * 0.36); x.lineTo(c + s * 0.22, y - s * 0.36); x.lineTo(c + s * 0.42, y - s * 0.14); x.lineTo(c, y + s * 0.42); x.closePath(); x.fill(); }],
+  hoja: ['Hoja', (x, c, y, s) => { x.save(); x.translate(c, y); x.rotate(-Math.PI / 4); x.beginPath(); x.moveTo(0, -s * 0.5); x.bezierCurveTo(s * 0.42, -s * 0.25, s * 0.38, s * 0.3, 0, s * 0.46); x.bezierCurveTo(-s * 0.38, s * 0.3, -s * 0.42, -s * 0.25, 0, -s * 0.5); x.fill(); x.globalCompositeOperation = 'destination-out'; x.lineWidth = s * 0.05; x.lineCap = 'round'; x.beginPath(); x.moveTo(0, -s * 0.36); x.lineTo(0, s * 0.36); for (const t of [-0.16, 0.02, 0.2]) { x.moveTo(0, s * t); x.lineTo(s * 0.18, s * (t - 0.14)); x.moveTo(0, s * t); x.lineTo(-s * 0.18, s * (t - 0.14)); } x.stroke(); x.restore(); }],
   imagen: ['Imagen propia', (x, c, y, s) => { const im = TS.adImg; if (!im) return; const k = s / Math.max(im.width, im.height); x.drawImage(im, c - im.width * k / 2, y - im.height * k / 2, im.width * k, im.height * k); }],
   pelota: ['Pelota', (x, c, y, s) => { x.beginPath(); x.arc(c, y, s * 0.45, 0, 7); x.fill(); x.save(); x.globalCompositeOperation = 'destination-out'; x.lineWidth = s * 0.06; x.beginPath(); x.arc(c, y, s * 0.45, 0, 7); x.moveTo(c - s * 0.45, y); x.quadraticCurveTo(c, y - s * 0.2, c + s * 0.45, y); x.moveTo(c, y - s * 0.45); x.quadraticCurveTo(c + s * 0.2, y, c, y + s * 0.45); x.stroke(); x.restore(); }],
 };
@@ -2981,6 +2982,127 @@ tool({
   }
 });
 
+/* ---------- ESTACAS PARA PLANTAS ---------- */
+tool({
+  id: 'estaca', name: 'Estacas para plantas', cat: 'deco', emo: '🌱', grad: ['#d4fc79', '#2e8b57'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Carteles con estaca para macetas y huertas: nombre de la planta, ícono y una segunda línea con cuidados. Usa “Lote” para hacer toda la huerta.',
+  params: [
+    P.area('texto', 'Texto', 'Albahaca'), P.font('font', 'Tipografía', 'Baloo 2'),
+    P.sel('adorno', 'Ícono', 'hoja', ORN_OPTS), ADIMG(),
+    P.sel('forma', 'Forma del cartel', 'rect', [['rect', 'Rectángulo'], ['ovalo', 'Óvalo'], ['bandera', 'Banderín'], ['nube', 'Nube']]),
+    P.num('anchoC', 'Ancho del cartel (mm)', 70, 30, 150, 1), P.num('altoC', 'Alto del cartel (mm)', 26, 12, 70, 1),
+    P.num('largoE', 'Largo de la estaca (mm)', 90, 30, 220, 1), P.num('anchoE', 'Ancho de la estaca (mm)', 9, 5, 20, 0.5),
+    P.num('gbase', 'Grosor (mm)', 3, 1.6, 6, 0.2), P.num('rel', 'Relieve (mm)', 1, 0.4, 2.5, 0.1),
+    P.chk('borde', 'Borde en relieve', true),
+    P.hdr('Colores'), P.color('c1', 'Cartel y estaca', '#2e8b57'), P.color('c2', 'Texto e ícono', '#ffffff'),
+    ...TSP(), ...RELIEFP(), ...DECORP(),
+  ],
+  async build(p) {
+    await ensureFont(p.font);
+    const Wc = p.anchoC, Hc = p.altoC, L = p.largoE, We = Math.min(p.anchoE, Wc - 4);
+    const pxmm = clamp(Math.sqrt(3e6 / ((Wc + 8) * (Hc + L + 8))), 4, 12), w = Math.ceil((Wc + 8) * pxmm), h = Math.ceil((Hc + L + 8) * pxmm);
+    const x0 = 4 * pxmm, y0 = 4 * pxmm, Wp = Wc * pxmm, Hp = Hc * pxmm, cx = w / 2, scy = y0 + Hp / 2, ew = We * pxmm, tipL = Math.min(ew * 1.6, L * pxmm * 0.4);
+    const sign = (x, ins) => {
+      const a = x0 + ins, b = y0 + ins, W2 = Wp - 2 * ins, H2 = Hp - 2 * ins; if (W2 <= 0 || H2 <= 0) return; x.beginPath();
+      if (p.forma === 'ovalo') x.ellipse(cx, scy, W2 / 2, H2 / 2, 0, 0, 7);
+      else if (p.forma === 'bandera') { const n = H2 * 0.22; x.moveTo(a, b); x.lineTo(a + W2, b); x.lineTo(a + W2 - n, b + H2 / 2); x.lineTo(a + W2, b + H2); x.lineTo(a, b + H2); x.lineTo(a + n, b + H2 / 2); x.closePath(); }
+      else if (p.forma === 'nube') { const r = H2 * 0.3, n = Math.max(2, Math.round(W2 / (r * 1.5))); x.roundRect(a + r * 0.6, b + r * 0.6, W2 - r * 1.2, H2 - r * 1.2, r); x.fill(); for (let k = 0; k <= n; k++) { const px = a + r + (W2 - 2 * r) * k / n; x.beginPath(); x.arc(px, b + r, r, 0, 7); x.fill(); x.beginPath(); x.arc(px, b + H2 - r, r, 0, 7); x.fill(); } x.beginPath(); x.arc(a + r, scy, r, 0, 7); x.fill(); x.beginPath(); x.arc(a + W2 - r, scy, r, 0, 7); }
+      else x.roundRect(a, b, W2, H2, Math.min(H2 * 0.25, 4 * pxmm));
+      x.fill();
+    };
+    const body = drawField(w, h, x => {
+      sign(x, 0); const sy = y0 + Hp - 2 * pxmm, ey = y0 + Hp + L * pxmm;
+      x.beginPath(); x.moveTo(cx - ew / 2, sy); x.lineTo(cx + ew / 2, sy); x.lineTo(cx + ew / 2, ey - tipL); x.lineTo(cx, ey); x.lineTo(cx - ew / 2, ey - tipL); x.closePath(); x.fill();
+    });
+    const inner = drawField(w, h, x => sign(x, (p.borde ? 2.2 : 1.2) * pxmm)), rim = p.borde ? R.sub(drawField(w, h, x => sign(x, 0)), drawField(w, h, x => sign(x, 1.2 * pxmm))) : null;
+    const orn = p.adorno !== 'ninguno', pad = (p.borde ? 3.5 : 2.5) * pxmm, padX = (p.forma === 'bandera' ? Hp * 0.22 : p.forma === 'ovalo' ? Wp * 0.07 : 0) + pad, avH = Hp - 2 * pad, os = orn ? avH * (p.forma === 'ovalo' ? 0.72 : 0.95) : 0;
+    const ax0 = x0 + padX, ax1 = x0 + Wp - padX;
+    const top = drawField(w, h, x => {
+      if (orn) ORNAMENTS[p.adorno][1](x, ax0 + os / 2, scy, os);
+      const t0 = orn ? ax0 + os + 1.5 * pxmm : ax0;
+      if (p.texto.trim()) drawText(x, p.texto, p.font, fitText(p.texto, p.font, (ax1 - t0) / pxmm, avH / pxmm) * pxmm, (t0 + ax1) / 2, scy);
+    });
+    const relief = rim ? R.union(R.inter(top, inner), rim) : R.inter(top, inner);
+    return {
+      parts: [part('Estaca', R.geo(body, w, h, pxmm, 0, p.gbase), p.c1), part('Texto e ícono', R.geo(relief, w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 2 }), p.c2)],
+      note: `Cartel de ${Wc} × ${Hc} mm con estaca de ${L} mm. Imprímela acostada; para exterior usa PETG o ASA, que aguantan sol y riego.`
+    };
+  }
+});
+
+/* ---------- PLANTILLAS PARA PINTAR (STENCIL) ---------- */
+/* Piezas sueltas (islas): partes de la plantilla que no tocan el borde y se caerían al recortar */
+function stencilIslands(solid, w, h) {
+  const lab = new Uint8Array(w * h), st = new Int32Array(w * h), out = [];
+  for (let s0 = 0; s0 < w * h; s0++) {
+    if (!solid[s0] || lab[s0]) continue; let sp = 0, edge = false, x0 = w, x1 = 0, y0 = h, y1 = 0, cnt = 0; st[sp++] = s0; lab[s0] = 1;
+    while (sp) {
+      const k = st[--sp], x = k % w, y = (k / w) | 0; cnt++;
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) edge = true; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (x > 0 && solid[k - 1] && !lab[k - 1]) { lab[k - 1] = 1; st[sp++] = k - 1; } if (x < w - 1 && solid[k + 1] && !lab[k + 1]) { lab[k + 1] = 1; st[sp++] = k + 1; }
+      if (y > 0 && solid[k - w] && !lab[k - w]) { lab[k - w] = 1; st[sp++] = k - w; } if (y < h - 1 && solid[k + w] && !lab[k + w]) { lab[k + w] = 1; st[sp++] = k + w; }
+    }
+    if (!edge) out.push({ x0, x1, y0, y1, cnt });
+  }
+  return out;
+}
+tool({
+  id: 'stencil', name: 'Plantillas para pintar (stencil)', cat: 'texto', emo: '🎨', grad: ['#fbc2eb', '#a6c1ee'], tags: ['Nuevo'],
+  desc: 'Plantillas finas para pintar con aerosol, pincel o esponja: textos, logos o dibujos. Agrega puentes automáticos para que el centro de letras como la O no se caiga.',
+  params: [
+    P.seg('fuente', 'Contenido', 'texto', [['texto', 'Texto'], ['imagen', 'Imagen']]),
+    P.area('texto', 'Texto', 'HOLA', { if: p => p.fuente === 'texto' }), P.font('font', 'Tipografía', 'Allerta Stencil', { if: p => p.fuente === 'texto' }),
+    P.note('Las tipografías “Stencil” ya traen sus puentes. Con otras, deja activados los puentes automáticos.', { if: p => p.fuente === 'texto' }),
+    P.img('img', 'Imagen (se recortan las partes oscuras)', 'icon', { if: p => p.fuente === 'imagen' }),
+    P.sel('silueta', 'Cómo recortar la imagen', 'oscuro', SIL_OPTS.filter(o => o[0] !== 'ia'), { if: p => p.fuente === 'imagen' }),
+    P.num('umbral', 'Umbral', 0.5, 0.05, 0.95, 0.01, { if: p => p.fuente === 'imagen' }),
+    P.num('ancho', 'Ancho de la plantilla (mm)', 160, 40, 250, 1), P.num('alto', 'Alto de la plantilla (mm)', 80, 30, 250, 1),
+    P.num('margen', 'Margen alrededor del dibujo (mm)', 12, 5, 40, 1), P.num('gbase', 'Grosor (mm)', 0.8, 0.4, 2.4, 0.1),
+    P.chk('puentes', 'Puentes automáticos para las piezas sueltas', true), P.num('anchoP', 'Ancho de los puentes (mm)', 1.6, 0.8, 4, 0.1, { if: p => p.puentes }),
+    P.seg('dirP', 'Dirección de los puentes', 'v', [['v', 'Verticales'], ['h', 'Horizontales']], { if: p => p.puentes }),
+    P.chk('agujero', 'Agujeros en las esquinas (para fijarla con chinches)', false),
+    P.hdr('Color'), P.color('c1', 'Plantilla', '#ff6a3d'), ...TSP(p => p.fuente === 'texto'),
+  ],
+  async build(p) {
+    const W = p.ancho, H = p.alto, pxmm = clamp(Math.sqrt(3e6 / (W * H)), 3, 10), w = Math.ceil(W * pxmm), h = Math.ceil(H * pxmm), M = p.margen * pxmm;
+    const aw = w - 2 * M, ah = h - 2 * M; if (aw < 4 || ah < 4) throw new Error('El margen es demasiado grande para la plantilla');
+    let cut;
+    if (p.fuente === 'imagen') {
+      if (!p.img) throw new Error('Sube una imagen');
+      const k = Math.min(aw / p.img.width, ah / p.img.height), m = imageMasks(p.img, p.img.width * k / pxmm, pxmm, p.silueta, p.umbral, 0);
+      cut = new Uint8Array(w * h); const ox = Math.round((w - m.w) / 2), oy = Math.round((h - m.h) / 2);
+      for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const X = x + ox, Y = y + oy; if (m.sil[y * m.w + x] && X >= 0 && X < w && Y >= 0 && Y < h) cut[Y * w + X] = 1; }
+    } else {
+      await ensureFont(p.font); if (!p.texto.trim()) throw new Error('Escribe un texto');
+      cut = R.bin(drawField(w, h, x => drawText(x, p.texto, p.font, fitText(p.texto, p.font, aw / pxmm, ah / pxmm) * pxmm, w / 2, h / 2)));
+    }
+    const solidOf = () => { const s = new Uint8Array(w * h); for (let k = 0; k < s.length; k++) s[k] = cut[k] ? 0 : 1; return s; };
+    let isl = stencilIslands(solidOf(), w, h), bridges = 0;
+    if (p.puentes && isl.length) {
+      const bw = Math.max(2, Math.round(p.anchoP * pxmm)), vert = p.dirP !== 'h';
+      for (let it = 0; it < 5 && isl.length; it++) {
+        for (const I of isl) {
+          if (I.cnt < 4) continue; const off = it * bw * 2 * (it % 2 ? 1 : -1);
+          if (vert) { const c0 = Math.round((I.x0 + I.x1) / 2 + off - bw / 2); for (let y = 0; y < h; y++) cut.fill(0, y * w + Math.max(0, c0), y * w + Math.min(w, c0 + bw)); }
+          else { const r0 = Math.round((I.y0 + I.y1) / 2 + off - bw / 2); for (let y = Math.max(0, r0); y < Math.min(h, r0 + bw); y++) cut.fill(0, y * w, y * w + w); }
+          bridges++;
+        }
+        isl = stencilIslands(solidOf(), w, h);
+      }
+    }
+    const left = isl.filter(I => I.cnt > 4).length;
+    const f = drawField(w, h, x => {
+      x.fillRect(0, 0, w, h);
+      if (p.agujero) { x.fillStyle = '#000'; const r = 2.5 * pxmm, d = Math.max(r + pxmm, Math.min(M / 2, 6 * pxmm)); for (const [a, b] of [[d, d], [w - d, d], [d, h - d], [w - d, h - d]]) { x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); } }
+    });
+    for (let k = 0; k < f.length; k++) if (cut[k]) f[k] = 0;
+    return {
+      parts: [part('Plantilla', R.geo(f, w, h, pxmm, 0, p.gbase, { minArea: 1, eps: 0.25 }), p.c1)],
+      note: `Plantilla de ${W} × ${H} mm y ${p.gbase} mm de grosor.${bridges ? ` Se agregaron ${bridges} puente${bridges > 1 ? 's' : ''} para sostener las piezas sueltas.` : ''}${left ? ` ⚠ Quedan ${left} pieza${left > 1 ? 's' : ''} suelta${left > 1 ? 's' : ''}: activa los puentes, cambia su dirección o usa una tipografía Stencil.` : ''} Imprímela en PETG o PLA con la primera capa bien pegada. Al pintar, fíjala con cinta y carga poca pintura.`
+    };
+  }
+});
+
 /* ============================== INTERFAZ ============================== */
 const CATS = [['all', 'Todas'], ['fav', '★ Favoritas'], ['rec', '🕘 Recientes'], ['luz', 'Litofanías y luz'], ['texto', 'Nombres y texto'], ['imagen', 'De imagen a 3D'], ['org', 'Organización'], ['deco', 'Hogar y deco'], ['juegos', 'Juegos'], ['negocio', 'Negocio']];
 tool({ id: 'cotizador', name: 'Cotizador de impresión', cat: 'negocio', emo: '💲', grad: ['#43e97b', '#1a8f5a'], desc: 'Calcula costo y precio de venta: filamento, luz, desgaste, mano de obra y margen.', link: 'quote' });
@@ -3438,10 +3560,10 @@ function catalogHTML(list) {
   .fab{position:fixed;right:18px;bottom:18px;background:#25d366;color:#fff;border:0;border-radius:99px;padding:14px 20px;font-weight:800;font-size:16px;box-shadow:0 8px 24px rgba(0,0,0,.2);cursor:pointer}
   .drawer{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none}.drawer.on{display:block}.dp{position:absolute;right:0;top:0;bottom:0;width:min(420px,100%);background:#fff;padding:20px;overflow:auto;display:flex;flex-direction:column}
   .it{display:flex;gap:10px;align-items:center;border-bottom:1px solid #eee;padding:10px 0}.it b{flex:1}.tot{font-size:22px;font-weight:800;margin:14px 0}.mut{color:#6b7080;font-size:13px}input{width:100%;border:1px solid #ddd;border-radius:10px;padding:10px;font:inherit;box-sizing:border-box;margin:6px 0}
-  .send{border:0;background:#25d366;color:#fff;font-weight:800;padding:14px;border-radius:12px;font-size:16px;cursor:pointer;margin-top:8px}footer{text-align:center;color:#6b7080;padding:20px;font-size:13px}</style></head><body>
+  .send{border:0;background:#25d366;color:#fff;font-weight:800;padding:14px;border-radius:12px;font-size:16px;cursor:pointer;margin-top:8px}.stk{display:inline-block;align-self:flex-start;background:#e7f8ee;color:#1a7f45;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:800;margin:-2px 0 8px}.stk.o{background:#fff3e6;color:#b85c00}footer{text-align:center;color:#6b7080;padding:20px;font-size:13px}</style></head><body>
   <header>${Settings.logo ? `<img src="${Settings.logo}">` : ''}<h1>${esc(Settings.brand)}</h1><p>Productos impresos en 3D, hechos a pedido${Settings.ig ? ' · ' + esc(Settings.ig) : ''}</p>${tiers.length ? `<div class="promo">${tiers.map(t => `${t[1]}% off desde ${t[0]} unidades`).join(' · ')}</div>` : ''}</header>
   ${cats.length > 1 ? `<div class="chips"><button class="on" data-c="">Todo</button>${cats.map(c => `<button data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : '<div style="height:20px"></div>'}
-  <main>${list.map(p => `<div class="p" data-cat="${esc(p.cat)}">${p.img ? `<img src="${p.img}" alt="${esc(p.nombre)}">` : ''}<div class="b"><h3>${esc(p.nombre)}</h3><div class="pr">${money(p.precio)}</div><p>${esc(p.desc)}</p>
+  <main>${list.map(p => `<div class="p" data-cat="${esc(p.cat)}">${p.img ? `<img src="${p.img}" alt="${esc(p.nombre)}">` : ''}<div class="b"><h3>${esc(p.nombre)}</h3><div class="pr">${money(p.precio)}</div>${typeof stockOf === 'function' && stockOf(p) !== null ? (stockOf(p) > 0 ? '<div class="stk">✔ Listo para entregar</div>' : '<div class="stk o">Se hace a pedido</div>') : ''}<p>${esc(p.desc)}</p>
     <div class="row"><div class="q"><button data-m="${p.id}">−</button><span id="q_${p.id}">1</span><button data-p="${p.id}">+</button></div><button class="add" data-add="${p.id}">Agregar</button></div></div></div>`).join('')}</main>
   <button class="fab" id="fab">🛒 Mi pedido (<span id="cnt">0</span>)</button>
   <div class="drawer" id="dr"><div class="dp"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Mi pedido</h2><button id="cl" style="border:0;background:none;font-size:24px;cursor:pointer">×</button></div><div id="items" style="flex:1"></div>
@@ -3917,6 +4039,8 @@ $('#btnTheme').addEventListener('click', () => { store.set('theme', document.bod
 const I18N_TOOLS = {
   posavasos: ['Custom coasters', 'Coasters with text, ornament or logo, raised rim, background pattern and a recess underneath for cork or rubber.', 'Porta-copos personalizados', 'Porta-copos com texto, enfeite ou logo, borda elevada, padrão de fundo e encaixe para cortiça.'],
   senalador: ['Bookmarks', 'Bookmarks with a name or quote, ornament, ribbon tips and a hole for a tassel. Great as souvenirs.', 'Marcadores de livro', 'Marcadores com nome ou frase, enfeite, pontas de fita e furo para cordão. Ótimos como lembrancinha.'],
+  estaca: ['Plant stakes', 'Signs on a stake for pots and gardens: plant name, icon and a second line with care tips. Use “Batch” for the whole garden.', 'Estacas para plantas', 'Plaquinhas com estaca para vasos e hortas: nome da planta, ícone e uma segunda linha com cuidados. Use “Lote” para a horta inteira.'],
+  stencil: ['Painting stencils', 'Thin stencils for spray paint, brush or sponge: text, logos or drawings. Automatic bridges keep the middle of letters like O from falling out.', 'Moldes vazados (stencil)', 'Moldes finos para pintar com spray, pincel ou esponja: textos, logos ou desenhos. Pontes automáticas evitam que o miolo de letras como O caia.'],
   finanzas: ['Cash and expenses', 'Log your expenses and see the real net profit of the month.', 'Caixa e despesas', 'Anote suas despesas e veja o lucro líquido do mês.'],
   clientes: ['Customers', 'Your customer list built from orders: totals, balances, notes and WhatsApp messages.', 'Clientes', 'Sua lista de clientes montada com os pedidos: totais, saldos, notas e mensagens no WhatsApp.'],
   trofeo: ['Custom trophies', 'Trophy with stepped base, column and cup, star or ornament on top, and a front plate.', 'Troféus personalizados', 'Troféu com base escalonada, coluna e taça, estrela ou enfeite, e placa na frente.'],
@@ -4711,6 +4835,7 @@ const CFG_BASE = {
 const CFG_TOOL = {
   litofania: ['lito'], lampara: ['lito', { brim: 0 }], abanico: ['lito', { brim: 0, tips: ['Imprime cada hoja plana sobre la cama.'] }], fotopuzzle: ['lito', { brim: 0 }], litobox: ['lito'], lightbox: ['texto', { ironing: false, layer: 0.16 }], shadowbox: ['texto', { ironing: false, layer: 0.16 }],
   letrero: ['texto'], llavero: ['texto', { walls: 4 }], lote: ['texto', { walls: 4 }], recuerdos: ['texto', { walls: 4 }], sello: ['texto', { ironing: false, layer: 0.12, tips: ['Capa 0.12 para que el relieve del sello salga nítido.'] }],
+  estaca: ['texto', { walls: 4, infill: 30, material: 'PETG o ASA (exterior)', tips: ['Imprímela acostada: la estaca queda más fuerte.', 'PETG o ASA aguantan sol y riego mejor que el PLA.'] }], stencil: ['texto', { walls: 2, infill: 100, ironing: false, layer: 0.2, top: 3, bottom: 3, tips: ['Primera capa bien pegada: las partes finas se levantan fácil.', 'Despega la plantilla despacio, con la cama fría.'] }],
   iman: ['texto'], posavasos: ['texto', { walls: 3, tips: ['Para tazas calientes imprime en PETG.'] }], senalador: ['texto', { walls: 3, infill: 100, ironing: false, tips: ['100 % de relleno: queda flexible y no se quiebra.'] }], qr: ['texto', { tips: ['Planchado para un QR más fácil de escanear.', 'Colores con mucho contraste.'] }], senal: ['texto'], medalla: ['texto'], nfc: ['texto', { tips: ['Agrega la pausa para insertar el chip.'] }], bebe: ['texto'], cancion: ['texto'], camiseta: ['texto'], mascotaqr: ['texto', { walls: 4 }], topper: ['texto', { walls: 4, infill: 100, ironing: false, tips: ['100 % de relleno: los palitos quedan firmes.', 'Usa PLA nuevo y limpio si tocará la torta.'] }], estrellas: ['texto', { layer: 0.12 }], marco: ['texto', { ironing: false, layer: 0.2 }],
   cortador: ['pieza', { walls: 2, infill: 100, layer: 0.2, material: 'PLA o PETG apto alimentos', tips: ['Pared de 2 líneas: corta bien y es fuerte.'] }],
   relieve: ['relieve'], foto3d: ['relieve'], croma: ['relieve', { walls: 2, infill: 100, tips: ['Usa la altura de capa indicada en la tabla de colores.', 'Primera capa igual a la altura de capa o el doble.'] }], vector: ['deco'], pixel: ['deco', { layer: 0.2 }],
@@ -4789,6 +4914,8 @@ const PRESETS = {
     ['🕊️ Bautismo', { evento: 'Mi bautismo · Tomás', font: 'Dancing Script', adorno: 'estrella', c1: '#ffffff', c2: '#4cc9f0' }], ['🎉 Cumple', { evento: 'Gracias por venir · 6 años', font: 'Luckiest Guy', adorno: 'estrella', c1: '#ffffff', c2: '#f72585' }]],
   neon: [['🍸 Bar', { texto: 'Bar', font: 'Pacifico', tam: 60 }], ['💗 Love', { texto: 'Love', font: 'Great Vibes', tam: 60 }], ['🎮 Game', { texto: 'GAME', font: 'Bangers', tam: 50 }]],
   posavasos: [['☕ Café', { modo: 'texto', texto: 'Café\ncon amor', font: 'Pacifico', forma: 'circulo', borde: true, fondo: 'ninguno', c1: '#3d2b1f', c2: '#f4a261', c3: '#ffffff' }], ['🌿 Hogar', { modo: 'adorno', adorno: 'flor', forma: 'hexagono', borde: true, fondo: 'puntos', c1: '#f1faee', c2: '#2a9d8f', c3: '#2a9d8f', cFondo: '#a8dadc' }], ['🍺 Bar', { modo: 'texto', texto: 'SALUD!', font: 'Bebas Neue', forma: 'insignia', borde: false, fondo: 'rayas', c1: '#1d1f2b', c3: '#ffd166', cFondo: '#444a5e' }], ['❤️ Pareja', { modo: 'adorno', adorno: 'corazon', forma: 'cuadrado', borde: true, fondo: 'corazones', fondoTam: 8, c1: '#ffffff', c2: '#e63946', c3: '#e63946', cFondo: '#ffc2c7' }]],
+  estaca: [['🌿 Albahaca', { texto: 'Albahaca', font: 'Baloo 2', adorno: 'hoja', forma: 'rect', c1: '#2e8b57', c2: '#ffffff' }], ['🍅 Tomate', { texto: 'Tomate\nRiego diario', font: 'Fredoka', adorno: 'sol', forma: 'bandera', c1: '#c0392b', c2: '#ffffff' }], ['🌸 Flores', { texto: 'Mis flores', font: 'Dancing Script', adorno: 'flor', forma: 'nube', c1: '#ffffff', c2: '#e75480' }], ['🦋 Jardín', { texto: 'Jardín de Ana', font: 'Pacifico', adorno: 'mariposa', forma: 'ovalo', anchoC: 90, altoC: 32, c1: '#264653', c2: '#e9c46a' }]],
+  stencil: [['🔠 Letras', { fuente: 'texto', texto: 'HOLA', font: 'Allerta Stencil', ancho: 160, alto: 80, puentes: true }], ['📦 Cajas', { fuente: 'texto', texto: 'FRÁGIL', font: 'Big Shoulders Stencil Display', ancho: 200, alto: 70, puentes: true }], ['🏷️ Nombre', { fuente: 'texto', texto: 'Mateo', font: 'Fredoka', ancho: 150, alto: 70, puentes: true, dirP: 'v' }], ['⭐ Dibujo', { fuente: 'imagen', ancho: 120, alto: 120, puentes: true }]],
   senalador: [['🌟 Nombre', { texto: 'Valentina', font: 'Dancing Script', adorno: 'estrella', forma: 'recta', c1: '#6a5acd', c2: '#ffffff' }], ['📚 Lector', { texto: 'Un capítulo más', font: 'Pacifico', adorno: 'corazon', forma: 'cinta', c1: '#264653', c2: '#e9c46a' }], ['🎓 Egresados', { texto: 'Promo 2026', font: 'Bebas Neue', adorno: 'ninguno', forma: 'punta', fondo: 'estrellas', c1: '#1d3557', c2: '#f1faee', cFondo: '#457b9d' }]],
   iman: [['👋 Hola', { fuente: 'texto', texto: 'Hola', font: 'Pacifico', forma: 'contorno', adorno: 'corazon', adPos: 'derecha', fondo: 'ninguno' }], ['🏔️ Recuerdo', { fuente: 'texto', texto: 'Bariloche', font: 'Bebas Neue', forma: 'escudo', adorno: 'ninguno', fondo: 'puntos' }],
     ['🏠 Familia', { fuente: 'texto', texto: 'Familia', font: 'Dancing Script', forma: 'corazon', adorno: 'ninguno', fondo: 'ninguno' }]],
@@ -5221,6 +5348,46 @@ async function renderSeguir(token) {
 }
 tool({ id: 'finanzas', name: 'Caja y gastos', cat: 'negocio', emo: '💰', grad: ['#a8e063', '#2a9d8f'], tags: ['Nuevo'], desc: 'Anota tus gastos y mira la ganancia neta del mes: ventas menos filamento, repuestos, envíos y más.', link: 'caja' });
 tool({ id: 'clientes', name: 'Clientes', cat: 'negocio', emo: '👥', grad: ['#fbc2eb', '#a18cd1'], tags: ['Nuevo'], desc: 'Tu lista de clientes armada sola con los pedidos: cuánto compró cada uno, saldos, notas y mensajes por WhatsApp.', link: 'clientes' });
+
+/* ============================== STOCK DE PRODUCTOS TERMINADOS ============================== */
+/* Cada producto del catálogo puede tener unidades listas. Vacío = se hace a pedido. */
+PROD_FIELDS.splice(4, 0, { k: 'stock', label: 'Unidades listas (vacío = se hace a pedido)', half: true }, { k: 'stockMin', label: 'Avisarme con menos de', t: 'num', half: true });
+const stockOf = p => (p.stock === '' || p.stock == null || isNaN(+p.stock)) ? null : Math.max(0, Math.round(+p.stock));
+const stockLow = p => { const s = stockOf(p); return s !== null && s <= (+p.stockMin || 0); };
+const _renderCatalogStock = renderCatalog;
+renderCatalog = function () {
+  _renderCatalogStock();
+  const list = store.get('catalog') || [], low = list.filter(stockLow), withS = list.filter(p => stockOf(p) !== null);
+  if (withS.length) $('#catalog .hero').insertAdjacentHTML('afterend', `<div class="box" style="margin-bottom:14px;display:flex;gap:18px;flex-wrap:wrap;align-items:center"><b>📦 Stock</b><span>${withS.reduce((a, p) => a + stockOf(p), 0)} unidades listas en ${withS.length} producto${withS.length > 1 ? 's' : ''}</span>${low.length ? `<span style="color:#e63946;font-weight:800">⚠ Reponer: ${low.map(p => esc(p.nombre)).join(', ')}</span>` : '<span class="note" style="margin:0">Todo con stock suficiente</span>'}</div>`);
+  $('#catalog').querySelectorAll('[data-ce]').forEach(b => {
+    const p = list.find(x => x.id === b.dataset.ce); if (!p) return; const s = stockOf(p);
+    b.insertAdjacentHTML('beforebegin', s === null ? `<div class="note" style="margin:0 0 8px">🛠 Se hace a pedido <button class="ibtn" data-sk="${p.id}" data-d="set">＋ Stock</button></div>`
+      : `<div style="display:flex;gap:6px;align-items:center;margin:0 0 8px"><b style="color:${stockLow(p) ? '#e63946' : 'var(--ink)'}">📦 ${s} listo${s === 1 ? '' : 's'}</b><button class="ibtn" data-sk="${p.id}" data-d="-1">−</button><button class="ibtn" data-sk="${p.id}" data-d="1">＋</button></div>`);
+  });
+  $('#catalog').querySelectorAll('[data-sk]').forEach(b => b.onclick = () => {
+    const l = store.get('catalog') || [], p = l.find(x => x.id === b.dataset.sk); if (!p) return;
+    if (b.dataset.d === 'set') { const v = prompt(`¿Cuántas unidades de "${p.nombre}" tienes listas?`, '1'); if (v === null || isNaN(+v)) return; p.stock = String(Math.max(0, Math.round(+v))); }
+    else p.stock = String(Math.max(0, (stockOf(p) || 0) + +b.dataset.d));
+    if (saveList('catalog', l)) renderCatalog();
+  });
+};
+/* Al entregar un pedido de un producto del catálogo, ofrece descontarlo del stock */
+const _saveListStock = saveList;
+saveList = function (k, v) {
+  if (k !== 'orders') return _saveListStock(k, v);
+  const prev = new Map((store.get('orders') || []).map(o => [o.id, o.estado])), ok = _saveListStock(k, v); if (!ok) return ok;
+  const done = (v || []).filter(o => o.estado === 'entregado' && prev.has(o.id) && prev.get(o.id) !== 'entregado');
+  if (done.length) setTimeout(() => {
+    const cat = store.get('catalog') || []; let changed = false;
+    for (const o of done) {
+      const prod = ckey(o.producto); const p = cat.filter(x => stockOf(x) > 0 && ckey(x.nombre) && prod.startsWith(ckey(x.nombre))).sort((a, b) => b.nombre.length - a.nombre.length)[0]; if (!p) continue;
+      const n = Math.min(stockOf(p), Math.max(1, +o.cant || 1));
+      if (confirm(`¿Descontar ${n} de "${p.nombre}" del stock? (quedan ${stockOf(p)})`)) { p.stock = String(stockOf(p) - n); changed = true; }
+    }
+    if (changed) { _saveListStock('catalog', cat); toast('Stock actualizado ✔'); const low = cat.filter(stockLow); if (low.length) toast('⚠ Poco stock: ' + low.map(p => p.nombre).join(', ')); }
+  }, 80);
+  return ok;
+};
 /* ============================== INICIO ============================== */
 for (const t of TOOLS) { const v = I18N_TOOLS[t.id]; if (v) { I18N_DICT[t.name] = [v[0], v[2]]; I18N_DICT[t.desc] = [v[1], v[3]]; } }
 applyBrand(); fillPrinterSelects(); renderLoadedSwatches(); applyTheme(); $('#langSel').value = Settings.lang || 'es'; route(); if (!store.get('tourDone') && !CUSTOMER) setTimeout(() => openTour(0), 900); if (Settings.lang && Settings.lang !== 'es') translateAll();

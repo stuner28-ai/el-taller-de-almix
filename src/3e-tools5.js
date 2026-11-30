@@ -74,3 +74,124 @@ tool({
     return { parts, note: `Señalador de ${L} × ${W} mm. Imprímelo plano; con 1.8 mm queda flexible y no marca las hojas.${p.agujero ? ' Pasa un cordón o una borla por el agujero.' : ''}` };
   }
 });
+
+/* ---------- ESTACAS PARA PLANTAS ---------- */
+tool({
+  id: 'estaca', name: 'Estacas para plantas', cat: 'deco', emo: '🌱', grad: ['#d4fc79', '#2e8b57'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Carteles con estaca para macetas y huertas: nombre de la planta, ícono y una segunda línea con cuidados. Usa “Lote” para hacer toda la huerta.',
+  params: [
+    P.area('texto', 'Texto', 'Albahaca'), P.font('font', 'Tipografía', 'Baloo 2'),
+    P.sel('adorno', 'Ícono', 'hoja', ORN_OPTS), ADIMG(),
+    P.sel('forma', 'Forma del cartel', 'rect', [['rect', 'Rectángulo'], ['ovalo', 'Óvalo'], ['bandera', 'Banderín'], ['nube', 'Nube']]),
+    P.num('anchoC', 'Ancho del cartel (mm)', 70, 30, 150, 1), P.num('altoC', 'Alto del cartel (mm)', 26, 12, 70, 1),
+    P.num('largoE', 'Largo de la estaca (mm)', 90, 30, 220, 1), P.num('anchoE', 'Ancho de la estaca (mm)', 9, 5, 20, 0.5),
+    P.num('gbase', 'Grosor (mm)', 3, 1.6, 6, 0.2), P.num('rel', 'Relieve (mm)', 1, 0.4, 2.5, 0.1),
+    P.chk('borde', 'Borde en relieve', true),
+    P.hdr('Colores'), P.color('c1', 'Cartel y estaca', '#2e8b57'), P.color('c2', 'Texto e ícono', '#ffffff'),
+    ...TSP(), ...RELIEFP(), ...DECORP(),
+  ],
+  async build(p) {
+    await ensureFont(p.font);
+    const Wc = p.anchoC, Hc = p.altoC, L = p.largoE, We = Math.min(p.anchoE, Wc - 4);
+    const pxmm = clamp(Math.sqrt(3e6 / ((Wc + 8) * (Hc + L + 8))), 4, 12), w = Math.ceil((Wc + 8) * pxmm), h = Math.ceil((Hc + L + 8) * pxmm);
+    const x0 = 4 * pxmm, y0 = 4 * pxmm, Wp = Wc * pxmm, Hp = Hc * pxmm, cx = w / 2, scy = y0 + Hp / 2, ew = We * pxmm, tipL = Math.min(ew * 1.6, L * pxmm * 0.4);
+    const sign = (x, ins) => {
+      const a = x0 + ins, b = y0 + ins, W2 = Wp - 2 * ins, H2 = Hp - 2 * ins; if (W2 <= 0 || H2 <= 0) return; x.beginPath();
+      if (p.forma === 'ovalo') x.ellipse(cx, scy, W2 / 2, H2 / 2, 0, 0, 7);
+      else if (p.forma === 'bandera') { const n = H2 * 0.22; x.moveTo(a, b); x.lineTo(a + W2, b); x.lineTo(a + W2 - n, b + H2 / 2); x.lineTo(a + W2, b + H2); x.lineTo(a, b + H2); x.lineTo(a + n, b + H2 / 2); x.closePath(); }
+      else if (p.forma === 'nube') { const r = H2 * 0.3, n = Math.max(2, Math.round(W2 / (r * 1.5))); x.roundRect(a + r * 0.6, b + r * 0.6, W2 - r * 1.2, H2 - r * 1.2, r); x.fill(); for (let k = 0; k <= n; k++) { const px = a + r + (W2 - 2 * r) * k / n; x.beginPath(); x.arc(px, b + r, r, 0, 7); x.fill(); x.beginPath(); x.arc(px, b + H2 - r, r, 0, 7); x.fill(); } x.beginPath(); x.arc(a + r, scy, r, 0, 7); x.fill(); x.beginPath(); x.arc(a + W2 - r, scy, r, 0, 7); }
+      else x.roundRect(a, b, W2, H2, Math.min(H2 * 0.25, 4 * pxmm));
+      x.fill();
+    };
+    const body = drawField(w, h, x => {
+      sign(x, 0); const sy = y0 + Hp - 2 * pxmm, ey = y0 + Hp + L * pxmm;
+      x.beginPath(); x.moveTo(cx - ew / 2, sy); x.lineTo(cx + ew / 2, sy); x.lineTo(cx + ew / 2, ey - tipL); x.lineTo(cx, ey); x.lineTo(cx - ew / 2, ey - tipL); x.closePath(); x.fill();
+    });
+    const inner = drawField(w, h, x => sign(x, (p.borde ? 2.2 : 1.2) * pxmm)), rim = p.borde ? R.sub(drawField(w, h, x => sign(x, 0)), drawField(w, h, x => sign(x, 1.2 * pxmm))) : null;
+    const orn = p.adorno !== 'ninguno', pad = (p.borde ? 3.5 : 2.5) * pxmm, padX = (p.forma === 'bandera' ? Hp * 0.22 : p.forma === 'ovalo' ? Wp * 0.07 : 0) + pad, avH = Hp - 2 * pad, os = orn ? avH * (p.forma === 'ovalo' ? 0.72 : 0.95) : 0;
+    const ax0 = x0 + padX, ax1 = x0 + Wp - padX;
+    const top = drawField(w, h, x => {
+      if (orn) ORNAMENTS[p.adorno][1](x, ax0 + os / 2, scy, os);
+      const t0 = orn ? ax0 + os + 1.5 * pxmm : ax0;
+      if (p.texto.trim()) drawText(x, p.texto, p.font, fitText(p.texto, p.font, (ax1 - t0) / pxmm, avH / pxmm) * pxmm, (t0 + ax1) / 2, scy);
+    });
+    const relief = rim ? R.union(R.inter(top, inner), rim) : R.inter(top, inner);
+    return {
+      parts: [part('Estaca', R.geo(body, w, h, pxmm, 0, p.gbase), p.c1), part('Texto e ícono', R.geo(relief, w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 2 }), p.c2)],
+      note: `Cartel de ${Wc} × ${Hc} mm con estaca de ${L} mm. Imprímela acostada; para exterior usa PETG o ASA, que aguantan sol y riego.`
+    };
+  }
+});
+
+/* ---------- PLANTILLAS PARA PINTAR (STENCIL) ---------- */
+/* Piezas sueltas (islas): partes de la plantilla que no tocan el borde y se caerían al recortar */
+function stencilIslands(solid, w, h) {
+  const lab = new Uint8Array(w * h), st = new Int32Array(w * h), out = [];
+  for (let s0 = 0; s0 < w * h; s0++) {
+    if (!solid[s0] || lab[s0]) continue; let sp = 0, edge = false, x0 = w, x1 = 0, y0 = h, y1 = 0, cnt = 0; st[sp++] = s0; lab[s0] = 1;
+    while (sp) {
+      const k = st[--sp], x = k % w, y = (k / w) | 0; cnt++;
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) edge = true; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (x > 0 && solid[k - 1] && !lab[k - 1]) { lab[k - 1] = 1; st[sp++] = k - 1; } if (x < w - 1 && solid[k + 1] && !lab[k + 1]) { lab[k + 1] = 1; st[sp++] = k + 1; }
+      if (y > 0 && solid[k - w] && !lab[k - w]) { lab[k - w] = 1; st[sp++] = k - w; } if (y < h - 1 && solid[k + w] && !lab[k + w]) { lab[k + w] = 1; st[sp++] = k + w; }
+    }
+    if (!edge) out.push({ x0, x1, y0, y1, cnt });
+  }
+  return out;
+}
+tool({
+  id: 'stencil', name: 'Plantillas para pintar (stencil)', cat: 'texto', emo: '🎨', grad: ['#fbc2eb', '#a6c1ee'], tags: ['Nuevo'],
+  desc: 'Plantillas finas para pintar con aerosol, pincel o esponja: textos, logos o dibujos. Agrega puentes automáticos para que el centro de letras como la O no se caiga.',
+  params: [
+    P.seg('fuente', 'Contenido', 'texto', [['texto', 'Texto'], ['imagen', 'Imagen']]),
+    P.area('texto', 'Texto', 'HOLA', { if: p => p.fuente === 'texto' }), P.font('font', 'Tipografía', 'Allerta Stencil', { if: p => p.fuente === 'texto' }),
+    P.note('Las tipografías “Stencil” ya traen sus puentes. Con otras, deja activados los puentes automáticos.', { if: p => p.fuente === 'texto' }),
+    P.img('img', 'Imagen (se recortan las partes oscuras)', 'icon', { if: p => p.fuente === 'imagen' }),
+    P.sel('silueta', 'Cómo recortar la imagen', 'oscuro', SIL_OPTS.filter(o => o[0] !== 'ia'), { if: p => p.fuente === 'imagen' }),
+    P.num('umbral', 'Umbral', 0.5, 0.05, 0.95, 0.01, { if: p => p.fuente === 'imagen' }),
+    P.num('ancho', 'Ancho de la plantilla (mm)', 160, 40, 250, 1), P.num('alto', 'Alto de la plantilla (mm)', 80, 30, 250, 1),
+    P.num('margen', 'Margen alrededor del dibujo (mm)', 12, 5, 40, 1), P.num('gbase', 'Grosor (mm)', 0.8, 0.4, 2.4, 0.1),
+    P.chk('puentes', 'Puentes automáticos para las piezas sueltas', true), P.num('anchoP', 'Ancho de los puentes (mm)', 1.6, 0.8, 4, 0.1, { if: p => p.puentes }),
+    P.seg('dirP', 'Dirección de los puentes', 'v', [['v', 'Verticales'], ['h', 'Horizontales']], { if: p => p.puentes }),
+    P.chk('agujero', 'Agujeros en las esquinas (para fijarla con chinches)', false),
+    P.hdr('Color'), P.color('c1', 'Plantilla', '#ff6a3d'), ...TSP(p => p.fuente === 'texto'),
+  ],
+  async build(p) {
+    const W = p.ancho, H = p.alto, pxmm = clamp(Math.sqrt(3e6 / (W * H)), 3, 10), w = Math.ceil(W * pxmm), h = Math.ceil(H * pxmm), M = p.margen * pxmm;
+    const aw = w - 2 * M, ah = h - 2 * M; if (aw < 4 || ah < 4) throw new Error('El margen es demasiado grande para la plantilla');
+    let cut;
+    if (p.fuente === 'imagen') {
+      if (!p.img) throw new Error('Sube una imagen');
+      const k = Math.min(aw / p.img.width, ah / p.img.height), m = imageMasks(p.img, p.img.width * k / pxmm, pxmm, p.silueta, p.umbral, 0);
+      cut = new Uint8Array(w * h); const ox = Math.round((w - m.w) / 2), oy = Math.round((h - m.h) / 2);
+      for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const X = x + ox, Y = y + oy; if (m.sil[y * m.w + x] && X >= 0 && X < w && Y >= 0 && Y < h) cut[Y * w + X] = 1; }
+    } else {
+      await ensureFont(p.font); if (!p.texto.trim()) throw new Error('Escribe un texto');
+      cut = R.bin(drawField(w, h, x => drawText(x, p.texto, p.font, fitText(p.texto, p.font, aw / pxmm, ah / pxmm) * pxmm, w / 2, h / 2)));
+    }
+    const solidOf = () => { const s = new Uint8Array(w * h); for (let k = 0; k < s.length; k++) s[k] = cut[k] ? 0 : 1; return s; };
+    let isl = stencilIslands(solidOf(), w, h), bridges = 0;
+    if (p.puentes && isl.length) {
+      const bw = Math.max(2, Math.round(p.anchoP * pxmm)), vert = p.dirP !== 'h';
+      for (let it = 0; it < 5 && isl.length; it++) {
+        for (const I of isl) {
+          if (I.cnt < 4) continue; const off = it * bw * 2 * (it % 2 ? 1 : -1);
+          if (vert) { const c0 = Math.round((I.x0 + I.x1) / 2 + off - bw / 2); for (let y = 0; y < h; y++) cut.fill(0, y * w + Math.max(0, c0), y * w + Math.min(w, c0 + bw)); }
+          else { const r0 = Math.round((I.y0 + I.y1) / 2 + off - bw / 2); for (let y = Math.max(0, r0); y < Math.min(h, r0 + bw); y++) cut.fill(0, y * w, y * w + w); }
+          bridges++;
+        }
+        isl = stencilIslands(solidOf(), w, h);
+      }
+    }
+    const left = isl.filter(I => I.cnt > 4).length;
+    const f = drawField(w, h, x => {
+      x.fillRect(0, 0, w, h);
+      if (p.agujero) { x.fillStyle = '#000'; const r = 2.5 * pxmm, d = Math.max(r + pxmm, Math.min(M / 2, 6 * pxmm)); for (const [a, b] of [[d, d], [w - d, d], [d, h - d], [w - d, h - d]]) { x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); } }
+    });
+    for (let k = 0; k < f.length; k++) if (cut[k]) f[k] = 0;
+    return {
+      parts: [part('Plantilla', R.geo(f, w, h, pxmm, 0, p.gbase, { minArea: 1, eps: 0.25 }), p.c1)],
+      note: `Plantilla de ${W} × ${H} mm y ${p.gbase} mm de grosor.${bridges ? ` Se agregaron ${bridges} puente${bridges > 1 ? 's' : ''} para sostener las piezas sueltas.` : ''}${left ? ` ⚠ Quedan ${left} pieza${left > 1 ? 's' : ''} suelta${left > 1 ? 's' : ''}: activa los puentes, cambia su dirección o usa una tipografía Stencil.` : ''} Imprímela en PETG o PLA con la primera capa bien pegada. Al pintar, fíjala con cinta y carga poca pintura.`
+    };
+  }
+});

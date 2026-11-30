@@ -43,7 +43,11 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Seguimiento (📦 en Pedidos): el cliente abre el enlace en su celular y ve el estado; al cambiarlo, se actualiza.
 - [ ] Caja: anotar un gasto real y revisar que la ganancia neta del mes sea correcta.
 - [ ] Clientes: los mensajes 💬 🎁 💲 abren WhatsApp con el texto correcto.
+- [ ] Stock: cargar unidades listas a un producto del Catálogo, entregar un pedido de ese producto y confirmar que descuenta.
+- [ ] Tienda descargada: los productos con stock muestran “Listo para entregar” y los demás “Se hace a pedido”.
 
 ## Herramientas nuevas
 - [ ] Posavasos en PETG con hueco para corcho: el corcho entra justo y el vaso caliente no lo deforma.
 - [ ] Señalador de 1.8 mm: queda flexible y la borla pasa por el agujero.
+- [ ] Estaca para plantas en PETG: se clava en la tierra sin quebrarse y el texto se lee de lejos.
+- [ ] Stencil de 0.8 mm: se despega entero de la cama, los puentes aguantan y la pintura no se corre.

@@ -277,7 +277,7 @@ const R = {
 const FONTS = [
   ['Fredoka', 700], ['Pacifico', 400], ['Lobster', 400], ['Baloo 2', 800], ['Bebas Neue', 400], ['Anton', 400],
   ['Permanent Marker', 400], ['Dancing Script', 700], ['Great Vibes', 400], ['Righteous', 400], ['Bangers', 400],
-  ['Luckiest Guy', 400], ['Poppins', 800], ['Montserrat', 800], ['Sniglet', 800], ['Roboto Slab', 700], ['Arial', 700], ['Georgia', 700]
+  ['Luckiest Guy', 400], ['Poppins', 800], ['Montserrat', 800], ['Sniglet', 800], ['Roboto Slab', 700], ['Allerta Stencil', 400], ['Stardos Stencil', 700], ['Big Shoulders Stencil Display', 800], ['Arial', 700], ['Georgia', 700]
 ];
 const customFonts = [];
 function fontWeight(fam) { const f = FONTS.find(x => x[0] === fam) || customFonts.find(x => x[0] === fam); return f ? f[1] : 700; }
