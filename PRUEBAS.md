@@ -113,3 +113,10 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Escanear el QR desde el celular: se abren los mismos pedidos y códigos.
 - [ ] Cargar un pedido en el celular y ver que aparece en la computadora (al volver a la pestaña o en 1 minuto).
 - [ ] Cambiar algo en los dos a la vez: no se pierde ninguno de los dos pedidos.
+
+## Flujo de trabajo y Administración
+- [ ] Pedidos: botones ☑ pasos, ⬇ archivos y 🧾 remito en cada pedido; "Archivos pendientes" baja un ZIP con 3MF + hoja de trabajo.
+- [ ] Hoy: empezar una impresión, ver la hora de fin, marcar Terminó (descuenta filamento y suma horas a la impresora).
+- [ ] Pasos con Almix ID: asignar código, copiar enlace para el chip, imprimir tarjeta.
+- [ ] Administración: filamentos por tipo y marca, insumos, impresoras con mantenimiento, proveedores, lista de compras.
+- [ ] Regresión completa de las herramientas (quedó pendiente).
