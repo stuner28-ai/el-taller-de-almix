@@ -220,6 +220,15 @@ body.dark .card .go{border-color:var(--ink)}body.dark .pill.warn{background:#3a1
   #qres{position:static!important}
 }
 body.tool-open{padding-bottom:0}
+#cartFab{position:fixed;right:16px;top:64px;z-index:60;border:0;background:var(--accent);color:#fff;border-radius:99px;padding:13px 18px;font-weight:800;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer}
+.cartrow{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}.cartrow img,.cartrow .cemo{width:54px;height:54px;border-radius:10px;object-fit:cover;flex:none;background:#f3f4f8;display:grid;place-items:center;font-size:26px}
+.cq{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.cq button{border:0;background:#f3f4f8;width:30px;font-size:17px;cursor:pointer}.cq span{min-width:28px;text-align:center;align-self:center;font-weight:800}
+.cartsum{margin-top:10px}.cartsum>div{display:flex;justify-content:space-between;padding:3px 0}.cartsum .ctot{font-size:20px;font-weight:800;border-top:1px solid var(--line);margin-top:4px;padding-top:8px}
+.carttimer{background:#fff4e6;color:#9a5200;border-radius:10px;padding:8px 12px;font-weight:700;margin-bottom:6px}.qtyw{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px}.qtyw input{width:62px;border:1px solid var(--line);border-radius:10px;padding:8px}
+.promo-cl{display:inline-block;margin-top:8px;background:#e7f8ee;color:#1a7f45;border-radius:99px;padding:6px 14px;font-weight:800;font-size:13px}.kitgrid{display:grid;grid-template-columns:3fr 2fr;gap:16px;align-items:start}.kitrow{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:7px 0}.kitrow input{width:64px;border:1px solid var(--line);border-radius:8px;padding:6px}
+@media (max-width:760px){.kitgrid{grid-template-columns:1fr}}
+a.btn{text-decoration:none}.qtyw{background:var(--card);border-radius:12px;padding:4px 4px 4px 10px;color:var(--ink)}#kit .fld input:not([type=color]){width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px;font:inherit;background:var(--card);color:var(--ink)}#kit input[type=color]{width:100%;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+body.dark .cq button,body.dark .cartrow .cemo{background:#2a2e42;color:var(--ink)}body.dark .carttimer{background:#3a2a12;color:#ffcf8a}
 body.trkview header nav,body.trkview #hubHint{display:none!important}
 @media (max-width:860px){ #imgEd .db{grid-template-columns:1fr!important} }
 @media (max-width:860px){ header nav{justify-content:flex-start} #btnOrder{order:-4} #btn3mf{order:-3} #btnStl{order:-2} #btnSvg{order:-1} }
@@ -326,6 +335,8 @@ body.trkview header nav,body.trkview #hubHint{display:none!important}
   <section id="caja" class="page hidden"></section>
   <section id="clientes" class="page hidden"></section>
   <section id="seguir" class="page hidden"></section>
+  <section id="ficha" class="page hidden"></section>
+  <section id="kit" class="page hidden"></section>
 </main>
 <div id="toast"></div>
 <dialog id="formDlg"><form method="dialog"><div class="dh" id="formTitle"></div><div class="db" id="formBody"></div><div class="df"><button class="btn ghost" value="cancel" formnovalidate>Cancelar</button><button class="btn acc" value="ok">Guardar</button></div></form></dialog>
@@ -2933,7 +2944,8 @@ tool({
   id: 'posavasos', name: 'Posavasos personalizados', cat: 'deco', emo: '☕', grad: ['#f6d365', '#a0522d'], tags: ['Nuevo', 'Multicolor'],
   desc: 'Posavasos con texto, adorno o tu logo, borde de color, patrón de fondo y hueco abajo para pegar corcho o goma antideslizante.',
   params: [
-    P.seg('modo', 'Centro', 'texto', [['texto', 'Texto'], ['adorno', 'Adorno o imagen']]),
+    P.seg('modo', 'Centro', 'texto', [['texto', 'Texto'], ['adorno', 'Adorno'], ['imagen', 'Tu imagen']]),
+    P.img('foto', 'Tu imagen (logo, dibujo o foto con fondo liso)', 'icon', { if: p => p.modo === 'imagen' }), P.sel('silueta', 'Cómo recortar la imagen', 'oscuro', SIL_OPTS, { if: p => p.modo === 'imagen' }), P.num('umbral', 'Umbral', 0.5, 0.05, 0.95, 0.01, { if: p => p.modo === 'imagen' }),
     P.area('texto', 'Texto', 'Café\ncon amor', { if: p => p.modo === 'texto' }), P.font('font', 'Tipografía', 'Pacifico', { if: p => p.modo === 'texto' }),
     P.sel('adorno', 'Adorno', 'corazon', ORN_OPTS.slice(1), { if: p => p.modo === 'adorno' }), ADIMG(),
     P.num('escala', 'Tamaño del centro (%)', 100, 40, 130, 1),
@@ -2952,8 +2964,10 @@ tool({
     const s = (Rp - rimW - 2 * pxmm) * 2 * p.escala / 100;
     const top = drawField(w, h, x => {
       if (p.modo === 'adorno') ORNAMENTS[p.adorno][1](x, cx, cy, s * 0.8);
+      else if (p.modo === 'imagen') return;
       else if (p.texto.trim()) drawText(x, p.texto, p.font, fitText(p.texto, p.font, s / pxmm * 0.8, s / pxmm * 0.55) * pxmm, cx, cy);
     });
+    if (p.modo === 'imagen') { if (!p.foto) throw new Error('Sube una imagen'); const src = p.silueta === 'ia' ? await removeBg(p.foto) : p.foto, sz = s * 0.86, k = Math.min(sz / p.foto.width, sz / p.foto.height), mm = imageMasks(src, p.foto.width * k / pxmm, pxmm, p.silueta === 'ia' ? 'alfa' : p.silueta, p.umbral, 0); blitMask(top, w, h, mm, cx - mm.w / 2, cy - mm.h / 2); }
     let g;
     if (p.corcho) {
       const rec = drawField(w, h, x => shp(x, Rp - 3 * pxmm)), dz = Math.min(p.corchoP, p.gbase - 1.2);
@@ -3220,6 +3234,242 @@ tool({
   }
 });
 
+/* ============================== HERRAMIENTAS: EVENTOS, ESCUELA Y MEDALLA DE IDENTIFICACIÓN ============================== */
+/* Pone de pie una pieza dibujada en el plano: el alto del dibujo pasa a ser el alto real (z). */
+function standPanel(g, Wf, yPos, lift, back = false) { if (!g) return null; g.translate(-Wf / 2, 0, 0); g.rotateX(Math.PI / 2); if (back) g.rotateZ(Math.PI); g.translate(0, yPos, lift); return g; }
+/* Texto + adorno a la izquierda, centrado en (cx, cy) dentro de un ancho aw y alto ah (en px) */
+function textWithOrn(x, p, cx, cy, aw, ah, pxmm) {
+  const orn = p.adorno && p.adorno !== 'ninguno', os = orn ? Math.min(ah * 0.95, aw * 0.3) : 0, a0 = cx - aw / 2, a1 = cx + aw / 2;
+  if (orn) ORNAMENTS[p.adorno][1](x, a0 + os / 2, cy, os);
+  const t0 = orn ? a0 + os + 1.5 * pxmm : a0;
+  if (String(p.texto || '').trim()) drawText(x, p.texto, p.font, fitText(p.texto, p.font, (a1 - t0) / pxmm, ah / pxmm) * pxmm, (t0 + a1) / 2, cy);
+}
+
+/* ---------- SERVILLETEROS ---------- */
+tool({
+  id: 'servilletero', name: 'Servilleteros', cat: 'deco', emo: '🍽️', grad: ['#fdfbfb', '#c9a227'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Servilleteros con nombre, frase o adorno en relieve o calado, para casa, eventos o gastronomía. Salen en una sola pieza y sin soportes.',
+  params: [
+    P.text('texto', 'Texto', 'Buen provecho'), P.font('font', 'Tipografía', 'Pacifico'),
+    P.sel('adorno', 'Adorno', 'ninguno', ORN_OPTS), ADIMG(),
+    P.seg('estilo', 'Diseño', 'relieve', [['relieve', 'En relieve'], ['calado', 'Calado']]),
+    P.note('En calado, el centro de letras como la O se cae: usa una tipografía Stencil o una letra cursiva.', { if: p => p.estilo === 'calado' }),
+    P.sel('tope', 'Borde de arriba', 'arco', [['recto', 'Recto'], ['arco', 'Arco'], ['ondas', 'Ondas'], ['picos', 'Picos']]),
+    P.chk('atras', 'Diseño también atrás', true),
+    P.num('largo', 'Largo (mm)', 130, 70, 200, 1), P.num('alto', 'Alto (mm)', 75, 40, 120, 1), P.num('sep', 'Espacio para las servilletas (mm)', 35, 15, 70, 1),
+    P.num('pared', 'Grosor de las paredes (mm)', 3, 2, 6, 0.2), P.num('gbase', 'Grosor de la base (mm)', 3, 2, 8, 0.2), P.num('rel', 'Relieve (mm)', 1, 0.4, 2.5, 0.1, { if: p => p.estilo === 'relieve' }),
+    P.hdr('Colores'), P.color('c1', 'Servilletero', '#fdfbfb'), P.color('c2', 'Relieve', '#c9a227', { if: p => p.estilo === 'relieve' }),
+    ...TSP(),
+  ],
+  async build(p) {
+    await ensureFont(p.font);
+    const L = p.largo, H = p.alto, mg = 4, pxmm = clamp(Math.sqrt(2.5e6 / ((L + 2 * mg) * (H * 1.1 + 2 * mg))), 4, 10);
+    const w = Math.ceil((L + 2 * mg) * pxmm), h = Math.ceil((H + 2 * mg) * pxmm), x0 = mg * pxmm, x1 = w - mg * pxmm, yb = h - mg * pxmm, Hp = H * pxmm, Lp = L * pxmm;
+    const wall = drawField(w, h, x => {
+      x.beginPath(); x.moveTo(x0, yb);
+      if (p.tope === 'arco') { x.lineTo(x0, yb - Hp * 0.78); x.quadraticCurveTo(w / 2, yb - Hp * 1.22, x1, yb - Hp * 0.78); }
+      else if (p.tope === 'ondas') { x.lineTo(x0, yb - Hp * 0.88); for (let k = 0; k < 3; k++) { const a = x0 + Lp * k / 3, b = x0 + Lp * (k + 1) / 3; x.quadraticCurveTo((a + b) / 2, yb - Hp * 1.12, b, yb - Hp * 0.88); } }
+      else if (p.tope === 'picos') { x.lineTo(x0, yb - Hp * 0.86); for (let k = 0; k < 5; k++) { const a = x0 + Lp * k / 5, b = x0 + Lp * (k + 1) / 5; x.lineTo((a + b) / 2, yb - Hp); x.lineTo(b, yb - Hp * 0.86); } }
+      else { x.lineTo(x0, yb - Hp); x.lineTo(x1, yb - Hp); }
+      x.lineTo(x1, yb); x.closePath(); x.fill();
+    });
+    const top = drawField(w, h, x => textWithOrn(x, p, w / 2, yb - Hp * 0.42, Lp * 0.8, Hp * 0.38, pxmm));
+    const cal = p.estilo === 'calado', wallF = cal ? R.sub(wall, top) : wall, relF = cal ? null : R.inter(top, wall);
+    const t = p.pared, sep = p.sep, Wf = w / pxmm, lift = p.gbase - 0.01 - mg;
+    const mk = (f, z0, d, back) => f ? standPanel(R.geo(f, w, h, pxmm, z0, d, { minArea: 2 }), Wf, back ? sep / 2 : -sep / 2, lift, back) : null;
+    const BW = L + 8, BD = sep + 2 * t + 8, bp = 6, bw = Math.ceil((BW + 4) * bp), bh = Math.ceil((BD + 4) * bp);
+    const bg = R.geo(drawField(bw, bh, x => { x.beginPath(); x.roundRect(2 * bp, 2 * bp, BW * bp, BD * bp, 4 * bp); x.fill(); }), bw, bh, bp, 0, p.gbase); bg.translate(-bw / bp / 2, -bh / bp / 2, 0);
+    const body = merge([bg, mk(wallF, 0, t, false), mk(p.atras ? wallF : wall, 0, t, true)]);
+    const parts = [part('Servilletero', body, p.c1)];
+    if (!cal) parts.push(part('Relieve', merge([mk(relF, t - 0.01, p.rel + 0.01, false), p.atras ? mk(relF, t - 0.01, p.rel + 0.01, true) : null]), p.c2));
+    return { parts, note: `Servilletero de ${L} × ${BD.toFixed(0)} mm y ${H} mm de alto. Se imprime parado, sin soportes. Para gastronomía usa PETG.${cal ? '' : ' El relieve en otro color suma muchos cambios de filamento (más tiempo y purga): en calado o de un solo color sale más barato.'}` };
+  }
+});
+
+/* ---------- CENTROS DE MESA ---------- */
+tool({
+  id: 'centromesa', name: 'Centros de mesa', cat: 'deco', emo: '🕯️', grad: ['#fceabb', '#f8b500'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Centros de mesa para casamientos, cumpleaños y eventos: número de mesa, iniciales o nombre parado sobre una base con hueco para velitas.',
+  params: [
+    P.text('texto', 'Texto', 'Mesa 1'), P.font('font', 'Tipografía', 'Lobster'),
+    P.sel('adorno', 'Adorno', 'corazon', ORN_OPTS), ADIMG(),
+    P.num('alto', 'Alto del cartel (mm)', 70, 30, 150, 1), P.num('ancho', 'Ancho máximo del cartel (mm)', 140, 50, 220, 1),
+    P.num('grosorC', 'Grosor del cartel (mm)', 4, 2.4, 8, 0.2), P.num('borde', 'Borde alrededor de las letras (mm)', 3, 1.5, 8, 0.5),
+    P.sel('baseF', 'Base', 'ovalo', [['ovalo', 'Óvalo'], ['rect', 'Rectángulo'], ['circulo', 'Círculo']]), P.num('gbase', 'Alto de la base (mm)', 8, 5, 20, 0.5),
+    P.chk('vela', 'Hueco para velitas (LED o de té)', true), P.num('velaD', 'Diámetro de la velita (mm)', 39, 20, 60, 0.5, { if: p => p.vela }), P.num('cantV', 'Cantidad de velitas', 2, 1, 3, 1, { if: p => p.vela }),
+    P.seg('armado', 'Armado', 'unido', [['unido', 'Una sola pieza'], ['encastre', 'Cartel aparte, encastrado']]),
+    P.chk('letras', 'Letras en relieve de otro color al frente', true),
+    P.hdr('Colores'), P.color('c1', 'Base', '#ffffff'), P.color('c2', 'Cartel', '#c9a227'), P.color('c3', 'Letras', '#ffffff', { if: p => p.letras }),
+    ...TSP(),
+  ],
+  async build(p) {
+    await ensureFont(p.font);
+    const mg = 6, Wm = p.ancho, Hm = p.alto, pxmm = clamp(Math.sqrt(2.5e6 / ((Wm + 2 * mg) * (Hm + 2 * mg))), 4, 10), w = Math.ceil((Wm + 2 * mg) * pxmm), h = Math.ceil((Hm + 2 * mg) * pxmm), B = p.borde * pxmm;
+    const content = drawField(w, h, x => textWithOrn(x, p, w / 2, h / 2 - B * 0.3, Wm * pxmm - 2 * B, Hm * pxmm - 2 * B - 4 * pxmm, pxmm));
+    const cb = R.bbox(content, w, h); if (!cb) throw new Error('Escribe un texto');
+    const bar = drawField(w, h, x => { x.fillRect(cb.x0 - B * 0.6, cb.y1 - 1 * pxmm, cb.w + B * 1.2, B + 4 * pxmm); });
+    let sign = R.union(R.fromBin(R.fillHoles(R.bin(R.dilate(R.bin(content), w, h, B)), w, h), w, h, 0.8), bar);
+    const sb = R.bbox(sign, w, h), signW = sb.w / pxmm, bottomY = (h - sb.y1) / pxmm, enc = p.armado === 'encastre';
+    const dv = Math.min(5, p.gbase - 2), n = p.vela ? p.cantV : 0, vd = p.velaD;
+    const BWb = Math.max(signW + 20, n * (vd + 8) + 16), BD = p.vela ? vd + 40 : 50, yBack = BD * 0.24;
+    const bp = 6, Wb = p.baseF === 'circulo' ? Math.max(BWb, BD) : BWb, Db = p.baseF === 'circulo' ? Wb : BD, bw = Math.ceil((Wb + 4) * bp), bh = Math.ceil((Db + 4) * bp), bcx = bw / 2, bcy = bh / 2;
+    const shape = drawField(bw, bh, x => { x.beginPath(); if (p.baseF === 'rect') x.roundRect(bcx - Wb * bp / 2, bcy - Db * bp / 2, Wb * bp, Db * bp, 6 * bp); else x.ellipse(bcx, bcy, Wb * bp / 2, Db * bp / 2, 0, 0, 7); x.fill(); });
+    const tabW = Math.max(10, signW * 0.6);
+    const holes = drawField(bw, bh, x => {
+      for (let k = 0; k < n; k++) { x.beginPath(); x.arc(bcx + (k - (n - 1) / 2) * (vd + 8) * bp, bcy + (p.baseF === 'circulo' ? Db * 0.18 : BD * 0.14) * bp, (vd + 0.6) / 2 * bp, 0, 7); x.fill(); }
+      if (enc) x.fillRect(bcx - (tabW + 0.4) / 2 * bp, bcy - yBack * bp - (p.grosorC + 0.3) / 2 * bp, (tabW + 0.4) * bp, (p.grosorC + 0.3) * bp);
+    });
+    const lower = R.geo(shape, bw, bh, bp, 0, p.gbase - dv), upper = R.geo(R.sub(shape, holes), bw, bh, bp, p.gbase - dv - 0.01, dv + 0.01);
+    const base = merge([lower, upper]); base.translate(-bw / bp / 2, -bh / bp / 2, 0);
+    let sg, lg = null; const lf = p.letras ? R.inter(content, sign) : null;
+    if (enc) {
+      const tab = drawField(w, h, x => x.fillRect((sb.x0 + sb.x1) / 2 - tabW / 2 * pxmm, sb.y1 - 1, tabW * pxmm, (dv - 0.4) * pxmm));
+      sign = R.union(sign, tab); sg = R.geo(sign, w, h, pxmm, 0, p.grosorC); sg.translate(-w / pxmm / 2, -h / pxmm / 2 - (Db / 2 + Hm / 2 + 8), 0);
+      if (lf) { lg = R.geo(lf, w, h, pxmm, p.grosorC - 0.01, 0.81, { minArea: 2 }); if (lg) lg.translate(-w / pxmm / 2, -h / pxmm / 2 - (Db / 2 + Hm / 2 + 8), 0); }
+    } else { sg = standPanel(R.geo(sign, w, h, pxmm, 0, p.grosorC), w / pxmm, yBack + p.grosorC / 2, p.gbase - 1 - bottomY); if (lf) lg = standPanel(R.geo(lf, w, h, pxmm, p.grosorC - 0.01, 0.81, { minArea: 2 }), w / pxmm, yBack + p.grosorC / 2, p.gbase - 1 - bottomY); }
+    return {
+      parts: [part('Base', base, p.c1), part('Cartel', sg, p.c2), lg ? part('Letras', lg, p.c3) : null].filter(Boolean),
+      note: `Base de ${Wb.toFixed(0)} × ${Db.toFixed(0)} mm y cartel de ${signW.toFixed(0)} mm de ancho.${n ? ` Entra${n > 1 ? 'n' : ''} ${n} velita${n > 1 ? 's' : ''} de ${vd} mm; usa velitas LED para no derretir el plástico.` : ''}${enc ? ' Imprime el cartel acostado y encástralo en la ranura de la base (si queda flojo, una gota de pegamento).' : ' Se imprime en una pieza; si el cartel es muy alto, elige “Cartel aparte”.'}`
+    };
+  }
+});
+
+/* ---------- REGLA PERSONALIZADA ---------- */
+tool({
+  id: 'regla', name: 'Reglas personalizadas', cat: 'texto', emo: '📏', grad: ['#a1ffce', '#2a9d8f'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Regla escolar con el nombre y un ícono, marcas cada medio centímetro y números. Perfecta para el kit escolar o como souvenir.',
+  params: [
+    P.text('texto', 'Nombre', 'Valentina'), P.font('font', 'Tipografía', 'Baloo 2'), P.sel('adorno', 'Ícono', 'estrella', ORN_OPTS), ADIMG(),
+    P.seg('largo', 'Largo', '15', [['10', '10 cm'], ['15', '15 cm'], ['20', '20 cm']]), P.seg('marcas', 'Marcas', 'medio', [['medio', 'Cada medio cm'], ['mm', 'Cada mm (fina)']]),
+    P.num('ancho', 'Ancho (mm)', 30, 22, 45, 1), P.num('gbase', 'Grosor (mm)', 2.4, 1.6, 4, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 1.6, 0.1),
+    P.hdr('Colores'), P.color('c1', 'Regla', '#2a9d8f'), P.color('c2', 'Marcas y nombre', '#ffffff'),
+  ],
+  async build(p) {
+    await ensureFont(p.font); await ensureFont('Poppins');
+    const cm = +p.largo, L = cm * 10 + 12, W = p.ancho, pxmm = clamp(Math.sqrt(3e6 / ((L + 4) * (W + 4))), 5, 12), w = Math.ceil((L + 4) * pxmm), h = Math.ceil((W + 4) * pxmm), x0 = 2 * pxmm, y0 = 2 * pxmm, z = x0 + 6 * pxmm;
+    const body = drawField(w, h, x => { x.beginPath(); x.roundRect(x0, y0, L * pxmm, W * pxmm, 3 * pxmm); x.fill(); });
+    const tw = 0.8 * pxmm, top = drawField(w, h, x => {
+      const step = p.marcas === 'mm' ? 1 : 5;
+      for (let mm = 0; mm <= cm * 10; mm += step) { const len = mm % 10 === 0 ? 7 : mm % 5 === 0 ? 5 : 3, xx = z + mm * pxmm; x.fillRect(xx - tw / 2, y0, mm % 10 === 0 ? tw * 1.2 : tw, len * pxmm); if (mm % 10 === 0) { x.font = `800 ${3.6 * pxmm}px Poppins`; x.textAlign = 'center'; x.textBaseline = 'top'; x.fillText(String(mm / 10), xx, y0 + 8 * pxmm); } }
+      const cy = y0 + W * pxmm * 0.72, ah = W * pxmm * 0.36; textWithOrn(x, p, x0 + L * pxmm / 2, cy, L * pxmm * 0.7, ah, pxmm);
+    });
+    return { parts: [part('Regla', R.geo(body, w, h, pxmm, 0, p.gbase), p.c1), part('Marcas y nombre', R.geo(R.inter(top, body), w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1 }), p.c2)], note: `Regla de ${cm} cm (${L} × ${W} mm). Imprímela plana con 100 % de relleno para que no se doble.${p.marcas === 'mm' ? ' Las marcas cada mm son finas: usa boquilla 0.4 y capa 0.12.' : ''}` };
+  }
+});
+
+/* ---------- BANDERITA PARA LÁPIZ ---------- */
+tool({
+  id: 'lapiz', name: 'Banderitas para lápices', cat: 'texto', emo: '✏️', grad: ['#ffe259', '#ffa751'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Banderita con el nombre que se pasa por el lápiz para que no se pierda. Ideal para el kit escolar.',
+  params: [
+    P.text('texto', 'Nombre', 'Mateo'), P.font('font', 'Tipografía', 'Fredoka'), P.sel('adorno', 'Ícono', 'ninguno', ORN_OPTS), ADIMG(),
+    P.seg('forma', 'Forma', 'bandera', [['bandera', 'Banderín'], ['rect', 'Rectángulo'], ['nube', 'Nube']]),
+    P.num('anchoC', 'Largo de la banderita (mm)', 40, 25, 70, 1), P.num('altoC', 'Alto (mm)', 14, 10, 24, 0.5), P.num('agujero', 'Diámetro del lápiz (mm)', 8.2, 6, 12, 0.1),
+    P.num('gbase', 'Grosor (mm)', 4, 2.4, 8, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1),
+    P.hdr('Colores'), P.color('c1', 'Banderita', '#ffa751'), P.color('c2', 'Nombre', '#ffffff'),
+    ...TSP(),
+  ],
+  async build(p) {
+    await ensureFont(p.font);
+    const D = p.agujero, ro = D / 2 + 2.2, Wc = p.anchoC, Hc = p.altoC, L = 2 * ro + Wc - 2, pxmm = clamp(Math.sqrt(3e6 / ((L + 6) * (Math.max(Hc, 2 * ro) + 6))), 6, 14);
+    const w = Math.ceil((L + 6) * pxmm), h = Math.ceil((Math.max(Hc, 2 * ro) + 6) * pxmm), cy = h / 2, rx = 3 * pxmm + ro * pxmm, fx0 = rx + (ro - 2) * pxmm, Wp = Wc * pxmm, Hp = Hc * pxmm;
+    const body = drawField(w, h, x => {
+      x.beginPath(); x.arc(rx, cy, ro * pxmm, 0, 7); x.fill(); x.beginPath();
+      if (p.forma === 'bandera') { const n = Hp * 0.3; x.moveTo(fx0, cy - Hp / 2); x.lineTo(fx0 + Wp, cy - Hp / 2); x.lineTo(fx0 + Wp - n, cy); x.lineTo(fx0 + Wp, cy + Hp / 2); x.lineTo(fx0, cy + Hp / 2); x.closePath(); }
+      else if (p.forma === 'nube') { const r = Hp * 0.32; x.roundRect(fx0, cy - Hp / 2 + r * 0.4, Wp - r * 0.4, Hp - r * 0.8, r); x.fill(); for (let k = 0; k <= 3; k++) { x.beginPath(); x.arc(fx0 + r + (Wp - 2 * r) * k / 3, cy - Hp / 2 + r, r, 0, 7); x.fill(); x.beginPath(); x.arc(fx0 + r + (Wp - 2 * r) * k / 3, cy + Hp / 2 - r, r, 0, 7); x.fill(); } x.beginPath(); }
+      else x.roundRect(fx0, cy - Hp / 2, Wp, Hp, Hp * 0.2);
+      x.fill();
+    });
+    const hole = drawField(w, h, x => { x.beginPath(); x.arc(rx, cy, D / 2 * pxmm, 0, 7); x.fill(); });
+    const tx0 = rx + ro * pxmm + 1.2 * pxmm, tx1 = fx0 + Wp - (p.forma === 'bandera' ? Hp * 0.3 : 1.5 * pxmm);
+    const top = drawField(w, h, x => textWithOrn(x, p, (tx0 + tx1) / 2, cy, tx1 - tx0, Hp * 0.7, pxmm));
+    const b2 = R.sub(body, hole);
+    return { parts: [part('Banderita', R.geo(b2, w, h, pxmm, 0, p.gbase), p.c1), part('Nombre', R.geo(R.inter(R.dilate(R.bin(top), w, h, 0.15 * pxmm), b2), w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1 }), p.c2)], note: `Agujero de ${D} mm: entra a presión en un lápiz común (≈ 7.5 mm). Si queda flojo, baja 0.2 mm; si no entra, súbelo.` };
+  }
+});
+
+/* ---------- ETIQUETAS PARA CUADERNOS Y LONCHERAS ---------- */
+tool({
+  id: 'etiqueta', name: 'Etiquetas con nombre', cat: 'texto', emo: '🏷️', grad: ['#c2e9fb', '#81a4fd'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Placas finas con nombre e ícono para pegar con cinta doble faz en cuadernos, cartucheras, loncheras o botellas.',
+  params: [
+    P.text('texto', 'Nombre', 'Sofía'), P.font('font', 'Tipografía', 'Fredoka'), P.sel('adorno', 'Ícono', 'corazon', ORN_OPTS), ADIMG(),
+    P.sel('forma', 'Forma', 'rect', [['rect', 'Rectángulo'], ['ovalo', 'Óvalo'], ['nube', 'Nube']]),
+    P.num('anchoC', 'Ancho (mm)', 55, 30, 120, 1), P.num('altoC', 'Alto (mm)', 20, 10, 50, 0.5), P.num('gbase', 'Grosor (mm)', 1.6, 1, 4, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1), P.chk('borde', 'Borde en relieve', true),
+    P.hdr('Colores'), P.color('c1', 'Etiqueta', '#81a4fd'), P.color('c2', 'Nombre', '#ffffff'),
+    ...TSP(), ...DECORP(),
+  ],
+  async build(p) {
+    await ensureFont(p.font);
+    const Wc = p.anchoC, Hc = p.altoC, pxmm = clamp(Math.sqrt(3e6 / ((Wc + 6) * (Hc + 6))), 6, 14), w = Math.ceil((Wc + 6) * pxmm), h = Math.ceil((Hc + 6) * pxmm), cx = w / 2, cy = h / 2, Wp = Wc * pxmm, Hp = Hc * pxmm;
+    const shp = (x, ins) => { const W2 = Wp - 2 * ins, H2 = Hp - 2 * ins; x.beginPath(); if (p.forma === 'ovalo') x.ellipse(cx, cy, W2 / 2, H2 / 2, 0, 0, 7); else if (p.forma === 'nube') { const r = H2 * 0.3, n = Math.max(2, Math.round(W2 / (r * 1.5))); x.roundRect(cx - W2 / 2 + r * 0.6, cy - H2 / 2 + r * 0.6, W2 - r * 1.2, H2 - r * 1.2, r); x.fill(); for (let k = 0; k <= n; k++) { const px = cx - W2 / 2 + r + (W2 - 2 * r) * k / n; x.beginPath(); x.arc(px, cy - H2 / 2 + r, r, 0, 7); x.fill(); x.beginPath(); x.arc(px, cy + H2 / 2 - r, r, 0, 7); x.fill(); } x.beginPath(); x.arc(cx - W2 / 2 + r, cy, r, 0, 7); x.fill(); x.beginPath(); x.arc(cx + W2 / 2 - r, cy, r, 0, 7); } else x.roundRect(cx - W2 / 2, cy - H2 / 2, W2, H2, Math.min(H2 * 0.3, 4 * pxmm)); x.fill(); };
+    const base = drawField(w, h, x => shp(x, 0)), inner = drawField(w, h, x => shp(x, (p.borde ? 2.2 : 1.2) * pxmm)), rim = p.borde ? R.sub(base, drawField(w, h, x => shp(x, 1.2 * pxmm))) : null;
+    const pad = (p.borde ? 3.4 : 2.4) * pxmm, top = drawField(w, h, x => textWithOrn(x, p, cx, cy, Wp - 2 * pad - (p.forma === 'ovalo' ? Wp * 0.12 : 0), Hp - 2 * pad, pxmm));
+    const relief = rim ? R.union(R.inter(top, inner), rim) : R.inter(top, inner);
+    return { parts: [part('Etiqueta', R.geo(base, w, h, pxmm, 0, p.gbase), p.c1), part('Nombre', R.geo(relief, w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1.5 }), p.c2)], note: `Etiqueta de ${Wc} × ${Hc} mm. Pégala con cinta doble faz; para loncheras y botellas usa PETG.` };
+  }
+});
+
+/* ---------- MEDALLA DE IDENTIFICACIÓN PARA PERSONAS MAYORES ---------- */
+const rndTok = n => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', b = crypto.getRandomValues(new Uint8Array(n)); return [...b].map(v => a[v % a.length]).join(''); };
+function fichaCur() { let c = store.get('fichaCur'); if (!c || !c.token) { c = { token: rndTok(16), key: rndTok(24) }; store.set('fichaCur', c); const ks = store.get('fichaKeys') || {}; ks[c.token] = c.key; store.set('fichaKeys', ks); } return c; }
+const fichaURL = t => location.origin + location.pathname + '#/id/' + t;
+const fichaOn = p => p.qrModo === 'ficha';
+tool({
+  id: 'medallaid', name: 'Medalla de identificación para personas mayores', cat: 'deco', emo: '🧓', grad: ['#d4fc79', '#1d3557'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Medalla o chapita para personas mayores o con Alzheimer que pueden perderse. El QR abre una ficha con sus datos y un botón para avisar a la familia con la ubicación.',
+  params: [
+    P.text('nombre', 'Nombre (en la medalla)', 'Rosa'), P.text('linea', 'Frase corta', 'Si me ves perdida, escaneá'),
+    P.text('tel', 'Teléfono de un familiar (con código de país)', '5491122334455'), P.chk('verTel', 'Mostrar el teléfono en la medalla', true),
+    P.font('font', 'Tipografía', 'Fredoka'),
+    P.seg('forma', 'Forma', 'chapa', [['chapa', 'Chapita'], ['medalla', 'Medalla'], ['pulsera', 'Para pulsera']]),
+    P.sel('qrModo', 'El QR abre', 'ficha', [['ficha', 'Ficha con sus datos y botón para avisar a la familia'], ['whatsapp', 'WhatsApp del familiar'], ['llamada', 'Llamada al familiar'], ['ninguno', 'Sin QR']]),
+    P.text('fNombre', 'Ficha · Nombre completo', 'Rosa Martínez', { if: fichaOn }),
+    P.area('fNotas', 'Ficha · Qué tiene que saber quien la encuentre', 'Tengo Alzheimer y puedo estar desorientada. Por favor, quedate conmigo y avisá a mi familia.', { if: fichaOn }),
+    P.area('fContactos', 'Ficha · Familiares (uno por renglón: nombre y teléfono)', 'Ana (hija) 5491122334455\nJuan (hijo) 5491166778899', { if: fichaOn }),
+    P.text('fDir', 'Ficha · Barrio o dirección (opcional)', '', { if: fichaOn }), P.area('fMed', 'Ficha · Salud: medicación, alergias, grupo sanguíneo (opcional)', '', { if: fichaOn }),
+    P.img('fFoto', 'Ficha · Foto (opcional, ayuda a reconocerla)', null, { if: fichaOn }),
+    P.note('<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn acc sm" data-ficha="pub">🌐 Publicar o actualizar la ficha</button><button type="button" class="btn ghost sm" data-ficha="ver">👁 Ver ficha</button><button type="button" class="btn ghost sm" data-ficha="nueva">＋ Ficha nueva</button></div><span id="fichaSt"></span><br>Quien escanee verá estos datos: no pongas la dirección completa si no quieres.', { if: fichaOn }),
+    P.num('ancho', 'Ancho (mm)', 56, 30, 90, 1), P.num('gbase', 'Grosor (mm)', 2.4, 1.6, 5, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1),
+    P.hdr('Colores'), P.color('c1', 'Medalla (clara)', '#ffffff'), P.color('c2', 'Texto y QR (oscuro)', '#1d3557'),
+  ],
+  async build(p) {
+    await ensureFont(p.font); await ensureFont('Poppins');
+    const F = p.forma, W = p.ancho, H = F === 'chapa' ? W * 0.58 : F === 'pulsera' ? W * 0.42 : W, pxmm = 12, mg = 9;
+    const w = Math.ceil((W + 2 * mg) * pxmm), h = Math.ceil((H + 2 * mg) * pxmm), cx = w / 2, cy = h / 2 + 2 * pxmm, Wp = W * pxmm, Hp = H * pxmm, m = 3 * pxmm, slot = F === 'pulsera' ? 6 * pxmm : 0;
+    const shape = drawField(w, h, x => { x.beginPath(); if (F === 'medalla') x.arc(cx, cy, Wp / 2, 0, 7); else x.roundRect(cx - Wp / 2, cy - Hp / 2, Wp, Hp, Math.min(Hp * 0.16, 5 * pxmm)); x.fill(); });
+    let base;
+    if (F === 'pulsera') base = R.sub(shape, drawField(w, h, x => { for (const s of [-1, 1]) x.fillRect(cx + s * (Wp / 2 - slot / 2 - 0.5 * pxmm) - 1.6 * pxmm, cy - Hp * 0.36, 3.2 * pxmm, Hp * 0.72); }));
+    else { const bb = R.bbox(shape, w, h), ax = F === 'chapa' ? bb.x0 + 1 * pxmm : bb.cx, ay = F === 'chapa' ? cy : bb.y0; base = R.sub(R.union(shape, drawField(w, h, x => { x.beginPath(); x.arc(ax - (F === 'chapa' ? 3 * pxmm : 0), ay, 4.6 * pxmm, 0, 7); x.fill(); })), drawField(w, h, x => { x.beginPath(); x.arc(ax - (F === 'chapa' ? 3.6 * pxmm : 0), ay - (F === 'chapa' ? 0 : 1 * pxmm), 1.9 * pxmm, 0, 7); x.fill(); })); }
+    const num = String(p.tel || '').replace(/\D/g, ''), url = p.qrModo === 'ficha' ? fichaURL(fichaCur().token) : p.qrModo === 'whatsapp' && num ? `https://wa.me/${num}` : p.qrModo === 'llamada' && num ? `tel:+${num}` : '';
+    let q = null; if (url) { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; q = qrcode(0, 'L'); q.addData(url); q.make(); }
+    const telTxt = p.verTel && num ? '+' + num : '';
+    let qs = 0, qx = 0, qy = 0;
+    const txt = drawField(w, h, x => {
+      const T = (s, f, tw, th, tx, ty) => { if (String(s).trim()) drawText(x, s, f, fitText(s, f, tw / pxmm, th / pxmm) * pxmm, tx, ty); };
+      if (F === 'medalla') {
+        if (q) { qs = Wp * 0.5; qx = cx - qs / 2; qy = cy - qs / 2 + Wp * 0.05; }
+        T(p.nombre, p.font, Wp * 0.56, Wp * 0.11, cx, cy - Wp * (q ? 0.29 : 0.12)); if (!q) T(p.linea, 'Poppins', Wp * 0.7, Wp * 0.07, cx, cy + Wp * 0.04);
+        T(telTxt, 'Poppins', Wp * (q ? 0.44 : 0.6), Wp * 0.06, cx, cy + Wp * (q ? 0.39 : 0.18));
+      } else {
+        const x0 = cx - Wp / 2 + m + slot, x1 = cx + Wp / 2 - m - slot;
+        if (q) { qs = Hp - 2 * m; qx = x0; qy = cy - qs / 2; }
+        const t0 = q ? x0 + qs + 2 * pxmm : x0, tw = x1 - t0, tc = (t0 + x1) / 2, rows = [[p.nombre, p.font, 0.36], [p.linea, 'Poppins', 0.13], [telTxt, 'Poppins', 0.14]].filter(r => String(r[0]).trim());
+        const tot = rows.reduce((a, r) => a + r[2], 0) + (rows.length - 1) * 0.05; let y = cy - Hp * tot / 2;
+        for (const r of rows) { T(r[0], r[1], tw, Hp * r[2], tc, y + Hp * r[2] / 2); y += Hp * (r[2] + 0.05); }
+      }
+    });
+    const top = R.inter(R.union(R.dilate(R.bin(txt), w, h, 0.18 * pxmm), q ? drawField(w, h, x => drawQR(x, q, qx, qy, qs)) : null), shape);
+    const mod = q ? qs / q.getModuleCount() / pxmm : 0, need = q && mod < 0.8 ? Math.ceil(W * 0.8 / mod) : 0;
+    const notes = [];
+    if (need) notes.push(`⚠ Los cuadraditos del QR miden ${mod.toFixed(2)} mm y pueden no escanearse impresos: agranda la medalla a ${need} mm${F === 'pulsera' ? ' o usa “Chapita”' : ''}.`);
+    else if (q) notes.push(`QR con cuadraditos de ${mod.toFixed(2)} mm: se imprime bien con boquilla 0.4.`);
+    if (p.qrModo === 'ficha') notes.push('Publica la ficha con el botón 🌐 antes de imprimir: si no, el QR abre una página vacía.');
+    notes.push('Usa PETG o TPU y colores con mucho contraste (medalla clara, QR oscuro).');
+    return { parts: [part('Medalla', R.geo(base, w, h, pxmm, 0, p.gbase), p.c1), part('Texto y QR', R.geo(top, w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1.5, eps: 0.2 }), p.c2)], note: notes.join(' ') };
+  }
+});
+
 /* ============================== INTERFAZ ============================== */
 const CATS = [['all', 'Todas'], ['fav', '★ Favoritas'], ['rec', '🕘 Recientes'], ['luz', 'Litofanías y luz'], ['texto', 'Nombres y texto'], ['imagen', 'De imagen a 3D'], ['org', 'Organización'], ['deco', 'Hogar y deco'], ['juegos', 'Juegos'], ['negocio', 'Negocio']];
 tool({ id: 'cotizador', name: 'Cotizador de impresión', cat: 'negocio', emo: '💲', grad: ['#43e97b', '#1a8f5a'], desc: 'Calcula costo y precio de venta: filamento, luz, desgaste, mano de obra y margen.', link: 'quote' });
@@ -3242,7 +3492,7 @@ $('#q').addEventListener('input', renderHub);
 $('#grid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) location.hash = '#/' + (TOOLS.find(t => t.id === c.dataset.id).link || 'tool/' + c.dataset.id); });
 
 function show(view) {
-  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools', 'stats', 'plan', 'medir', 'stickers', 'caja', 'clientes', 'seguir']) $('#' + v).classList.toggle('hidden', v !== view);
+  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools', 'stats', 'plan', 'medir', 'stickers', 'caja', 'clientes', 'seguir', 'ficha', 'kit']) $('#' + v).classList.toggle('hidden', v !== view);
   document.querySelectorAll('.navbtn[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === view || (view === 'tool' && b.dataset.go === 'hub')));
   $('#ddBiz').classList.toggle('on', ['quote', 'orders', 'plan', 'stats', 'catalog', 'spools', 'caja', 'clientes'].includes(view)); $('#dd').classList.remove('open');
 }
@@ -3255,6 +3505,8 @@ $('#back').addEventListener('click', () => location.hash = '#/');
 function route() {
   const h = location.hash.replace(/^#\/?/, '');
   if (h.startsWith('d/') && openSharedDesign(h)) return;
+  if (h.startsWith('id/')) { show('ficha'); renderFicha(h.slice(3)); window.scrollTo(0, 0); return; }
+  if (h === 'kit') { document.body.classList.remove('trkview'); show('kit'); renderKit(); window.scrollTo(0, 0); return; }
   if (h.startsWith('seguir/')) { show('seguir'); renderSeguir(h.slice(7)); window.scrollTo(0, 0); return; } document.body.classList.remove('trkview');
   if (CUSTOMER && !h.startsWith('tool/')) { show('hub'); renderHub(); return; }
   if (h.startsWith('tool/')) { const t = TOOLS.find(x => x.id === h.slice(5)); if (t && !t.link) return openTool(t); }
@@ -3973,9 +4225,10 @@ let CUSTOMER = null;
   const c = new URLSearchParams(location.search).get('c'); if (!c) return;
   try { CUSTOMER = unpackJSON(c); } catch (e) { return; }
   Object.assign(Settings, { brand: CUSTOMER.b || Settings.brand, wa: CUSTOMER.wa || '', ig: CUSTOMER.ig || '', printer: CUSTOMER.pr || Settings.printer, density: CUSTOMER.d || Settings.density, currency: CUSTOMER.cur || Settings.currency });
-  if (CUSTOMER.q) store.set('quote', CUSTOMER.q); if (CUSTOMER.pp) store.set('printProf', { [Settings.printer]: CUSTOMER.pp });
+  /* En modo cliente los costos y el perfil de impresora se leen del enlace, sin pisar los datos guardados del dueño en este navegador */
+  const _sget = store.get; store.get = k => k === 'quote' && CUSTOMER.q ? CUSTOMER.q : k === 'printProf' && CUSTOMER.pp ? { [Settings.printer]: CUSTOMER.pp } : _sget(k);
   document.body.classList.add('cliente');
-  $('.hero h1').textContent = 'Diseña tu producto personalizado'; $('.hero p').textContent = `Elige un producto, personalízalo y mira el precio al instante. Cuando te guste, pídelo a ${Settings.brand} por WhatsApp.`;
+  $('.hero h1').textContent = 'Diseña tu producto personalizado'; $('.hero p').textContent = `Elige un producto, personalízalo y mira el precio al instante. Cuando te guste, súmalo al carrito.`;
 })();
 const customerTools = () => TOOLS.filter(t => !t.link && (!CUSTOMER.t || CUSTOMER.t.includes(t.id)));
 function clientPrice(e) { const fp = CUSTOMER && CUSTOMER.fp && S.tool ? CUSTOMER.fp[S.tool.id] : 0; if (fp) return fp; if (!e) return 0; const r = CUSTOMER.r || 1; return Math.max(CUSTOMER.min || 0, Math.ceil(e.price / r) * r); }
@@ -3999,6 +4252,9 @@ $('#bClientLink').addEventListener('click', async () => {
   $('#formBody').innerHTML = `<p class="note">Tus clientes eligen y personalizan estos productos, ven el precio y te lo piden por WhatsApp. No ven tus costos ni las funciones del taller.</p>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;max-height:38vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px">${TOOLS.filter(t => !t.link).map(t => `<label class="chk" style="font-weight:600"><input type="checkbox" value="${t.id}"${sel.includes(t.id) ? ' checked' : ''}> ${t.emo} ${t.name}</label>`).join('')}</div>
     <div class="two" style="margin-top:8px"><div class="fld"><label class="l">Redondear precios a</label><select name="r">${[1, 10, 50, 100, 500, 1000].map(v => `<option${(store.get('clientRound') || 10) === v ? ' selected' : ''}>${v}</option>`).join('')}</select></div><div class="fld"><label class="l">Precio mínimo</label><input type="number" name="min" value="${store.get('clientMin') || 0}"></div></div>
+    <div class="two"><div class="fld"><label class="l">Descuento por cantidad <em>unidades:% · ej. 10:5, 20:10</em></label><input name="dq" value="${esc(store.get('clientDq') ?? '10:5, 20:10')}"></div><div class="fld"><label class="l">Descuento por monto <em>monto:% · ej. 30000:10</em></label><input name="dm" value="${esc(store.get('clientDm') ?? '')}"></div></div>
+    <div class="two"><div class="fld"><label class="l">Tiempo del carrito <em>minutos · 0 = sin límite</em></label><input type="number" name="ct" min="0" value="${store.get('clientCt') ?? 60}"></div><div class="fld"><label class="l">Kit escolar</label><label class="chk"><input type="checkbox" name="kit"${store.get('clientKit') !== false ? ' checked' : ''}> Ofrecer el armado del kit escolar</label></div></div>
+    <p class="note">Tus clientes ven solo el precio final: el enlace no lleva tus costos ni tu ganancia. ${store.get('gmailUrl') ? '📧 Los pedidos te llegan por mail.' : 'Para recibir los pedidos por mail, configura “📧 Mails por Gmail” en Ajustes.'}</p>
     <div id="clOut"></div>`;
   d.returnValue = ''; d.showModal();
   d.onclose = async () => {
@@ -4006,7 +4262,9 @@ $('#bClientLink').addEventListener('click', async () => {
     const ib = await sha32(ensureSyncCode()), sv = sync();
     const t = [...$('#formBody').querySelectorAll('input[type=checkbox]:checked')].map(i => i.value), r = +$('#formBody [name=r]').value, min = +$('#formBody [name=min]').value || 0;
     store.set('clientTools', t); store.set('clientRound', r); store.set('clientMin', min);
-    const cfg = { b: Settings.brand, wa: Settings.wa, ig: Settings.ig, pr: Settings.printer, d: Settings.density, cur: Settings.currency, q: Object.assign(quoteDefaults(), store.get('quote') || {}), pp: printProfile(), t, r, min, fp: store.get('fixedPrices') || {}, ib, ...(sv.url && sv.url !== SYNC_DEFAULT.url ? { su: sv.url, sk: sv.key } : {}) };
+    const dq = $('#formBody [name=dq]').value.trim(), dm = $('#formBody [name=dm]').value.trim(), ct = Math.max(0, +$('#formBody [name=ct]').value || 0), kit = $('#formBody [name=kit]').checked;
+    store.set('clientDq', dq); store.set('clientDm', dm); store.set('clientCt', ct); store.set('clientKit', kit); const cbx = store.get('contactBtn');
+    const cfg = { b: Settings.brand, wa: Settings.wa, ig: Settings.ig, pr: Settings.printer, d: Settings.density, cur: Settings.currency, q: { fill: Object.assign(quoteDefaults(), store.get('quote') || {}).fill }, k: priceCoef(), dq, dm, ct, kit, gm: store.get('gmailUrl') || '', em: store.get('ownerMail') || '', cb: cbx && cbx.on ? cbx : null, pp: printProfile(), t, r, min, fp: store.get('fixedPrices') || {}, ib, ...(sv.url && sv.url !== SYNC_DEFAULT.url ? { su: sv.url, sk: sv.key } : {}) };
     delete cfg.q.name; const url = location.origin + location.pathname + '?c=' + packJSON(cfg);
     navigator.clipboard.writeText(url).catch(() => { });
     const d2 = $('#formDlg'); $('#formTitle').textContent = 'Tu enlace para clientes';
@@ -4157,6 +4415,13 @@ $('#btnTheme').addEventListener('click', () => { store.set('theme', document.bod
 const I18N_TOOLS = {
   posavasos: ['Custom coasters', 'Coasters with text, ornament or logo, raised rim, background pattern and a recess underneath for cork or rubber.', 'Porta-copos personalizados', 'Porta-copos com texto, enfeite ou logo, borda elevada, padrão de fundo e encaixe para cortiça.'],
   senalador: ['Bookmarks', 'Bookmarks with a name or quote, ornament, ribbon tips and a hole for a tassel. Great as souvenirs.', 'Marcadores de livro', 'Marcadores com nome ou frase, enfeite, pontas de fita e furo para cordão. Ótimos como lembrancinha.'],
+  servilletero: ['Napkin holders', 'Napkin holders with a name, phrase or ornament, raised or cut out, for home, events or restaurants. One piece, no supports.', 'Porta-guardanapos', 'Porta-guardanapos com nome, frase ou enfeite em relevo ou vazado, para casa, eventos ou restaurantes. Uma peça só, sem suportes.'],
+  centromesa: ['Table centerpieces', 'Centerpieces for weddings, birthdays and events: table number, initials or name standing on a base with room for tea lights.', 'Centros de mesa', 'Centros de mesa para casamentos, aniversários e eventos: número da mesa, iniciais ou nome em pé sobre uma base com espaço para velinhas.'],
+  regla: ['Custom rulers', 'School ruler with a name and an icon, half-centimetre marks and numbers.', 'Réguas personalizadas', 'Régua escolar com nome e ícone, marcas a cada meio centímetro e números.'],
+  lapiz: ['Pencil flags', 'Name flag that slides onto a pencil so it does not get lost.', 'Bandeirinhas para lápis', 'Bandeirinha com nome que se encaixa no lápis para não perder.'],
+  etiqueta: ['Name labels', 'Thin name plates with an icon to stick on notebooks, pencil cases, lunch boxes or bottles.', 'Etiquetas com nome', 'Plaquinhas finas com nome e ícone para colar em cadernos, estojos, lancheiras ou garrafas.'],
+  medallaid: ['ID tag for older people', 'Tag or medal for older people or people with Alzheimer who may get lost. The QR opens a page with their details and a button to alert the family with the location.', 'Medalha de identificação para idosos', 'Medalha ou plaquinha para idosos ou pessoas com Alzheimer que podem se perder. O QR abre uma ficha com os dados e um botão para avisar a família com a localização.'],
+  kitescolar: ['Complete school kit', 'Labels, pencil flags, ruler, keychain, bookmark and stamp with the same name, font and colours in one step.', 'Kit escolar completo', 'Etiquetas, bandeirinhas, régua, chaveiro, marcador e carimbo com o mesmo nome, letra e cores em um passo.'],
   tarjeta: ['3D business cards', 'Raised business cards with your name, contact details, logo and a QR code to your WhatsApp, Instagram or website. Great to hand out with every order.', 'Cartões de visita 3D', 'Cartões de visita em relevo com seu nome, contatos, logo e um QR para seu WhatsApp, Instagram ou site. Ótimos para entregar com cada pedido.'],
   pin: ['Pins and badges', 'Pins for backpacks, jackets and souvenirs with text, an ornament or your logo. They have a recess on the back for a pin clasp or a magnet.', 'Pins e broches', 'Pins para mochilas, jaquetas e lembrancinhas com texto, enfeite ou seu logo. Têm um rebaixo atrás para o fecho de alfinete ou um ímã.'],
   estaca: ['Plant stakes', 'Signs on a stake for pots and gardens: plant name, icon and a second line with care tips. Use “Batch” for the whole garden.', 'Estacas para plantas', 'Plaquinhas com estaca para vasos e hortas: nome da planta, ícone e uma segunda linha com cuidados. Use “Lote” para a horta inteira.'],
@@ -4955,6 +5220,8 @@ const CFG_BASE = {
 const CFG_TOOL = {
   litofania: ['lito'], lampara: ['lito', { brim: 0 }], abanico: ['lito', { brim: 0, tips: ['Imprime cada hoja plana sobre la cama.'] }], fotopuzzle: ['lito', { brim: 0 }], litobox: ['lito'], lightbox: ['texto', { ironing: false, layer: 0.16 }], shadowbox: ['texto', { ironing: false, layer: 0.16 }],
   letrero: ['texto'], llavero: ['texto', { walls: 4 }], lote: ['texto', { walls: 4 }], recuerdos: ['texto', { walls: 4 }], sello: ['texto', { ironing: false, layer: 0.12, tips: ['Capa 0.12 para que el relieve del sello salga nítido.'] }],
+  servilletero: ['pieza', { walls: 3, infill: 20, support: false, tips: ['Se imprime parado, como sale en pantalla: no necesita soportes.', 'Para gastronomía usa PETG.'] }], centromesa: ['pieza', { walls: 3, infill: 15, support: false, tips: ['Usa velitas LED: una vela encendida derrite el plástico.', 'Si el cartel es muy alto, elige “Cartel aparte” e imprímelo acostado.'] }],
+  regla: ['texto', { walls: 3, infill: 100, tips: ['100 % de relleno para que la regla no se doble.'] }], lapiz: ['texto', { walls: 3, infill: 100 }], etiqueta: ['texto', { walls: 2, infill: 100 }], medallaid: ['texto', { walls: 3, infill: 100, material: 'PETG o TPU', tips: ['Medalla clara y QR oscuro: se escanea mejor.', 'PETG o TPU aguantan el uso diario y el agua.'] }],
   tarjeta: ['texto', { layer: 0.12, walls: 2, infill: 100, tips: ['Capa de 0.12 mm para que las letras chicas salgan nítidas.', 'Cambia de filamento en la primera capa del relieve o usa el 3MF multicolor.'] }], pin: ['texto', { walls: 3, infill: 40, tips: ['Imprime con el rebaje hacia abajo: queda oculto y la cara de adelante sale lisa.'] }],
   estaca: ['texto', { walls: 4, infill: 30, material: 'PETG o ASA (exterior)', tips: ['Imprímela acostada: la estaca queda más fuerte.', 'PETG o ASA aguantan sol y riego mejor que el PLA.'] }], stencil: ['texto', { walls: 2, infill: 100, ironing: false, layer: 0.2, top: 3, bottom: 3, tips: ['Primera capa bien pegada: las partes finas se levantan fácil.', 'Despega la plantilla despacio, con la cama fría.'] }],
   iman: ['texto'], posavasos: ['texto', { walls: 3, tips: ['Para tazas calientes imprime en PETG.'] }], senalador: ['texto', { walls: 3, infill: 100, ironing: false, tips: ['100 % de relleno: queda flexible y no se quiebra.'] }], qr: ['texto', { tips: ['Planchado para un QR más fácil de escanear.', 'Colores con mucho contraste.'] }], senal: ['texto'], medalla: ['texto'], nfc: ['texto', { tips: ['Agrega la pausa para insertar el chip.'] }], bebe: ['texto'], cancion: ['texto'], camiseta: ['texto'], mascotaqr: ['texto', { walls: 4 }], topper: ['texto', { walls: 4, infill: 100, ironing: false, tips: ['100 % de relleno: los palitos quedan firmes.', 'Usa PLA nuevo y limpio si tocará la torta.'] }], estrellas: ['texto', { layer: 0.12 }], marco: ['texto', { ironing: false, layer: 0.2 }],
@@ -5035,6 +5302,12 @@ const PRESETS = {
     ['🕊️ Bautismo', { evento: 'Mi bautismo · Tomás', font: 'Dancing Script', adorno: 'estrella', c1: '#ffffff', c2: '#4cc9f0' }], ['🎉 Cumple', { evento: 'Gracias por venir · 6 años', font: 'Luckiest Guy', adorno: 'estrella', c1: '#ffffff', c2: '#f72585' }]],
   neon: [['🍸 Bar', { texto: 'Bar', font: 'Pacifico', tam: 60 }], ['💗 Love', { texto: 'Love', font: 'Great Vibes', tam: 60 }], ['🎮 Game', { texto: 'GAME', font: 'Bangers', tam: 50 }]],
   posavasos: [['☕ Café', { modo: 'texto', texto: 'Café\ncon amor', font: 'Pacifico', forma: 'circulo', borde: true, fondo: 'ninguno', c1: '#3d2b1f', c2: '#f4a261', c3: '#ffffff' }], ['🌿 Hogar', { modo: 'adorno', adorno: 'flor', forma: 'hexagono', borde: true, fondo: 'puntos', c1: '#f1faee', c2: '#2a9d8f', c3: '#2a9d8f', cFondo: '#a8dadc' }], ['🍺 Bar', { modo: 'texto', texto: 'SALUD!', font: 'Bebas Neue', forma: 'insignia', borde: false, fondo: 'rayas', c1: '#1d1f2b', c3: '#ffd166', cFondo: '#444a5e' }], ['❤️ Pareja', { modo: 'adorno', adorno: 'corazon', forma: 'cuadrado', borde: true, fondo: 'corazones', fondoTam: 8, c1: '#ffffff', c2: '#e63946', c3: '#e63946', cFondo: '#ffc2c7' }]],
+  servilletero: [['🍽️ Buen provecho', { texto: 'Buen provecho', font: 'Pacifico', tope: 'arco', estilo: 'relieve', c1: '#fdfbfb', c2: '#c9a227' }], ['🏠 Familia', { texto: 'Familia', font: 'Dancing Script', adorno: 'corazon', tope: 'ondas', estilo: 'relieve', c1: '#264653', c2: '#e9c46a' }], ['💍 Boda', { texto: 'Ana & Leo', font: 'Great Vibes', tope: 'arco', estilo: 'calado', c1: '#ffffff' }], ['🍕 Resto', { texto: 'PIZZERÍA', font: 'Big Shoulders Stencil Display', tope: 'recto', estilo: 'calado', c1: '#c0392b' }]],
+  centromesa: [['🥂 Mesa 1', { texto: 'Mesa 1', font: 'Lobster', adorno: 'corazon', c1: '#ffffff', c2: '#c9a227' }], ['💍 Iniciales', { texto: 'A & L', font: 'Great Vibes', adorno: 'ninguno', cantV: 2, c1: '#ffffff', c2: '#b08d57' }], ['🎂 Quince', { texto: 'Sofi 15', font: 'Pacifico', adorno: 'estrella', cantV: 1, c1: '#ffd6e0', c2: '#c9184a' }], ['🎓 Egresados', { texto: 'Promo 2026', font: 'Bebas Neue', adorno: 'ninguno', vela: false, baseF: 'rect', c1: '#1d3557', c2: '#e9c46a' }]],
+  regla: [['⭐ Clásica', { texto: 'Valentina', font: 'Baloo 2', adorno: 'estrella', c1: '#2a9d8f', c2: '#ffffff' }], ['🦖 Dino', { texto: 'Mateo', font: 'Luckiest Guy', adorno: 'hoja', c1: '#38b000', c2: '#1d1f2b' }], ['🌸 Flores', { texto: 'Sofía', font: 'Pacifico', adorno: 'flor', c1: '#ffafcc', c2: '#ffffff' }]],
+  lapiz: [['🚩 Banderín', { texto: 'Mateo', font: 'Fredoka', forma: 'bandera', c1: '#ffa751', c2: '#ffffff' }], ['☁️ Nube', { texto: 'Sofi', font: 'Pacifico', forma: 'nube', c1: '#bde0fe', c2: '#1d3557' }]],
+  etiqueta: [['💙 Cuaderno', { texto: 'Sofía\n3° B', font: 'Fredoka', adorno: 'corazon', forma: 'rect', c1: '#81a4fd', c2: '#ffffff' }], ['☁️ Nube', { texto: 'Mateo', font: 'Baloo 2', adorno: 'estrella', forma: 'nube', c1: '#ffffff', c2: '#3a86ff' }], ['🥤 Botella', { texto: 'Lola', font: 'Pacifico', adorno: 'flor', forma: 'ovalo', c1: '#ffafcc', c2: '#ffffff', anchoC: 45, altoC: 18 }]],
+  medallaid: [['🪪 Chapita', { forma: 'chapa', qrModo: 'ficha' }], ['⭕ Medalla', { forma: 'medalla', ancho: 54, qrModo: 'ficha' }], ['⌚ Pulsera', { forma: 'pulsera', ancho: 60, qrModo: 'llamada', linea: 'Si me ves perdido, llamá', nombre: 'Jorge' }]],
   tarjeta: [['🖤 Clásica', { nombre: 'El taller de Almix', cargo: 'Impresiones 3D', datos: 'WhatsApp 11 5555-5555\n@eltallerdealmix', font: 'Righteous', c1: '#1d1f2b', c2: '#ffffff' }], ['🌸 Pastel', { nombre: 'Sofía Díaz', cargo: 'Diseño y regalos', datos: 'sofia@correo.com\n@sofi.regalos', font: 'Dancing Script', font2: 'Poppins', c1: '#ffd6e0', c2: '#c9184a', radio: 8 }], ['🧡 Sin QR', { nombre: 'Mateo López', cargo: 'Electricista', datos: 'Tel. 11 4444-4444\nZona norte', font: 'Bebas Neue', qr: false, c1: '#ff6a3d', c2: '#1d1f2b' }]],
   pin: [['💖 Amo el 3D', { modo: 'texto', texto: 'Amo\nel 3D', font: 'Luckiest Guy', forma: 'circulo', c1: '#fc6c85', c2: '#ffffff', c3: '#ffffff' }], ['⭐ Estrella', { modo: 'adorno', adorno: 'rayo', forma: 'estrella', c1: '#ffd166', c2: '#1d1f2b', c3: '#1d1f2b' }], ['🐾 Huellita', { modo: 'adorno', adorno: 'huella', forma: 'corazon', c1: '#8ecae6', c2: '#ffffff', c3: '#023047' }], ['✍️ Nombre', { modo: 'texto', texto: 'Lola', font: 'Pacifico', forma: 'contorno', c1: '#7b2cbf', c3: '#ffffff' }]],
   estaca: [['🌿 Albahaca', { texto: 'Albahaca', font: 'Baloo 2', adorno: 'hoja', forma: 'rect', c1: '#2e8b57', c2: '#ffffff' }], ['🍅 Tomate', { texto: 'Tomate\nRiego diario', font: 'Fredoka', adorno: 'sol', forma: 'bandera', c1: '#c0392b', c2: '#ffffff' }], ['🌸 Flores', { texto: 'Mis flores', font: 'Dancing Script', adorno: 'flor', forma: 'nube', c1: '#ffffff', c2: '#e75480' }], ['🦋 Jardín', { texto: 'Jardín de Ana', font: 'Pacifico', adorno: 'mariposa', forma: 'ovalo', anchoC: 90, altoC: 32, c1: '#264653', c2: '#e9c46a' }]],
@@ -5303,13 +5576,14 @@ async function openInbox() {
   const code = sync().code;
   $('#formBody').innerHTML = !list.length ? '<p class="note">Todavía no llegaron pedidos desde tu enlace para clientes. Cuando un cliente pida, aparece acá con su diseño y su imagen.</p>' :
     list.map(r => { const o = r.data || {}; return `<div class="box" style="margin:8px 0;padding:10px;display:flex;gap:10px;align-items:flex-start">${o.thumb ? `<img src="${o.thumb}" style="width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none">` : ''}
-      <div style="flex:1;min-width:0"><b>${esc(o.cliente || 'Cliente')}</b> <small style="color:var(--muted)">${new Date(r.created_at).toLocaleString('es')}</small><br><small>${esc(o.producto || '')} · ${esc(o.medidas || '')}</small><br><b style="color:var(--accent)">${money(o.precio)}</b>${o.contacto ? ` · <small>${esc(o.contacto)}</small>` : ''}${o.notas ? `<br><small style="color:var(--muted)">${esc(o.notas)}</small>` : ''}
+      <div style="flex:1;min-width:0"><b>${esc(o.cliente || 'Cliente')}</b> <small style="color:var(--muted)">${new Date(r.created_at).toLocaleString('es')}</small><br><small>${esc(o.producto || '')} · ${esc(o.medidas || '')}</small><br><b style="color:var(--accent)">${money(o.precio)}</b>${o.contacto ? ` · <small>${esc(o.contacto)}</small>` : ''}${o.notas ? `<br><small style="color:var(--muted)">${esc(o.notas)}</small>` : ''}${o.items ? `<div style="margin-top:6px">${o.nro ? `<small><b>Pedido ${esc(o.nro)}</b>${o.email ? ' · ' + esc(o.email) : ''}${o.entrega ? ' · ' + esc(o.entrega) : ''}${o.pct ? ` · descuento ${o.pct} %` : ''}</small>` : ''}${o.items.map(i => `<div style="display:flex;gap:6px;align-items:center;margin-top:4px">${i.thumb ? `<img src="${i.thumb}" style="width:34px;height:34px;border-radius:6px;object-fit:cover">` : ''}<small style="flex:1">${i.cant} × ${esc(i.producto)}</small><small><b>${money(i.total)}</b></small>${i.diseno ? `<a href="${esc(i.diseno)}" target="_blank" style="font-size:12px">🔗</a>` : ''}</div>`).join('')}</div>` : ''}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn acc sm" data-iadd="${r.id}">＋ Agregar a pedidos</button>${o.diseno ? `<a class="btn ghost sm" href="${esc(o.diseno)}" target="_blank">🔗 Ver diseño</a>` : ''}${o.img ? `<button type="button" class="btn ghost sm" data-iimg="${r.id}">⬇ Imagen del cliente</button>` : ''}<button type="button" class="btn ghost sm" data-idel="${r.id}">🗑</button></div></div></div>`; }).join('');
   $('#formBody').onclick = async e => {
     const add = e.target.closest('[data-iadd]'), img = e.target.closest('[data-iimg]'), del = e.target.closest('[data-idel]'); if (!add && !img && !del) return; e.preventDefault();
     const id = +(add || img || del).dataset[add ? 'iadd' : img ? 'iimg' : 'idel'], row = list.find(x => x.id === id), o = row.data || {};
     if (img) { const a = document.createElement('a'); a.href = o.img; a.download = `imagen_${slug(o.cliente || 'cliente')}.jpg`; a.click(); return; }
-    if (add) { const orders = store.get('orders') || [], oid = uid(); if (o.img) await IDB.set('img:' + oid, o.img); orders.push({ id: oid, hasImg: !!o.img, creado: today(), cliente: o.cliente || 'Cliente', contacto: o.contacto || '', producto: o.producto || '', cant: 1, precio: +o.precio || 0, sena: 0, estado: 'pendiente', entrega: '', notas: o.notas || '', diseno: o.diseno || '', thumb: o.thumb || '' }); if (!saveList('orders', orders)) return; }
+    if (add && o.items) { const orders = store.get('orders') || [], f = 1 - (+o.pct || 0) / 100; for (const it of o.items) { const oid = uid(); if (it.img) await IDB.set('img:' + oid, it.img); orders.push({ id: oid, hasImg: !!it.img, creado: today(), cliente: o.cliente || 'Cliente', contacto: o.contacto || '', producto: it.producto || '', cant: it.cant || 1, precio: Math.round((+it.total || 0) * f), sena: 0, estado: 'pendiente', entrega: '', notas: [o.nro ? 'Pedido ' + o.nro : '', o.email, o.entrega, o.notas].filter(Boolean).join(' · '), diseno: it.diseno || '', thumb: it.thumb || '' }); } if (!saveList('orders', orders)) return; }
+    else if (add) { const orders = store.get('orders') || [], oid = uid(); if (o.img) await IDB.set('img:' + oid, o.img); orders.push({ id: oid, hasImg: !!o.img, creado: today(), cliente: o.cliente || 'Cliente', contacto: o.contacto || '', producto: o.producto || '', cant: 1, precio: +o.precio || 0, sena: 0, estado: 'pendiente', entrega: '', notas: o.notas || '', diseno: o.diseno || '', thumb: o.thumb || '' }); if (!saveList('orders', orders)) return; }
     if (add || del) { if (del && !confirm('¿Borrar este pedido online?')) return; try { await inboxCall('almix_inbox_delete', { p_secret: code, p_id: id }); } catch (er) { } toast(add ? 'Agregado a tus pedidos ✔' : 'Pedido online borrado'); d.close(); if (location.hash === '#/orders') renderOrders(); }
   };
 }
@@ -5556,6 +5830,359 @@ function editWaTpls(back) {
     $('#wtSave').onclick = () => { sync(); tp = tp.filter(t => t[0].trim() && t[1].trim()); if (!tp.length) return toast('Deja al menos un mensaje', true); store.set('waTpl', tp); toast('Mensajes guardados ✔'); back ? back() : d.close(); };
   };
   draw();
+}
+
+/* ============================== TIENDA PARA CLIENTES ============================== */
+/* Precio sin mostrar costos ni ganancia, cantidad, descuentos por cantidad o monto, carrito con tiempo,
+   pedido al buzón del taller y por mail (Gmail del dueño) y botón de contacto personalizado. */
+
+/* ---- Precio: el enlace lleva solo 3 coeficientes (por gramo, por hora y fijo) con la ganancia ya incluida ---- */
+function priceCoef() {
+  const q = Object.assign(quoteDefaults(), store.get('quote') || {}), pp = printProfile(), M = (1 + q.margin / 100) * (1 + q.tax / 100), f = 1 + q.fail / 100;
+  const r = v => Math.round(v * 1e5) / 1e5;
+  return { A: r(q.kgPrice / 1000 * f * M), B: r((pp.watts / 1000 * q.kwh + q.printer / Math.max(1, q.life) * (1 + q.maint / 100)) * f * M), C: r((q.labor / 60 * q.rate + q.post + q.pack) * M) };
+}
+const _clientPriceBase = clientPrice;
+clientPrice = function (e) {
+  const fp = CUSTOMER && CUSTOMER.fp && S.tool ? CUSTOMER.fp[S.tool.id] : 0;
+  if (CUSTOMER && CUSTOMER.k && e && !fp) { const k = CUSTOMER.k, r = CUSTOMER.r || 1; return Math.max(CUSTOMER.min || 0, Math.ceil((e.grams * k.A + e.hours * k.B + k.C) / r) * r); }
+  return _clientPriceBase(e);
+};
+
+/* ---- Descuentos ---- */
+const tiersOf = s => String(s || '').split(',').map(t => t.split(':').map(v => +String(v).replace(/[^\d.]/g, ''))).filter(t => t[0] > 0 && t[1] > 0).sort((a, b) => a[0] - b[0]);
+function discountFor(units, sub) {
+  const C = CUSTOMER || {}, tq = tiersOf(C.dq), tm = tiersOf(C.dm); let q = null, m = null;
+  for (const t of tq) if (units >= t[0]) q = t; for (const t of tm) if (sub >= t[0]) m = t;
+  const pq = q ? q[1] : 0, pm = m ? m[1] : 0, pct = Math.max(pq, pm);
+  const why = !pct ? '' : pq >= pm ? `${pq} % por llevar ${q[0]} o más unidades` : `${pm} % por compras desde ${money(m[0])}`;
+  const nq = tq.find(t => units < t[0] && t[1] > pct), nm = tm.find(t => sub < t[0] && t[1] > pct);
+  const next = nq ? `Suma ${nq[0] - units} unidad${nq[0] - units > 1 ? 'es' : ''} más y obtén ${nq[1]} % de descuento` : nm ? `Suma ${money(nm[0] - sub)} más y obtén ${nm[1]} % de descuento` : '';
+  return { pct, why, next };
+}
+function promoText() { const C = CUSTOMER || {}, a = tiersOf(C.dq).map(t => `${t[1]} % desde ${t[0]} unidades`), b = tiersOf(C.dm).map(t => `${t[1]} % desde ${money(t[0])}`); return [...a, ...b].join(' · '); }
+
+/* ---- Carrito con tiempo ---- */
+const cartMins = () => CUSTOMER && CUSTOMER.ct != null ? +CUSTOMER.ct : 60;
+function cartRaw() { return store.get('cart') || { items: [], exp: 0 }; }
+function cartGet() { const c = cartRaw(); if (c.items.length && c.exp && Date.now() > c.exp) { cartClear(true); return { items: [], exp: 0 }; } return c; }
+function cartSave(c) { if (!c.items.length) c.exp = 0; store.set('cart', c); cartBadge(); }
+function cartClear(expired) { store.set('cart', { items: [], exp: 0 }); cartBadge(); if (expired) toast('Se terminó el tiempo de tu carrito y se vació. Puedes volver a armarlo cuando quieras.', true); }
+function cartTotals(c) { const units = c.items.reduce((a, i) => a + i.qty, 0), sub = c.items.reduce((a, i) => a + i.qty * i.unit, 0), d = discountFor(units, sub), desc = Math.round(sub * d.pct) / 100; return { units, sub, pct: d.pct, why: d.why, next: d.next, desc, total: sub - desc }; }
+const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function cartBadge() {
+  const b = $('#cartFab'); if (!b) return; const c = cartRaw(), n = c.items.reduce((a, i) => a + i.qty, 0);
+  b.classList.toggle('hidden', !n); $('#cartN').textContent = n; $('#cartT').textContent = c.exp ? '⏳ ' + mmss(c.exp - Date.now()) : '';
+  const t = $('#cartTimer'); if (t) t.textContent = c.exp ? mmss(c.exp - Date.now()) : '';
+}
+async function cartAdd() {
+  if (!S.parts.length) return toast('Tu diseño todavía no está listo', true);
+  const e = estimate(), unit = clientPrice(e), qty = Math.max(1, Math.round(+$('#cQty').value || 1)), key = batchKey(S.tool);
+  let det = key ? String(S.state[key] || '').replace(/\n/g, ' ') : '';
+  if (S.tool.id === 'medallaid' && S.state.qrModo === 'ficha') det += ` · ficha ${fichaCur().token}${(store.get('fichaPub') || {})[fichaCur().token] ? '' : ' (sin publicar)'}`;
+  const imgF = S.tool.params.find(f => f.t === 'img' && (!f.if || f.if(S.state)) && S.images[S.tool.id + '.' + f.k]), id = uid();
+  if (imgF) { const im = S.state[imgF.k]; try { await IDB.set('cartimg:' + id, await resizeImage(im.toDataURL ? im.toDataURL('image/png') : imgToData(im), 1000)); } catch (er) { } }
+  const sz = new THREE.Box3().setFromObject(Viewer.group).getSize(new THREE.Vector3()), c = cartGet();
+  c.items.push({ id, tool: S.tool.id, name: S.tool.name, emo: S.tool.emo, det, qty, unit, thumb: await resizeImage(Viewer.shot(), 240), diseno: location.origin + location.pathname + '#/d/' + S.tool.id + '/' + packJSON(designState()), medidas: `${sz.x.toFixed(0)} × ${sz.y.toFixed(0)} × ${sz.z.toFixed(0)} mm`, img: !!imgF });
+  if (c.items.length === 1 && cartMins()) c.exp = Date.now() + cartMins() * 60000;
+  cartSave(c); toast('Agregado al carrito 🛒'); openCart();
+}
+function cartLines(c) { return c.items.map(i => `<div class="cartrow">${i.thumb ? `<img src="${i.thumb}" alt="">` : `<span class="cemo">${i.emo || '📦'}</span>`}<div style="flex:1;min-width:0"><b>${esc(i.name)}</b>${i.det ? `<br><small>${esc(i.det)}</small>` : ''}<br><small style="color:var(--muted)">${money(i.unit)} c/u</small></div>
+  <div class="cq"><button type="button" data-cq="${i.id}" data-d="-1">−</button><span>${i.qty}</span><button type="button" data-cq="${i.id}" data-d="1">＋</button></div><b style="min-width:84px;text-align:right">${money(i.qty * i.unit)}</b><button type="button" class="ibtn" data-cx="${i.id}" title="Quitar">✕</button></div>`).join(''); }
+function cartSummary(T) { return `<div class="cartsum"><div><span>Subtotal (${T.units} u.)</span><span>${money(T.sub)}</span></div>${T.pct ? `<div style="color:#2a9d8f"><span>Descuento: ${esc(T.why)}</span><span>− ${money(T.desc)}</span></div>` : ''}<div class="ctot"><span>Total</span><span>${money(T.total)}</span></div>${T.next ? `<p class="note" style="margin:4px 0 0">🎁 ${esc(T.next)}</p>` : ''}</div>`; }
+function openCart() {
+  const d = $('#formDlg'), c = cartGet(); $('#formTitle').textContent = '🛒 Tu carrito';
+  if (!c.items.length) { $('#formBody').innerHTML = '<p class="note">Tu carrito está vacío. Elige un producto, personalízalo y tócale “Agregar al carrito”.</p>'; }
+  else {
+    const T = cartTotals(c);
+    $('#formBody').innerHTML = `${c.exp ? `<div class="carttimer">⏳ Guardamos tu carrito y sus precios por <b id="cartTimer">${mmss(c.exp - Date.now())}</b> min</div>` : ''}${cartLines(c)}${cartSummary(T)}
+      <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn ghost" id="cKeep">← Seguir eligiendo</button><button type="button" class="btn acc" id="cGo">Finalizar pedido →</button></div>`;
+    $('#formBody').querySelectorAll('[data-cq]').forEach(b => b.onclick = () => { const k = cartGet(), it = k.items.find(x => x.id === b.dataset.cq); if (!it) return; it.qty = Math.max(1, it.qty + +b.dataset.d); cartSave(k); openCart(); });
+    $('#formBody').querySelectorAll('[data-cx]').forEach(b => b.onclick = () => { const k = cartGet(); k.items = k.items.filter(x => x.id !== b.dataset.cx); cartSave(k); openCart(); });
+    $('#cKeep').onclick = () => { d.close(); if (!S.tool) location.hash = '#/'; };
+    $('#cGo').onclick = () => checkout();
+  }
+  d.querySelector('.df').classList.add('hidden'); d.returnValue = ''; d.onclose = () => d.querySelector('.df').classList.remove('hidden'); if (!d.open) d.showModal();
+}
+function checkout() {
+  const c = cartGet(); if (!c.items.length) return openCart(); const T = cartTotals(c), saved = store.get('clienteDatos') || {};
+  $('#formTitle').textContent = 'Finalizar pedido';
+  $('#formBody').innerHTML = `<div class="two"><div class="fld"><label class="l">Tu nombre *</label><input id="kNom" value="${esc(saved.nombre || '')}"></div><div class="fld"><label class="l">Tu WhatsApp *</label><input id="kTel" inputmode="tel" value="${esc(saved.tel || '')}"></div></div>
+    <div class="fld"><label class="l">Tu mail <em>te mandamos el detalle del pedido</em></label><input id="kMail" type="email" value="${esc(saved.email || '')}"></div>
+    <div class="two"><div class="fld"><label class="l">Entrega</label><select id="kEnt"><option value="retiro">Retiro en el taller</option><option value="envio">Envío a domicilio</option></select></div><div class="fld hidden" id="kDirF"><label class="l">Dirección</label><input id="kDir" value="${esc(saved.dir || '')}"></div></div>
+    <div class="fld"><label class="l">Comentarios <em>colores, fecha que lo necesitas…</em></label><textarea id="kNot" rows="2"></textarea></div>
+    ${cartSummary(T)}<div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn ghost" id="kBack">← Volver al carrito</button><button type="button" class="btn acc" id="kOk">Confirmar pedido</button></div>`;
+  $('#kEnt').onchange = () => $('#kDirF').classList.toggle('hidden', $('#kEnt').value !== 'envio');
+  $('#kBack').onclick = () => openCart();
+  $('#kOk').onclick = async () => {
+    const info = { nombre: $('#kNom').value.trim(), tel: $('#kTel').value.trim(), email: $('#kMail').value.trim(), ent: $('#kEnt').value, dir: $('#kDir').value.trim(), notas: $('#kNot').value.trim() };
+    if (!info.nombre || !info.tel) return toast('Completa tu nombre y tu WhatsApp', true);
+    if (info.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(info.email)) return toast('Revisa tu mail', true);
+    if (info.ent === 'envio' && !info.dir) return toast('Escribe la dirección de envío', true);
+    store.set('clienteDatos', { nombre: info.nombre, tel: info.tel, email: info.email, dir: info.dir });
+    $('#kOk').disabled = true; $('#kOk').textContent = 'Enviando…';
+    try { await sendCart(info); } catch (e) { console.warn(e); toast('No se pudo enviar el pedido: ' + e.message, true); $('#kOk').disabled = false; $('#kOk').textContent = 'Confirmar pedido'; }
+  };
+}
+async function sendCart(info) {
+  const c = cartGet(), T = cartTotals(c), nro = 'P' + Date.now().toString(36).slice(-5).toUpperCase();
+  const items = []; for (const it of c.items) items.push({ tool: it.tool, producto: it.name + (it.det ? ' · ' + it.det : ''), cant: it.qty, unit: it.unit, total: it.qty * it.unit, thumb: it.thumb, diseno: it.diseno, medidas: it.medidas, img: it.img ? (await IDB.get('cartimg:' + it.id)) || null : null });
+  const base = { tipo: 'carrito', nro, cliente: info.nombre, contacto: info.tel, email: info.email, entrega: info.ent === 'envio' ? 'Envío a ' + info.dir : 'Retiro en el taller', notas: info.notas, subtotal: T.sub, pct: T.pct, motivo: T.why, descuento: T.desc, total: T.total, cur: Settings.currency, fecha: new Date().toISOString(), producto: `${items.length} producto${items.length > 1 ? 's' : ''}: ${items.map(i => i.producto).join(' / ')}`.slice(0, 300), precio: T.total, thumb: items[0]?.thumb || null };
+  let data = { ...base, items }; if (JSON.stringify(data).length > 2.6e6) { data = { ...base, items: items.map(i => ({ ...i, img: null })), notas: (info.notas ? info.notas + ' · ' : '') + 'Las imágenes eran muy pesadas: pídeselas por WhatsApp.' }; }
+  let inbox = false; if (CUSTOMER && CUSTOMER.ib) { await inboxCall('almix_inbox_send', { p_inbox: CUSTOMER.ib, p_data: data }, CUSTOMER.su, CUSTOMER.sk); inbox = true; }
+  let mailed = false; const mail = { ...base, marca: Settings.brand, wa: Settings.wa || '', items: items.map(i => ({ producto: i.producto, cant: i.cant, unit: i.unit, total: i.total, thumb: i.thumb, diseno: i.diseno })) };
+  if (CUSTOMER && CUSTOMER.gm) { try { await fetch(CUSTOMER.gm, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(mail) }); mailed = true; } catch (e) { console.warn('mail', e); } }
+  store.set('lastOrder', { ...mail, items: mail.items.map(i => ({ ...i, thumb: null })) }); cartClear(false);
+  orderDone(mail, { inbox, mailed });
+}
+function orderText(o) { return `Pedido ${o.nro} · ${o.marca}\n` + o.items.map(i => `• ${i.cant} × ${i.producto} = ${money(i.total)}`).join('\n') + `\nSubtotal: ${money(o.subtotal)}` + (o.pct ? `\nDescuento ${o.pct} %: − ${money(o.descuento)}` : '') + `\n*Total: ${money(o.total)}*\nEntrega: ${o.entrega}` + (o.notas ? `\nComentarios: ${o.notas}` : '') + `\nNombre: ${o.cliente} · ${o.contacto}${o.email ? ' · ' + o.email : ''}`; }
+function receiptHTML(o) {
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pedido ${esc(o.nro)}</title><style>body{font-family:system-ui,sans-serif;max-width:640px;margin:24px auto;padding:0 16px;color:#1d1f2b}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #eee;text-align:left}td:last-child,th:last-child{text-align:right}.t{font-size:20px;font-weight:800}</style></head><body>
+  <h2>${esc(o.marca)}</h2><p>Pedido <b>${esc(o.nro)}</b> · ${new Date(o.fecha).toLocaleString('es')}</p><p>${esc(o.cliente)} · ${esc(o.contacto)}${o.email ? ' · ' + esc(o.email) : ''}<br>${esc(o.entrega)}${o.notas ? '<br>Comentarios: ' + esc(o.notas) : ''}</p>
+  <table><tr><th>Producto</th><th>Cant.</th><th>Precio</th><th>Total</th></tr>${o.items.map(i => `<tr><td>${esc(i.producto)}</td><td>${i.cant}</td><td>${money(i.unit)}</td><td>${money(i.total)}</td></tr>`).join('')}
+  <tr><td colspan="3">Subtotal</td><td>${money(o.subtotal)}</td></tr>${o.pct ? `<tr><td colspan="3">Descuento ${o.pct} %</td><td>− ${money(o.descuento)}</td></tr>` : ''}<tr class="t"><td colspan="3">Total</td><td>${money(o.total)}</td></tr></table>
+  <p style="color:#6b7080;font-size:13px">El taller te contacta para confirmar el pedido, la seña y la fecha de entrega.</p><script>setTimeout(()=>print(),400)<\/script></body></html>`;
+}
+function orderDone(o, st) {
+  const d = $('#formDlg'), em = CUSTOMER && CUSTOMER.em; $('#formTitle').textContent = '✅ ¡Pedido enviado!';
+  const mailto = em ? `mailto:${em}?${o.email ? 'cc=' + encodeURIComponent(o.email) + '&' : ''}subject=${encodeURIComponent('Pedido ' + o.nro + ' · ' + o.cliente)}&body=${encodeURIComponent(orderText(o).replace(/\*/g, ''))}` : '';
+  $('#formBody').innerHTML = `<p style="font-size:16px">Gracias, <b>${esc(o.cliente)}</b>. Tu pedido <b>${esc(o.nro)}</b> por <b>${money(o.total)}</b> ${st.inbox ? `ya le llegó a ${esc(o.marca)}` : 'está listo para enviar'}.</p>
+    ${st.mailed ? `<p class="note">📧 ${o.email ? `Te mandamos el detalle a <b>${esc(o.email)}</b> (revisa también la carpeta de spam).` : 'El taller recibió el detalle por mail.'}</p>` : ''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${Settings.wa ? `<a class="btn acc" target="_blank" href="https://wa.me/${Settings.wa}?text=${encodeURIComponent('¡Hola! ' + orderText(o))}">💬 Avisar por WhatsApp</a>` : ''}${!st.mailed && mailto ? `<a class="btn ghost" href="${mailto}">📧 Enviar por mail</a>` : ''}<button type="button" class="btn ghost" id="oRec">🧾 Ver comprobante</button><button type="button" class="btn ghost" id="oEnd">Listo</button></div>
+    <p class="note" style="margin-top:10px">El taller te contacta para confirmar los detalles, la seña y la fecha de entrega.</p>`;
+  $('#oRec').onclick = () => { const w = window.open(URL.createObjectURL(new Blob([receiptHTML(o)], { type: 'text/html' })), '_blank'); if (!w) toast('Permite las ventanas emergentes para ver el comprobante', true); };
+  $('#oEnd').onclick = () => { d.close(); location.hash = '#/'; };
+  d.querySelector('.df').classList.add('hidden'); if (!d.open) d.showModal();
+}
+
+/* ---- Botón de contacto ---- */
+const CONTACT_CH = [['whatsapp', 'WhatsApp'], ['instagram', 'Instagram'], ['email', 'Mail'], ['telefono', 'Llamada'], ['link', 'Otro enlace']];
+function contactHref(cb) {
+  const to = String(cb.to || '').trim(), msg = cb.msg || '';
+  if (cb.ch === 'instagram') return 'https://instagram.com/' + to.replace(/^@/, '').replace(/.*instagram\.com\//, '');
+  if (cb.ch === 'email') return `mailto:${to}${msg ? '?subject=' + encodeURIComponent(msg) : ''}`;
+  if (cb.ch === 'telefono') return 'tel:+' + to.replace(/\D/g, '');
+  if (cb.ch === 'link') return /^https?:\/\//.test(to) ? to : 'https://' + to;
+  return `https://wa.me/${to.replace(/\D/g, '')}${msg ? '?text=' + encodeURIComponent(msg) : ''}`;
+}
+function contactBtnHTML(cb, side = 'left') {
+  if (!cb || !cb.on || !cb.to) return ''; const ico = { whatsapp: '💬', instagram: '📸', email: '📧', telefono: '📞', link: '🔗' }[cb.ch] || '💬';
+  return `<a href="${esc(contactHref(cb))}" target="_blank" rel="noopener" style="position:fixed;${side}:16px;bottom:16px;z-index:60;background:${esc(cb.col || '#25d366')};color:#fff;border-radius:99px;padding:13px 18px;font:800 15px system-ui,sans-serif;text-decoration:none;box-shadow:0 8px 24px rgba(0,0,0,.22)">${ico} ${esc(cb.t || 'Contactame')}</a>`;
+}
+async function editContactBtn() {
+  const cb = store.get('contactBtn') || { on: 'si', t: '¿Dudas? Escribime', ch: 'whatsapp', to: Settings.wa || '', msg: `¡Hola ${Settings.brand}! Tengo una consulta`, col: '#25d366' };
+  const r = await formDialog('Botón de contacto', [
+    { k: 'on', label: 'Mostrar el botón en el enlace para clientes y en la tienda', t: 'sel', opts: [['si', 'Sí'], ['no', 'No']], v: cb.on === false ? 'no' : cb.on === true ? 'si' : cb.on },
+    { k: 't', label: 'Texto del botón', v: cb.t }, { k: 'ch', label: 'Abre', t: 'sel', opts: CONTACT_CH, v: cb.ch, half: true }, { k: 'to', label: 'Número, usuario, mail o enlace', v: cb.to, half: true },
+    { k: 'msg', label: 'Mensaje inicial (WhatsApp) o asunto (mail)', v: cb.msg }, { k: 'col', label: 'Color', t: 'color', v: cb.col },
+  ]); if (!r) return; r.on = r.on === 'si'; store.set('contactBtn', r); toast('Botón de contacto guardado ✔ Vuelve a crear tu enlace para clientes para que lo incluya.');
+}
+const _catalogHTMLc = catalogHTML;
+catalogHTML = function (list) { const h = _catalogHTMLc(list), b = contactBtnHTML(store.get('contactBtn'), 'left'), i = h.lastIndexOf('</body>'); return b && i > 0 ? h.slice(0, i) + b + h.slice(i) : h; };
+
+/* ---- Mails por Gmail (Google Apps Script del dueño: gratis, sale de su propio Gmail) ---- */
+const GMAIL_SCRIPT = `// El taller de Almix · mails de pedidos desde tu Gmail
+// Pega este código en script.google.com, guarda y publícalo como "Aplicación web"
+// (Ejecutar como: Yo · Quién tiene acceso: Cualquier usuario).
+const MAX_POR_HORA = 40;
+function doPost(e) {
+  try {
+    const d = JSON.parse(e.postData.contents || '{}'), yo = Session.getEffectiveUser().getEmail();
+    const cache = CacheService.getScriptCache(), n = Number(cache.get('n') || 0);
+    if (n >= MAX_POR_HORA) return res({ ok: false, error: 'limite' });
+    cache.put('n', String(n + 1), 3600);
+    if (d.tipo === 'prueba') { GmailApp.sendEmail(yo, 'Prueba de mails · ' + limpio(d.marca), 'Funciona: los pedidos de tu enlace para clientes te van a llegar a este mail.'); return res({ ok: true }); }
+    const imgs = {}, html = armar(d, imgs), txt = texto(d);
+    GmailApp.sendEmail(yo, 'Nuevo pedido ' + limpio(d.nro) + ' · ' + limpio(d.cliente), txt, { htmlBody: html, inlineImages: imgs, name: limpio(d.marca), replyTo: valido(d.email) ? d.email : yo });
+    if (valido(d.email)) GmailApp.sendEmail(d.email, 'Tu pedido ' + limpio(d.nro) + ' en ' + limpio(d.marca), txt, { htmlBody: html, inlineImages: imgs, name: limpio(d.marca), replyTo: yo });
+    return res({ ok: true });
+  } catch (err) { return res({ ok: false, error: String(err) }); }
+}
+function res(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function limpio(s) { return String(s == null ? '' : s).replace(/[\\r\\n]+/g, ' ').slice(0, 300); }
+function h(s) { return limpio(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function valido(m) { return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(m || '')); }
+function plata(d, x) { return h(d.cur || '$') + ' ' + Number(x || 0).toFixed(2).replace('.', ','); }
+function texto(d) {
+  const l = ['Pedido ' + limpio(d.nro) + ' · ' + limpio(d.marca), ''];
+  (d.items || []).slice(0, 50).forEach(function (i) { l.push(Number(i.cant) + ' x ' + limpio(i.producto) + ' = ' + plata(d, i.total)); });
+  l.push('', 'Subtotal: ' + plata(d, d.subtotal)); if (Number(d.pct)) l.push('Descuento ' + Number(d.pct) + ' %: - ' + plata(d, d.descuento));
+  l.push('TOTAL: ' + plata(d, d.total), '', 'Cliente: ' + limpio(d.cliente) + ' · ' + limpio(d.contacto) + ' · ' + limpio(d.email), 'Entrega: ' + limpio(d.entrega));
+  if (d.notas) l.push('Comentarios: ' + limpio(d.notas));
+  return l.join('\\n');
+}
+function armar(d, imgs) {
+  let filas = '';
+  (d.items || []).slice(0, 50).forEach(function (i, k) {
+    let img = '';
+    const m = /^data:(image\\/(?:jpeg|png));base64,(.+)$/.exec(String(i.thumb || ''));
+    if (m && k < 12) { imgs['i' + k] = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], 'i' + k); img = '<img src="cid:i' + k + '" width="64" height="64" style="border-radius:8px;object-fit:cover">'; }
+    filas += '<tr><td style="padding:6px">' + img + '</td><td style="padding:6px">' + h(i.producto) + '</td><td style="padding:6px;text-align:center">' + Number(i.cant) + '</td><td style="padding:6px;text-align:right">' + plata(d, i.total) + '</td></tr>';
+  });
+  return '<div style="font-family:Arial,sans-serif;max-width:620px;color:#1d1f2b"><h2>' + h(d.marca) + '</h2><p>Pedido <b>' + h(d.nro) + '</b></p>' +
+    '<table style="width:100%;border-collapse:collapse">' + filas + '</table>' +
+    '<p style="text-align:right">Subtotal: ' + plata(d, d.subtotal) + (Number(d.pct) ? '<br>Descuento ' + Number(d.pct) + ' %: - ' + plata(d, d.descuento) : '') + '<br><b style="font-size:20px">Total: ' + plata(d, d.total) + '</b></p>' +
+    '<p>Cliente: <b>' + h(d.cliente) + '</b> · ' + h(d.contacto) + ' · ' + h(d.email) + '<br>Entrega: ' + h(d.entrega) + (d.notas ? '<br>Comentarios: ' + h(d.notas) : '') + '</p>' +
+    '<p style="color:#6b7080;font-size:13px">El taller te contacta para confirmar el pedido, la seña y la fecha de entrega.</p></div>';
+}`;
+function openGmailSetup() {
+  const d = $('#formDlg'); $('#formTitle').textContent = '📧 Mails de pedidos por Gmail';
+  $('#formBody').innerHTML = `<p>Cuando un cliente confirma un pedido desde tu enlace, te llega un mail <b>a ti y a él</b> con el detalle y los precios. Sale desde <b>tu Gmail</b>, gratis (hasta 100 mails por día).</p>
+    <ol style="padding-left:18px;line-height:1.7;margin:0"><li>Entra a <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a> con tu cuenta de Gmail (se abre un proyecto nuevo).</li>
+    <li>Borra lo que haya y pega este código: <button type="button" class="btn ghost sm" id="gsCopy">📋 Copiar código</button></li>
+    <li>Toca <b>Implementar → Nueva implementación</b>, elige <b>Aplicación web</b>, en “Ejecutar como” deja <b>Yo</b> y en “Quién tiene acceso” elige <b>Cualquier usuario</b>.</li>
+    <li>Toca <b>Implementar</b>, dale permiso con tu cuenta y copia la <b>URL de la aplicación web</b> (termina en <code>/exec</code>).</li><li>Pégala acá abajo, toca <b>Probar</b> y revisa tu mail.</li></ol>
+    <textarea readonly rows="5" style="width:100%;font-size:11px;margin-top:6px">${esc(GMAIL_SCRIPT)}</textarea>
+    <div class="fld"><label class="l">URL de la aplicación web</label><input id="gsUrl" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(store.get('gmailUrl') || '')}"></div>
+    <div class="fld"><label class="l">Tu mail <em>por si falla el envío automático</em></label><input id="gsMail" type="email" value="${esc(store.get('ownerMail') || '')}"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between"><button type="button" class="btn ghost" id="gsTest">📨 Probar</button><button type="button" class="btn acc" id="gsSave">Guardar</button></div>
+    <p class="note">Después de guardar, vuelve a crear tu enlace para clientes para que lo incluya.</p>`;
+  $('#gsCopy').onclick = () => navigator.clipboard.writeText(GMAIL_SCRIPT).then(() => toast('Código copiado ✔'), () => toast('Selecciona el código del cuadro y cópialo', true));
+  const url = () => $('#gsUrl').value.trim();
+  $('#gsTest').onclick = async () => { if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url())) return toast('La URL tiene que ser la de la aplicación web y terminar en /exec', true); try { await fetch(url(), { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ tipo: 'prueba', marca: Settings.brand }) }); toast('Enviado: revisa tu Gmail en un minuto ✔'); } catch (e) { toast('No se pudo conectar: ' + e.message, true); } };
+  $('#gsSave').onclick = () => { const u = url(); if (u && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)) return toast('La URL tiene que terminar en /exec', true); store.set('gmailUrl', u); store.set('ownerMail', $('#gsMail').value.trim()); toast('Guardado ✔'); d.close(); };
+  d.querySelector('.df').classList.add('hidden'); d.returnValue = ''; d.onclose = () => d.querySelector('.df').classList.remove('hidden'); if (!d.open) d.showModal();
+}
+$('#bClientLink').closest('.fld').insertAdjacentHTML('afterend', `<div class="fld"><label class="l">Pedidos por mail y contacto</label><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost sm" id="bGmail">📧 Mails por Gmail</button><button type="button" class="btn ghost sm" id="bContact">🟢 Botón de contacto</button></div></div>`);
+$('#bGmail').addEventListener('click', openGmailSetup); $('#bContact').addEventListener('click', editContactBtn);
+
+/* ---- Interfaz del cliente ---- */
+if (CUSTOMER) {
+  document.body.insertAdjacentHTML('beforeend', `<button type="button" id="cartFab" class="hidden">🛒 <b id="cartN">0</b> <span id="cartT"></span></button>${contactBtnHTML(CUSTOMER.cb, 'left')}`);
+  $('#cartFab').onclick = openCart; cartGet(); cartBadge(); setInterval(() => { const c = cartRaw(); if (c.items.length && c.exp && Date.now() > c.exp) { cartClear(true); if ($('#formDlg').open && $('#formTitle').textContent.includes('carrito')) openCart(); } else cartBadge(); }, 1000);
+  $('#btnOrder').classList.add('hidden');
+  $('#btnOrder').insertAdjacentHTML('afterend', `<span class="qtyw">Cantidad <input type="number" id="cQty" min="1" value="1"></span><button class="btn acc" id="btnCartAdd">🛒 Agregar al carrito</button>`);
+  $('#btnCartAdd').onclick = () => cartAdd(); $('#cQty').oninput = () => updateEstimate();
+  const promo = promoText(); if (promo) $('.hero p').insertAdjacentHTML('afterend', `<div class="promo-cl">🎁 Descuentos: ${esc(promo)}</div>`);
+  if (CUSTOMER.kit) $('.hero p').insertAdjacentHTML('afterend', '<a class="btn acc" href="#/kit" style="margin-top:10px;display:inline-block">🎒 Arma tu kit escolar</a>');
+  $('.hero p').textContent = `Elige un producto, personalízalo y mira el precio al instante. Súmalo al carrito y te lo preparamos en ${Settings.brand}.`;
+}
+const _updEstC = updateEstimate;
+updateEstimate = function () {
+  _updEstC(); if (!CUSTOMER) return; const e = estimate(), el = $('#estPill'); if (!e) return;
+  const unit = clientPrice(e), q = Math.max(1, Math.round(+($('#cQty')?.value) || 1)), inCart = cartRaw().items.reduce((a, i) => a + i.qty, 0), sub = unit * q, d = discountFor(q + inCart, sub + cartRaw().items.reduce((a, i) => a + i.qty * i.unit, 0));
+  el.innerHTML = `💲 <b>${money(unit)}</b> c/u${q > 1 ? ` · ${q} u. = <b>${money(sub)}</b>` : ''}${d.pct ? ` · <span style="color:#2a9d8f">−${d.pct} % en el carrito</span>` : ''}`;
+  el.title = (d.next || 'Precio por unidad.') + ' El precio final se confirma al hacer el pedido.';
+};
+
+/* ============================== FICHA ONLINE DE LA MEDALLA DE IDENTIFICACIÓN ============================== */
+/* La ficha se guarda en Supabase con un token (va en el QR) y una clave que queda en este navegador para poder editarla. */
+function fichaContacts(s) {
+  return String(s || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/(\+?[\d][\d\s().-]{6,})\s*$/); return m ? { n: l.slice(0, m.index).replace(/[:\-–]\s*$/, '').trim(), t: m[1].replace(/\D/g, '') } : { n: l, t: '' }; });
+}
+async function fichaData(st) {
+  let foto = null; const img = st.fFoto; if (img) { try { foto = await resizeImage(img.toDataURL ? img.toDataURL('image/jpeg', 0.85) : imgToData(img), 220); } catch (e) { } }
+  return { n: st.fNombre || st.nombre || '', notas: st.fNotas || '', c: fichaContacts(st.fContactos).slice(0, 5), dir: st.fDir || '', med: st.fMed || '', foto, marca: Settings.brand, v: 1 };
+}
+async function fichaInbox() { if (CUSTOMER) { if (!CUSTOMER.ib) throw new Error('Este enlace no permite publicar fichas: pide uno nuevo al taller'); return CUSTOMER.ib; } return sha32(ensureSyncCode()); }
+async function fichaPublish() {
+  const c = fichaCur(), data = await fichaData(S.state); if (!data.c.some(x => x.t)) throw new Error('Carga al menos un familiar con teléfono');
+  await inboxCall('almix_ficha_put', { p_inbox: await fichaInbox(), p_token: c.token, p_key: c.key, p_data: data }, CUSTOMER?.su, CUSTOMER?.sk);
+  const pub = store.get('fichaPub') || {}; pub[c.token] = JSON.stringify({ ...data, foto: !!data.foto }); store.set('fichaPub', pub);
+}
+async function fichaStatus() {
+  const el = $('#fichaSt'); if (!el || !S.tool || S.tool.id !== 'medallaid') return; const c = fichaCur(), pub = (store.get('fichaPub') || {})[c.token];
+  if (!pub) { el.innerHTML = '<b style="color:#e63946">Ficha sin publicar.</b>'; return; }
+  const d = await fichaData(S.state); el.innerHTML = pub === JSON.stringify({ ...d, foto: !!d.foto }) ? '<b style="color:#2a9d8f">✔ Ficha publicada y al día.</b>' : '<b style="color:#e9a23b">Hay cambios sin publicar.</b>';
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-ficha]'); if (!b) return; e.preventDefault(); const a = b.dataset.ficha;
+  if (a === 'ver') { window.open(fichaURL(fichaCur().token), '_blank'); return; }
+  if (a === 'nueva') { if (!confirm('¿Empezar una ficha nueva? La anterior sigue funcionando con su medalla ya impresa.')) return; store.set('fichaCur', null); fichaCur(); rebuild(true); setTimeout(fichaStatus, 600); toast('Ficha nueva creada: el QR cambió'); return; }
+  if (a === 'pub') { b.disabled = true; try { await fichaPublish(); toast('Ficha publicada ✔'); } catch (er) { toast(er.message, true); } finally { b.disabled = false; fichaStatus(); } }
+});
+const _rebuildFicha = rebuild; rebuild = function (now) { _rebuildFicha(now); if (S.tool && S.tool.id === 'medallaid') setTimeout(fichaStatus, 700); };
+
+/* ---- Página pública que se abre al escanear ---- */
+async function renderFicha(token) {
+  document.body.classList.add('trkview'); const el = $('#ficha');
+  el.innerHTML = '<div class="box" style="max-width:560px;margin:30px auto;text-align:center"><p class="note">Cargando…</p></div>';
+  let r = null; try { r = await inboxCall('almix_ficha_get', { p_token: token }); } catch (e) { }
+  if (!r || !r.data) { el.innerHTML = '<div class="box" style="max-width:560px;margin:30px auto;text-align:center"><h2>Ficha no encontrada</h2><p class="note">Esta ficha todavía no se publicó o fue dada de baja.</p></div>'; return; }
+  const d = r.data, first = (d.c || []).find(c => c.t), nombre = esc(d.n || 'esta persona');
+  const waMsg = loc => `Hola, encontré a ${d.n || 'tu familiar'}${loc ? '. Estamos acá: ' + loc : '.'} Te escribo desde su medalla.`;
+  el.innerHTML = `<div style="max-width:560px;margin:18px auto;padding:0 12px">
+    <div class="box" style="text-align:center;border:3px solid #e63946">
+      ${d.foto ? `<img src="${d.foto}" alt="" style="width:120px;height:120px;object-fit:cover;border-radius:50%;margin:4px auto 8px;display:block">` : ''}
+      <p style="margin:0;font-size:15px;color:var(--muted)">Hola, me llamo</p><h1 style="margin:2px 0 10px;font-size:32px">${nombre}</h1>
+      ${d.notas ? `<p style="font-size:18px;line-height:1.5;margin:0 0 6px">${esc(d.notas)}</p>` : ''}
+    </div>
+    ${first ? `<button type="button" class="btn acc" id="fLoc" style="width:100%;font-size:18px;padding:16px;margin:12px 0 4px;background:#25d366;border-color:#25d366">📍 Avisar a la familia con mi ubicación</button><p class="note" style="text-align:center;margin:0 0 10px">Se abre WhatsApp con un mensaje y el lugar donde estamos.</p>` : ''}
+    <div class="box"><h3 style="margin-top:0">Por favor, avisá a mi familia</h3>${(d.c || []).map(c => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:10px 0"><b style="flex:1;min-width:140px;font-size:16px">${esc(c.n || 'Familiar')}</b>${c.t ? `<a class="btn acc sm" href="tel:+${c.t}">📞 Llamar</a><a class="btn ghost sm" target="_blank" href="https://wa.me/${c.t}?text=${encodeURIComponent(waMsg(''))}">💬 WhatsApp</a>` : ''}</div>`).join('')}</div>
+    ${d.dir ? `<div class="box"><h3 style="margin-top:0">🏠 Vivo en</h3><p style="font-size:16px;margin:0">${esc(d.dir)}</p></div>` : ''}
+    ${d.med ? `<div class="box"><h3 style="margin-top:0">🩺 Salud</h3><p style="font-size:16px;margin:0;white-space:pre-line">${esc(d.med)}</p></div>` : ''}
+    <p class="note" style="text-align:center">Si la persona está en peligro, llamá al 911. · Ficha creada con ${esc(d.marca || 'El taller de Almix')}</p></div>`;
+  if (first) $('#fLoc').onclick = () => {
+    const go = loc => { location.href = `https://wa.me/${first.t}?text=${encodeURIComponent(waMsg(loc))}`; };
+    if (!navigator.geolocation) return go('');
+    $('#fLoc').textContent = 'Buscando la ubicación…';
+    navigator.geolocation.getCurrentPosition(pos => go(`https://maps.google.com/?q=${pos.coords.latitude.toFixed(6)},${pos.coords.longitude.toFixed(6)}`), () => go(''), { enableHighAccuracy: true, timeout: 9000 });
+  };
+}
+
+/* ============================== KIT ESCOLAR ============================== */
+/* Un solo formulario (nombre, letra, colores, ícono) arma todas las piezas del kit con el mismo estilo. */
+tool({ id: 'kitescolar', name: 'Kit escolar completo', cat: 'texto', emo: '🎒', grad: ['#ffecd2', '#fcb69f'], tags: ['Nuevo', 'Multicolor'], desc: 'Arma en un paso etiquetas, banderitas para lápices, regla, llavero, señalador y sello con el mismo nombre, letra y colores. Con precio total y descarga de todo junto.', link: 'kit' });
+const KIT_ITEMS = [
+  ['etiqueta', '🏷️ Etiquetas para cuadernos y loncheras', 6, s => ({ texto: s.nombre + (s.curso ? '\n' + s.curso : ''), font: s.font, adorno: s.icono, c1: s.bg, c2: s.fg })],
+  ['lapiz', '✏️ Banderitas para lápices', 6, s => ({ texto: s.nombre, font: s.font, adorno: 'ninguno', c1: s.bg, c2: s.fg })],
+  ['regla', '📏 Regla de 15 cm', 1, s => ({ texto: s.nombre, font: s.font, adorno: s.icono, largo: '15', c1: s.bg, c2: s.fg })],
+  ['llavero', '🔑 Llavero para la mochila', 1, s => ({ fuente: 'texto', texto: s.nombre, font: s.font, adorno: s.icono, adPos: 'izquierda', c1: s.fg, c2: s.bg })],
+  ['senalador', '🔖 Señalador', 1, s => ({ texto: s.nombre, font: s.font, adorno: s.icono, c1: s.bg, c2: s.fg })],
+  ['sello', '🖍️ Sello con el nombre', 0, s => ({ fuente: 'texto', texto: s.nombre, font: s.font, adorno: 'ninguno', c1: s.bg, c2: '#ffffff' })],
+];
+function kitState() { return Object.assign({ nombre: 'Valentina', curso: '3° B', font: 'Fredoka', icono: 'estrella', bg: '#3a86ff', fg: '#ffffff', qty: Object.fromEntries(KIT_ITEMS.map(i => [i[0], i[2]])) }, store.get('kit') || {}); }
+function kitItemState(id, s) { const it = KIT_ITEMS.find(i => i[0] === id), t = TOOLS.find(x => x.id === id); return Object.assign(defaults(t), it[3](s)); }
+/* Precio de una pieza ya construida, con la misma fórmula del visor */
+function priceForParts(t, parts) {
+  const sv = [S.tool, S.parts, S.slots]; S.tool = t; S.parts = parts; S.slots = slotsFor(parts);
+  try { const e = estimate(); return CUSTOMER ? clientPrice(e) : Math.ceil(e.price); } finally { [S.tool, S.parts, S.slots] = sv; }
+}
+let kitCalc = null, kitTimer = 0;
+async function kitCompute() {
+  const s = kitState(), out = [], my = kitCalc = {};
+  for (const it of KIT_ITEMS) {
+    const q = +s.qty[it[0]] || 0; if (!q) continue; const t = TOOLS.find(x => x.id === it[0]); if (!t) continue;
+    const st = kitItemState(it[0], s); let unit = 0;
+    try { await ensureFont(s.font); const parts = await buildFor(t, st); unit = priceForParts(t, parts); } catch (e) { console.warn('kit', it[0], e); }
+    if (kitCalc !== my) return null; out.push({ id: it[0], label: it[1], q, unit, st, t });
+  }
+  return out;
+}
+function renderKit() {
+  const s = kitState(), el = $('#kit');
+  el.innerHTML = `<div class="hero"><div><h1>🎒 Kit escolar</h1><p>Escribe el nombre una vez y elige letra, colores e ícono: armamos todas las piezas iguales. Elige cuántas quieres de cada una.</p></div>${CUSTOMER ? '<a class="btn ghost" href="#/">← Volver</a>' : ''}</div>
+    <div class="kitgrid"><div class="box">
+      <div class="two"><div class="fld"><label class="l">Nombre</label><input id="kn" value="${esc(s.nombre)}"></div><div class="fld"><label class="l">Curso o grado <em>opcional, va en las etiquetas</em></label><input id="kc" value="${esc(s.curso)}"></div></div>
+      <div class="two"><div class="fld"><label class="l">Tipografía</label><select id="kf">${FONTS.filter(f => !/Stencil|Arial|Georgia/.test(f[0])).map(f => `<option${f[0] === s.font ? ' selected' : ''}>${f[0]}</option>`).join('')}</select></div><div class="fld"><label class="l">Ícono</label><select id="ki">${ORN_OPTS.filter(o => o[0] !== 'imagen').map(o => `<option value="${o[0]}"${o[0] === s.icono ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></div></div>
+      <div class="two"><div class="fld"><label class="l">Color de fondo</label><input type="color" id="kbg" value="${s.bg}"></div><div class="fld"><label class="l">Color de las letras</label><input type="color" id="kfg" value="${s.fg}"></div></div>
+      <div class="hdr">Qué lleva el kit</div>
+      ${KIT_ITEMS.map(i => `<div class="kitrow"><span style="flex:1">${i[1]}</span><input type="number" min="0" max="50" data-kq="${i[0]}" value="${+s.qty[i[0]] || 0}"><button type="button" class="ibtn" data-kv="${i[0]}" title="Ver y retocar esta pieza">👁</button><b data-kp="${i[0]}" style="min-width:92px;text-align:right">…</b></div>`).join('')}
+    </div><div class="box" id="kitSum"><p class="note">Calculando precios…</p></div></div>`;
+  const save = () => { const st = kitState(); st.nombre = $('#kn').value; st.curso = $('#kc').value; st.font = $('#kf').value; st.icono = $('#ki').value; st.bg = $('#kbg').value; st.fg = $('#kfg').value; el.querySelectorAll('[data-kq]').forEach(i => st.qty[i.dataset.kq] = Math.max(0, Math.round(+i.value || 0))); store.set('kit', st); clearTimeout(kitTimer); kitTimer = setTimeout(kitRefresh, 600); };
+  el.querySelectorAll('input,select').forEach(i => i.addEventListener('input', save));
+  el.querySelectorAll('[data-kv]').forEach(b => b.onclick = () => window.open(location.origin + location.pathname + location.search + '#/d/' + b.dataset.kv + '/' + packJSON(kitItemState(b.dataset.kv, kitState())), '_blank'));
+  kitRefresh();
+}
+async function kitRefresh() {
+  const sum = $('#kitSum'); if (!sum) return; sum.innerHTML = '<p class="note">Calculando precios…</p>';
+  const list = await kitCompute(); if (!list || !$('#kitSum')) return;
+  document.querySelectorAll('[data-kp]').forEach(b => { const r = list.find(x => x.id === b.dataset.kp); b.textContent = r ? `${r.q} × ${money(r.unit)}` : '—'; });
+  const units = list.reduce((a, r) => a + r.q, 0), sub = list.reduce((a, r) => a + r.q * r.unit, 0), d = CUSTOMER ? discountFor(units + cartRaw().items.reduce((a, i) => a + i.qty, 0), sub) : { pct: 0 };
+  $('#kitSum').innerHTML = `<h3 style="margin-top:0">Total del kit</h3><div class="cartsum"><div><span>${units} piezas</span><span>${money(sub)}</span></div>${d.pct ? `<div style="color:#2a9d8f"><span>${esc(d.why)}</span><span>− ${money(sub * d.pct / 100)}</span></div>` : ''}<div class="ctot"><span>Total</span><span>${money(sub * (1 - d.pct / 100))}</span></div>${d.next ? `<p class="note">🎁 ${esc(d.next)}</p>` : ''}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${CUSTOMER ? '<button type="button" class="btn acc" id="kAdd">🛒 Agregar el kit al carrito</button>' : '<button type="button" class="btn acc" id="kZip">⬇ Descargar kit (3MF)</button><button type="button" class="btn ghost" id="kOrd">📋 Crear pedido</button>'}</div>
+    <p class="note">Toca 👁 para ver o retocar una pieza por separado.${CUSTOMER ? '' : ' El ZIP trae un 3MF por pieza con sus colores y la configuración recomendada; imprime la cantidad indicada en el nombre.'}</p>`;
+  const s = kitState();
+  if (CUSTOMER) $('#kAdd').onclick = () => { const c = cartGet(); for (const r of list) c.items.push({ id: uid(), tool: r.id, name: r.t.name, emo: r.t.emo, det: s.nombre + ' (kit escolar)', qty: r.q, unit: r.unit, thumb: null, diseno: location.origin + location.pathname + '#/d/' + r.id + '/' + packJSON(r.st), medidas: '', img: false }); if (c.items.length === list.length && cartMins()) c.exp = Date.now() + cartMins() * 60000; cartSave(c); toast('Kit agregado al carrito 🛒'); openCart(); };
+  else {
+    $('#kZip').onclick = async () => {
+      const files = {}; $('#busy').classList.remove('hidden');
+      try { for (const r of list) { $('#busy div').lastChild.textContent = 'Generando ' + r.t.name + '…'; await nextFrame(); const parts = await buildFor(r.t, r.st), cfg = printCfg(r.id, r.st); files[`${slug(s.nombre)}_${r.id}_x${r.q}.3mf`] = threeMF(parts, slotsFor(parts), `${r.t.name} · ${s.nombre}`, cfg); }
+        download(new Blob([zipSync(files, { level: 6 })], { type: 'application/zip' }), `kit_escolar_${slug(s.nombre)}.zip`); toast('Kit listo ✔'); }
+      catch (e) { toast('No se pudo generar el kit: ' + e.message, true); } finally { $('#busy div').lastChild.textContent = 'Generando…'; $('#busy').classList.add('hidden'); }
+    };
+    $('#kOrd').onclick = () => { const o = store.get('orders') || []; o.push({ id: uid(), creado: today(), cliente: '', contacto: '', producto: `Kit escolar · ${s.nombre}: ` + list.map(r => `${r.q} ${r.t.name.toLowerCase()}`).join(', '), cant: 1, precio: Math.round(sub), sena: 0, estado: 'pendiente', entrega: '', notas: '' }); if (saveList('orders', o)) { toast('Pedido creado: completa el cliente en Pedidos ✔'); location.hash = '#/orders'; } };
+  }
 }
 /* ============================== INICIO ============================== */
 for (const t of TOOLS) { const v = I18N_TOOLS[t.id]; if (v) { I18N_DICT[t.name] = [v[0], v[2]]; I18N_DICT[t.desc] = [v[1], v[3]]; } }

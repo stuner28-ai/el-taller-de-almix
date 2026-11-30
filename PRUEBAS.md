@@ -55,3 +55,20 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Stencil de 0.8 mm: se despega entero de la cama, los puentes aguantan y la pintura no se corre.
 - [ ] Tarjeta de presentación con capa 0.12: los datos chicos se leen y el QR se escanea impreso.
 - [ ] Pin con traba de alfiler: la traba entra en el rebaje y queda firme pegada.
+
+## Tienda para clientes
+- [ ] Crear el enlace para clientes con descuentos y abrirlo en el celular: se ve solo el precio final (sin costos).
+- [ ] Carrito: agregar varios productos, ver el descuento por cantidad o monto y el reloj del carrito; dejarlo vencer y ver que se vacía.
+- [ ] Finalizar pedido: llega a 📥 Pedidos online con todos los productos y “Agregar a pedidos” crea un pedido por producto.
+- [ ] Mails por Gmail: configurar el script, tocar Probar y hacer un pedido con tu mail: llegan los dos mails (a ti y al cliente) con precios.
+- [ ] Botón de contacto: aparece en el enlace para clientes y en la tienda descargada y abre el canal elegido.
+- [ ] Kit escolar desde el enlace para clientes: el total y el descuento son correctos y el kit entra al carrito.
+- [ ] Kit escolar (dueño): el ZIP trae un 3MF por pieza y se imprimen bien.
+
+## Más herramientas nuevas
+- [ ] Servilletero en una pieza: se imprime parado sin soportes y entran las servilletas.
+- [ ] Centro de mesa: la velita LED entra en el hueco y el cartel queda firme (probar también “Cartel aparte”).
+- [ ] Regla: las marcas coinciden con una regla real (medir 10 cm).
+- [ ] Banderita: entra justa en un lápiz común.
+- [ ] Medalla de identificación: publicar la ficha, imprimir, escanear con otro celular y probar “Avisar a la familia con mi ubicación”.
+- [ ] Posavasos con tu imagen: el logo sale nítido.

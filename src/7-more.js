@@ -22,9 +22,10 @@ let CUSTOMER = null;
   const c = new URLSearchParams(location.search).get('c'); if (!c) return;
   try { CUSTOMER = unpackJSON(c); } catch (e) { return; }
   Object.assign(Settings, { brand: CUSTOMER.b || Settings.brand, wa: CUSTOMER.wa || '', ig: CUSTOMER.ig || '', printer: CUSTOMER.pr || Settings.printer, density: CUSTOMER.d || Settings.density, currency: CUSTOMER.cur || Settings.currency });
-  if (CUSTOMER.q) store.set('quote', CUSTOMER.q); if (CUSTOMER.pp) store.set('printProf', { [Settings.printer]: CUSTOMER.pp });
+  /* En modo cliente los costos y el perfil de impresora se leen del enlace, sin pisar los datos guardados del dueño en este navegador */
+  const _sget = store.get; store.get = k => k === 'quote' && CUSTOMER.q ? CUSTOMER.q : k === 'printProf' && CUSTOMER.pp ? { [Settings.printer]: CUSTOMER.pp } : _sget(k);
   document.body.classList.add('cliente');
-  $('.hero h1').textContent = 'Diseña tu producto personalizado'; $('.hero p').textContent = `Elige un producto, personalízalo y mira el precio al instante. Cuando te guste, pídelo a ${Settings.brand} por WhatsApp.`;
+  $('.hero h1').textContent = 'Diseña tu producto personalizado'; $('.hero p').textContent = `Elige un producto, personalízalo y mira el precio al instante. Cuando te guste, súmalo al carrito.`;
 })();
 const customerTools = () => TOOLS.filter(t => !t.link && (!CUSTOMER.t || CUSTOMER.t.includes(t.id)));
 function clientPrice(e) { const fp = CUSTOMER && CUSTOMER.fp && S.tool ? CUSTOMER.fp[S.tool.id] : 0; if (fp) return fp; if (!e) return 0; const r = CUSTOMER.r || 1; return Math.max(CUSTOMER.min || 0, Math.ceil(e.price / r) * r); }
@@ -48,6 +49,9 @@ $('#bClientLink').addEventListener('click', async () => {
   $('#formBody').innerHTML = `<p class="note">Tus clientes eligen y personalizan estos productos, ven el precio y te lo piden por WhatsApp. No ven tus costos ni las funciones del taller.</p>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;max-height:38vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px">${TOOLS.filter(t => !t.link).map(t => `<label class="chk" style="font-weight:600"><input type="checkbox" value="${t.id}"${sel.includes(t.id) ? ' checked' : ''}> ${t.emo} ${t.name}</label>`).join('')}</div>
     <div class="two" style="margin-top:8px"><div class="fld"><label class="l">Redondear precios a</label><select name="r">${[1, 10, 50, 100, 500, 1000].map(v => `<option${(store.get('clientRound') || 10) === v ? ' selected' : ''}>${v}</option>`).join('')}</select></div><div class="fld"><label class="l">Precio mínimo</label><input type="number" name="min" value="${store.get('clientMin') || 0}"></div></div>
+    <div class="two"><div class="fld"><label class="l">Descuento por cantidad <em>unidades:% · ej. 10:5, 20:10</em></label><input name="dq" value="${esc(store.get('clientDq') ?? '10:5, 20:10')}"></div><div class="fld"><label class="l">Descuento por monto <em>monto:% · ej. 30000:10</em></label><input name="dm" value="${esc(store.get('clientDm') ?? '')}"></div></div>
+    <div class="two"><div class="fld"><label class="l">Tiempo del carrito <em>minutos · 0 = sin límite</em></label><input type="number" name="ct" min="0" value="${store.get('clientCt') ?? 60}"></div><div class="fld"><label class="l">Kit escolar</label><label class="chk"><input type="checkbox" name="kit"${store.get('clientKit') !== false ? ' checked' : ''}> Ofrecer el armado del kit escolar</label></div></div>
+    <p class="note">Tus clientes ven solo el precio final: el enlace no lleva tus costos ni tu ganancia. ${store.get('gmailUrl') ? '📧 Los pedidos te llegan por mail.' : 'Para recibir los pedidos por mail, configura “📧 Mails por Gmail” en Ajustes.'}</p>
     <div id="clOut"></div>`;
   d.returnValue = ''; d.showModal();
   d.onclose = async () => {
@@ -55,7 +59,9 @@ $('#bClientLink').addEventListener('click', async () => {
     const ib = await sha32(ensureSyncCode()), sv = sync();
     const t = [...$('#formBody').querySelectorAll('input[type=checkbox]:checked')].map(i => i.value), r = +$('#formBody [name=r]').value, min = +$('#formBody [name=min]').value || 0;
     store.set('clientTools', t); store.set('clientRound', r); store.set('clientMin', min);
-    const cfg = { b: Settings.brand, wa: Settings.wa, ig: Settings.ig, pr: Settings.printer, d: Settings.density, cur: Settings.currency, q: Object.assign(quoteDefaults(), store.get('quote') || {}), pp: printProfile(), t, r, min, fp: store.get('fixedPrices') || {}, ib, ...(sv.url && sv.url !== SYNC_DEFAULT.url ? { su: sv.url, sk: sv.key } : {}) };
+    const dq = $('#formBody [name=dq]').value.trim(), dm = $('#formBody [name=dm]').value.trim(), ct = Math.max(0, +$('#formBody [name=ct]').value || 0), kit = $('#formBody [name=kit]').checked;
+    store.set('clientDq', dq); store.set('clientDm', dm); store.set('clientCt', ct); store.set('clientKit', kit); const cbx = store.get('contactBtn');
+    const cfg = { b: Settings.brand, wa: Settings.wa, ig: Settings.ig, pr: Settings.printer, d: Settings.density, cur: Settings.currency, q: { fill: Object.assign(quoteDefaults(), store.get('quote') || {}).fill }, k: priceCoef(), dq, dm, ct, kit, gm: store.get('gmailUrl') || '', em: store.get('ownerMail') || '', cb: cbx && cbx.on ? cbx : null, pp: printProfile(), t, r, min, fp: store.get('fixedPrices') || {}, ib, ...(sv.url && sv.url !== SYNC_DEFAULT.url ? { su: sv.url, sk: sv.key } : {}) };
     delete cfg.q.name; const url = location.origin + location.pathname + '?c=' + packJSON(cfg);
     navigator.clipboard.writeText(url).catch(() => { });
     const d2 = $('#formDlg'); $('#formTitle').textContent = 'Tu enlace para clientes';
@@ -206,6 +212,13 @@ $('#btnTheme').addEventListener('click', () => { store.set('theme', document.bod
 const I18N_TOOLS = {
   posavasos: ['Custom coasters', 'Coasters with text, ornament or logo, raised rim, background pattern and a recess underneath for cork or rubber.', 'Porta-copos personalizados', 'Porta-copos com texto, enfeite ou logo, borda elevada, padrão de fundo e encaixe para cortiça.'],
   senalador: ['Bookmarks', 'Bookmarks with a name or quote, ornament, ribbon tips and a hole for a tassel. Great as souvenirs.', 'Marcadores de livro', 'Marcadores com nome ou frase, enfeite, pontas de fita e furo para cordão. Ótimos como lembrancinha.'],
+  servilletero: ['Napkin holders', 'Napkin holders with a name, phrase or ornament, raised or cut out, for home, events or restaurants. One piece, no supports.', 'Porta-guardanapos', 'Porta-guardanapos com nome, frase ou enfeite em relevo ou vazado, para casa, eventos ou restaurantes. Uma peça só, sem suportes.'],
+  centromesa: ['Table centerpieces', 'Centerpieces for weddings, birthdays and events: table number, initials or name standing on a base with room for tea lights.', 'Centros de mesa', 'Centros de mesa para casamentos, aniversários e eventos: número da mesa, iniciais ou nome em pé sobre uma base com espaço para velinhas.'],
+  regla: ['Custom rulers', 'School ruler with a name and an icon, half-centimetre marks and numbers.', 'Réguas personalizadas', 'Régua escolar com nome e ícone, marcas a cada meio centímetro e números.'],
+  lapiz: ['Pencil flags', 'Name flag that slides onto a pencil so it does not get lost.', 'Bandeirinhas para lápis', 'Bandeirinha com nome que se encaixa no lápis para não perder.'],
+  etiqueta: ['Name labels', 'Thin name plates with an icon to stick on notebooks, pencil cases, lunch boxes or bottles.', 'Etiquetas com nome', 'Plaquinhas finas com nome e ícone para colar em cadernos, estojos, lancheiras ou garrafas.'],
+  medallaid: ['ID tag for older people', 'Tag or medal for older people or people with Alzheimer who may get lost. The QR opens a page with their details and a button to alert the family with the location.', 'Medalha de identificação para idosos', 'Medalha ou plaquinha para idosos ou pessoas com Alzheimer que podem se perder. O QR abre uma ficha com os dados e um botão para avisar a família com a localização.'],
+  kitescolar: ['Complete school kit', 'Labels, pencil flags, ruler, keychain, bookmark and stamp with the same name, font and colours in one step.', 'Kit escolar completo', 'Etiquetas, bandeirinhas, régua, chaveiro, marcador e carimbo com o mesmo nome, letra e cores em um passo.'],
   tarjeta: ['3D business cards', 'Raised business cards with your name, contact details, logo and a QR code to your WhatsApp, Instagram or website. Great to hand out with every order.', 'Cartões de visita 3D', 'Cartões de visita em relevo com seu nome, contatos, logo e um QR para seu WhatsApp, Instagram ou site. Ótimos para entregar com cada pedido.'],
   pin: ['Pins and badges', 'Pins for backpacks, jackets and souvenirs with text, an ornament or your logo. They have a recess on the back for a pin clasp or a magnet.', 'Pins e broches', 'Pins para mochilas, jaquetas e lembrancinhas com texto, enfeite ou seu logo. Têm um rebaixo atrás para o fecho de alfinete ou um ímã.'],
   estaca: ['Plant stakes', 'Signs on a stake for pots and gardens: plant name, icon and a second line with care tips. Use “Batch” for the whole garden.', 'Estacas para plantas', 'Plaquinhas com estaca para vasos e hortas: nome da planta, ícone e uma segunda linha com cuidados. Use “Lote” para a horta inteira.'],

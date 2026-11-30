@@ -1,0 +1,236 @@
+
+/* ============================== HERRAMIENTAS: EVENTOS, ESCUELA Y MEDALLA DE IDENTIFICACIÓN ============================== */
+/* Pone de pie una pieza dibujada en el plano: el alto del dibujo pasa a ser el alto real (z). */
+function standPanel(g, Wf, yPos, lift, back = false) { if (!g) return null; g.translate(-Wf / 2, 0, 0); g.rotateX(Math.PI / 2); if (back) g.rotateZ(Math.PI); g.translate(0, yPos, lift); return g; }
+/* Texto + adorno a la izquierda, centrado en (cx, cy) dentro de un ancho aw y alto ah (en px) */
+function textWithOrn(x, p, cx, cy, aw, ah, pxmm) {
+  const orn = p.adorno && p.adorno !== 'ninguno', os = orn ? Math.min(ah * 0.95, aw * 0.3) : 0, a0 = cx - aw / 2, a1 = cx + aw / 2;
+  if (orn) ORNAMENTS[p.adorno][1](x, a0 + os / 2, cy, os);
+  const t0 = orn ? a0 + os + 1.5 * pxmm : a0;
+  if (String(p.texto || '').trim()) drawText(x, p.texto, p.font, fitText(p.texto, p.font, (a1 - t0) / pxmm, ah / pxmm) * pxmm, (t0 + a1) / 2, cy);
+}
+
+/* ---------- SERVILLETEROS ---------- */
+tool({
+  id: 'servilletero', name: 'Servilleteros', cat: 'deco', emo: '🍽️', grad: ['#fdfbfb', '#c9a227'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Servilleteros con nombre, frase o adorno en relieve o calado, para casa, eventos o gastronomía. Salen en una sola pieza y sin soportes.',
+  params: [
+    P.text('texto', 'Texto', 'Buen provecho'), P.font('font', 'Tipografía', 'Pacifico'),
+    P.sel('adorno', 'Adorno', 'ninguno', ORN_OPTS), ADIMG(),
+    P.seg('estilo', 'Diseño', 'relieve', [['relieve', 'En relieve'], ['calado', 'Calado']]),
+    P.note('En calado, el centro de letras como la O se cae: usa una tipografía Stencil o una letra cursiva.', { if: p => p.estilo === 'calado' }),
+    P.sel('tope', 'Borde de arriba', 'arco', [['recto', 'Recto'], ['arco', 'Arco'], ['ondas', 'Ondas'], ['picos', 'Picos']]),
+    P.chk('atras', 'Diseño también atrás', true),
+    P.num('largo', 'Largo (mm)', 130, 70, 200, 1), P.num('alto', 'Alto (mm)', 75, 40, 120, 1), P.num('sep', 'Espacio para las servilletas (mm)', 35, 15, 70, 1),
+    P.num('pared', 'Grosor de las paredes (mm)', 3, 2, 6, 0.2), P.num('gbase', 'Grosor de la base (mm)', 3, 2, 8, 0.2), P.num('rel', 'Relieve (mm)', 1, 0.4, 2.5, 0.1, { if: p => p.estilo === 'relieve' }),
+    P.hdr('Colores'), P.color('c1', 'Servilletero', '#fdfbfb'), P.color('c2', 'Relieve', '#c9a227', { if: p => p.estilo === 'relieve' }),
+    ...TSP(),
+  ],
+  async build(p) {
+    await ensureFont(p.font);
+    const L = p.largo, H = p.alto, mg = 4, pxmm = clamp(Math.sqrt(2.5e6 / ((L + 2 * mg) * (H * 1.1 + 2 * mg))), 4, 10);
+    const w = Math.ceil((L + 2 * mg) * pxmm), h = Math.ceil((H + 2 * mg) * pxmm), x0 = mg * pxmm, x1 = w - mg * pxmm, yb = h - mg * pxmm, Hp = H * pxmm, Lp = L * pxmm;
+    const wall = drawField(w, h, x => {
+      x.beginPath(); x.moveTo(x0, yb);
+      if (p.tope === 'arco') { x.lineTo(x0, yb - Hp * 0.78); x.quadraticCurveTo(w / 2, yb - Hp * 1.22, x1, yb - Hp * 0.78); }
+      else if (p.tope === 'ondas') { x.lineTo(x0, yb - Hp * 0.88); for (let k = 0; k < 3; k++) { const a = x0 + Lp * k / 3, b = x0 + Lp * (k + 1) / 3; x.quadraticCurveTo((a + b) / 2, yb - Hp * 1.12, b, yb - Hp * 0.88); } }
+      else if (p.tope === 'picos') { x.lineTo(x0, yb - Hp * 0.86); for (let k = 0; k < 5; k++) { const a = x0 + Lp * k / 5, b = x0 + Lp * (k + 1) / 5; x.lineTo((a + b) / 2, yb - Hp); x.lineTo(b, yb - Hp * 0.86); } }
+      else { x.lineTo(x0, yb - Hp); x.lineTo(x1, yb - Hp); }
+      x.lineTo(x1, yb); x.closePath(); x.fill();
+    });
+    const top = drawField(w, h, x => textWithOrn(x, p, w / 2, yb - Hp * 0.42, Lp * 0.8, Hp * 0.38, pxmm));
+    const cal = p.estilo === 'calado', wallF = cal ? R.sub(wall, top) : wall, relF = cal ? null : R.inter(top, wall);
+    const t = p.pared, sep = p.sep, Wf = w / pxmm, lift = p.gbase - 0.01 - mg;
+    const mk = (f, z0, d, back) => f ? standPanel(R.geo(f, w, h, pxmm, z0, d, { minArea: 2 }), Wf, back ? sep / 2 : -sep / 2, lift, back) : null;
+    const BW = L + 8, BD = sep + 2 * t + 8, bp = 6, bw = Math.ceil((BW + 4) * bp), bh = Math.ceil((BD + 4) * bp);
+    const bg = R.geo(drawField(bw, bh, x => { x.beginPath(); x.roundRect(2 * bp, 2 * bp, BW * bp, BD * bp, 4 * bp); x.fill(); }), bw, bh, bp, 0, p.gbase); bg.translate(-bw / bp / 2, -bh / bp / 2, 0);
+    const body = merge([bg, mk(wallF, 0, t, false), mk(p.atras ? wallF : wall, 0, t, true)]);
+    const parts = [part('Servilletero', body, p.c1)];
+    if (!cal) parts.push(part('Relieve', merge([mk(relF, t - 0.01, p.rel + 0.01, false), p.atras ? mk(relF, t - 0.01, p.rel + 0.01, true) : null]), p.c2));
+    return { parts, note: `Servilletero de ${L} × ${BD.toFixed(0)} mm y ${H} mm de alto. Se imprime parado, sin soportes. Para gastronomía usa PETG.${cal ? '' : ' El relieve en otro color suma muchos cambios de filamento (más tiempo y purga): en calado o de un solo color sale más barato.'}` };
+  }
+});
+
+/* ---------- CENTROS DE MESA ---------- */
+tool({
+  id: 'centromesa', name: 'Centros de mesa', cat: 'deco', emo: '🕯️', grad: ['#fceabb', '#f8b500'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Centros de mesa para casamientos, cumpleaños y eventos: número de mesa, iniciales o nombre parado sobre una base con hueco para velitas.',
+  params: [
+    P.text('texto', 'Texto', 'Mesa 1'), P.font('font', 'Tipografía', 'Lobster'),
+    P.sel('adorno', 'Adorno', 'corazon', ORN_OPTS), ADIMG(),
+    P.num('alto', 'Alto del cartel (mm)', 70, 30, 150, 1), P.num('ancho', 'Ancho máximo del cartel (mm)', 140, 50, 220, 1),
+    P.num('grosorC', 'Grosor del cartel (mm)', 4, 2.4, 8, 0.2), P.num('borde', 'Borde alrededor de las letras (mm)', 3, 1.5, 8, 0.5),
+    P.sel('baseF', 'Base', 'ovalo', [['ovalo', 'Óvalo'], ['rect', 'Rectángulo'], ['circulo', 'Círculo']]), P.num('gbase', 'Alto de la base (mm)', 8, 5, 20, 0.5),
+    P.chk('vela', 'Hueco para velitas (LED o de té)', true), P.num('velaD', 'Diámetro de la velita (mm)', 39, 20, 60, 0.5, { if: p => p.vela }), P.num('cantV', 'Cantidad de velitas', 2, 1, 3, 1, { if: p => p.vela }),
+    P.seg('armado', 'Armado', 'unido', [['unido', 'Una sola pieza'], ['encastre', 'Cartel aparte, encastrado']]),
+    P.chk('letras', 'Letras en relieve de otro color al frente', true),
+    P.hdr('Colores'), P.color('c1', 'Base', '#ffffff'), P.color('c2', 'Cartel', '#c9a227'), P.color('c3', 'Letras', '#ffffff', { if: p => p.letras }),
+    ...TSP(),
+  ],
+  async build(p) {
+    await ensureFont(p.font);
+    const mg = 6, Wm = p.ancho, Hm = p.alto, pxmm = clamp(Math.sqrt(2.5e6 / ((Wm + 2 * mg) * (Hm + 2 * mg))), 4, 10), w = Math.ceil((Wm + 2 * mg) * pxmm), h = Math.ceil((Hm + 2 * mg) * pxmm), B = p.borde * pxmm;
+    const content = drawField(w, h, x => textWithOrn(x, p, w / 2, h / 2 - B * 0.3, Wm * pxmm - 2 * B, Hm * pxmm - 2 * B - 4 * pxmm, pxmm));
+    const cb = R.bbox(content, w, h); if (!cb) throw new Error('Escribe un texto');
+    const bar = drawField(w, h, x => { x.fillRect(cb.x0 - B * 0.6, cb.y1 - 1 * pxmm, cb.w + B * 1.2, B + 4 * pxmm); });
+    let sign = R.union(R.fromBin(R.fillHoles(R.bin(R.dilate(R.bin(content), w, h, B)), w, h), w, h, 0.8), bar);
+    const sb = R.bbox(sign, w, h), signW = sb.w / pxmm, bottomY = (h - sb.y1) / pxmm, enc = p.armado === 'encastre';
+    const dv = Math.min(5, p.gbase - 2), n = p.vela ? p.cantV : 0, vd = p.velaD;
+    const BWb = Math.max(signW + 20, n * (vd + 8) + 16), BD = p.vela ? vd + 40 : 50, yBack = BD * 0.24;
+    const bp = 6, Wb = p.baseF === 'circulo' ? Math.max(BWb, BD) : BWb, Db = p.baseF === 'circulo' ? Wb : BD, bw = Math.ceil((Wb + 4) * bp), bh = Math.ceil((Db + 4) * bp), bcx = bw / 2, bcy = bh / 2;
+    const shape = drawField(bw, bh, x => { x.beginPath(); if (p.baseF === 'rect') x.roundRect(bcx - Wb * bp / 2, bcy - Db * bp / 2, Wb * bp, Db * bp, 6 * bp); else x.ellipse(bcx, bcy, Wb * bp / 2, Db * bp / 2, 0, 0, 7); x.fill(); });
+    const tabW = Math.max(10, signW * 0.6);
+    const holes = drawField(bw, bh, x => {
+      for (let k = 0; k < n; k++) { x.beginPath(); x.arc(bcx + (k - (n - 1) / 2) * (vd + 8) * bp, bcy + (p.baseF === 'circulo' ? Db * 0.18 : BD * 0.14) * bp, (vd + 0.6) / 2 * bp, 0, 7); x.fill(); }
+      if (enc) x.fillRect(bcx - (tabW + 0.4) / 2 * bp, bcy - yBack * bp - (p.grosorC + 0.3) / 2 * bp, (tabW + 0.4) * bp, (p.grosorC + 0.3) * bp);
+    });
+    const lower = R.geo(shape, bw, bh, bp, 0, p.gbase - dv), upper = R.geo(R.sub(shape, holes), bw, bh, bp, p.gbase - dv - 0.01, dv + 0.01);
+    const base = merge([lower, upper]); base.translate(-bw / bp / 2, -bh / bp / 2, 0);
+    let sg, lg = null; const lf = p.letras ? R.inter(content, sign) : null;
+    if (enc) {
+      const tab = drawField(w, h, x => x.fillRect((sb.x0 + sb.x1) / 2 - tabW / 2 * pxmm, sb.y1 - 1, tabW * pxmm, (dv - 0.4) * pxmm));
+      sign = R.union(sign, tab); sg = R.geo(sign, w, h, pxmm, 0, p.grosorC); sg.translate(-w / pxmm / 2, -h / pxmm / 2 - (Db / 2 + Hm / 2 + 8), 0);
+      if (lf) { lg = R.geo(lf, w, h, pxmm, p.grosorC - 0.01, 0.81, { minArea: 2 }); if (lg) lg.translate(-w / pxmm / 2, -h / pxmm / 2 - (Db / 2 + Hm / 2 + 8), 0); }
+    } else { sg = standPanel(R.geo(sign, w, h, pxmm, 0, p.grosorC), w / pxmm, yBack + p.grosorC / 2, p.gbase - 1 - bottomY); if (lf) lg = standPanel(R.geo(lf, w, h, pxmm, p.grosorC - 0.01, 0.81, { minArea: 2 }), w / pxmm, yBack + p.grosorC / 2, p.gbase - 1 - bottomY); }
+    return {
+      parts: [part('Base', base, p.c1), part('Cartel', sg, p.c2), lg ? part('Letras', lg, p.c3) : null].filter(Boolean),
+      note: `Base de ${Wb.toFixed(0)} × ${Db.toFixed(0)} mm y cartel de ${signW.toFixed(0)} mm de ancho.${n ? ` Entra${n > 1 ? 'n' : ''} ${n} velita${n > 1 ? 's' : ''} de ${vd} mm; usa velitas LED para no derretir el plástico.` : ''}${enc ? ' Imprime el cartel acostado y encástralo en la ranura de la base (si queda flojo, una gota de pegamento).' : ' Se imprime en una pieza; si el cartel es muy alto, elige “Cartel aparte”.'}`
+    };
+  }
+});
+
+/* ---------- REGLA PERSONALIZADA ---------- */
+tool({
+  id: 'regla', name: 'Reglas personalizadas', cat: 'texto', emo: '📏', grad: ['#a1ffce', '#2a9d8f'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Regla escolar con el nombre y un ícono, marcas cada medio centímetro y números. Perfecta para el kit escolar o como souvenir.',
+  params: [
+    P.text('texto', 'Nombre', 'Valentina'), P.font('font', 'Tipografía', 'Baloo 2'), P.sel('adorno', 'Ícono', 'estrella', ORN_OPTS), ADIMG(),
+    P.seg('largo', 'Largo', '15', [['10', '10 cm'], ['15', '15 cm'], ['20', '20 cm']]), P.seg('marcas', 'Marcas', 'medio', [['medio', 'Cada medio cm'], ['mm', 'Cada mm (fina)']]),
+    P.num('ancho', 'Ancho (mm)', 30, 22, 45, 1), P.num('gbase', 'Grosor (mm)', 2.4, 1.6, 4, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 1.6, 0.1),
+    P.hdr('Colores'), P.color('c1', 'Regla', '#2a9d8f'), P.color('c2', 'Marcas y nombre', '#ffffff'),
+  ],
+  async build(p) {
+    await ensureFont(p.font); await ensureFont('Poppins');
+    const cm = +p.largo, L = cm * 10 + 12, W = p.ancho, pxmm = clamp(Math.sqrt(3e6 / ((L + 4) * (W + 4))), 5, 12), w = Math.ceil((L + 4) * pxmm), h = Math.ceil((W + 4) * pxmm), x0 = 2 * pxmm, y0 = 2 * pxmm, z = x0 + 6 * pxmm;
+    const body = drawField(w, h, x => { x.beginPath(); x.roundRect(x0, y0, L * pxmm, W * pxmm, 3 * pxmm); x.fill(); });
+    const tw = 0.8 * pxmm, top = drawField(w, h, x => {
+      const step = p.marcas === 'mm' ? 1 : 5;
+      for (let mm = 0; mm <= cm * 10; mm += step) { const len = mm % 10 === 0 ? 7 : mm % 5 === 0 ? 5 : 3, xx = z + mm * pxmm; x.fillRect(xx - tw / 2, y0, mm % 10 === 0 ? tw * 1.2 : tw, len * pxmm); if (mm % 10 === 0) { x.font = `800 ${3.6 * pxmm}px Poppins`; x.textAlign = 'center'; x.textBaseline = 'top'; x.fillText(String(mm / 10), xx, y0 + 8 * pxmm); } }
+      const cy = y0 + W * pxmm * 0.72, ah = W * pxmm * 0.36; textWithOrn(x, p, x0 + L * pxmm / 2, cy, L * pxmm * 0.7, ah, pxmm);
+    });
+    return { parts: [part('Regla', R.geo(body, w, h, pxmm, 0, p.gbase), p.c1), part('Marcas y nombre', R.geo(R.inter(top, body), w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1 }), p.c2)], note: `Regla de ${cm} cm (${L} × ${W} mm). Imprímela plana con 100 % de relleno para que no se doble.${p.marcas === 'mm' ? ' Las marcas cada mm son finas: usa boquilla 0.4 y capa 0.12.' : ''}` };
+  }
+});
+
+/* ---------- BANDERITA PARA LÁPIZ ---------- */
+tool({
+  id: 'lapiz', name: 'Banderitas para lápices', cat: 'texto', emo: '✏️', grad: ['#ffe259', '#ffa751'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Banderita con el nombre que se pasa por el lápiz para que no se pierda. Ideal para el kit escolar.',
+  params: [
+    P.text('texto', 'Nombre', 'Mateo'), P.font('font', 'Tipografía', 'Fredoka'), P.sel('adorno', 'Ícono', 'ninguno', ORN_OPTS), ADIMG(),
+    P.seg('forma', 'Forma', 'bandera', [['bandera', 'Banderín'], ['rect', 'Rectángulo'], ['nube', 'Nube']]),
+    P.num('anchoC', 'Largo de la banderita (mm)', 40, 25, 70, 1), P.num('altoC', 'Alto (mm)', 14, 10, 24, 0.5), P.num('agujero', 'Diámetro del lápiz (mm)', 8.2, 6, 12, 0.1),
+    P.num('gbase', 'Grosor (mm)', 4, 2.4, 8, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1),
+    P.hdr('Colores'), P.color('c1', 'Banderita', '#ffa751'), P.color('c2', 'Nombre', '#ffffff'),
+    ...TSP(),
+  ],
+  async build(p) {
+    await ensureFont(p.font);
+    const D = p.agujero, ro = D / 2 + 2.2, Wc = p.anchoC, Hc = p.altoC, L = 2 * ro + Wc - 2, pxmm = clamp(Math.sqrt(3e6 / ((L + 6) * (Math.max(Hc, 2 * ro) + 6))), 6, 14);
+    const w = Math.ceil((L + 6) * pxmm), h = Math.ceil((Math.max(Hc, 2 * ro) + 6) * pxmm), cy = h / 2, rx = 3 * pxmm + ro * pxmm, fx0 = rx + (ro - 2) * pxmm, Wp = Wc * pxmm, Hp = Hc * pxmm;
+    const body = drawField(w, h, x => {
+      x.beginPath(); x.arc(rx, cy, ro * pxmm, 0, 7); x.fill(); x.beginPath();
+      if (p.forma === 'bandera') { const n = Hp * 0.3; x.moveTo(fx0, cy - Hp / 2); x.lineTo(fx0 + Wp, cy - Hp / 2); x.lineTo(fx0 + Wp - n, cy); x.lineTo(fx0 + Wp, cy + Hp / 2); x.lineTo(fx0, cy + Hp / 2); x.closePath(); }
+      else if (p.forma === 'nube') { const r = Hp * 0.32; x.roundRect(fx0, cy - Hp / 2 + r * 0.4, Wp - r * 0.4, Hp - r * 0.8, r); x.fill(); for (let k = 0; k <= 3; k++) { x.beginPath(); x.arc(fx0 + r + (Wp - 2 * r) * k / 3, cy - Hp / 2 + r, r, 0, 7); x.fill(); x.beginPath(); x.arc(fx0 + r + (Wp - 2 * r) * k / 3, cy + Hp / 2 - r, r, 0, 7); x.fill(); } x.beginPath(); }
+      else x.roundRect(fx0, cy - Hp / 2, Wp, Hp, Hp * 0.2);
+      x.fill();
+    });
+    const hole = drawField(w, h, x => { x.beginPath(); x.arc(rx, cy, D / 2 * pxmm, 0, 7); x.fill(); });
+    const tx0 = rx + ro * pxmm + 1.2 * pxmm, tx1 = fx0 + Wp - (p.forma === 'bandera' ? Hp * 0.3 : 1.5 * pxmm);
+    const top = drawField(w, h, x => textWithOrn(x, p, (tx0 + tx1) / 2, cy, tx1 - tx0, Hp * 0.7, pxmm));
+    const b2 = R.sub(body, hole);
+    return { parts: [part('Banderita', R.geo(b2, w, h, pxmm, 0, p.gbase), p.c1), part('Nombre', R.geo(R.inter(R.dilate(R.bin(top), w, h, 0.15 * pxmm), b2), w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1 }), p.c2)], note: `Agujero de ${D} mm: entra a presión en un lápiz común (≈ 7.5 mm). Si queda flojo, baja 0.2 mm; si no entra, súbelo.` };
+  }
+});
+
+/* ---------- ETIQUETAS PARA CUADERNOS Y LONCHERAS ---------- */
+tool({
+  id: 'etiqueta', name: 'Etiquetas con nombre', cat: 'texto', emo: '🏷️', grad: ['#c2e9fb', '#81a4fd'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Placas finas con nombre e ícono para pegar con cinta doble faz en cuadernos, cartucheras, loncheras o botellas.',
+  params: [
+    P.text('texto', 'Nombre', 'Sofía'), P.font('font', 'Tipografía', 'Fredoka'), P.sel('adorno', 'Ícono', 'corazon', ORN_OPTS), ADIMG(),
+    P.sel('forma', 'Forma', 'rect', [['rect', 'Rectángulo'], ['ovalo', 'Óvalo'], ['nube', 'Nube']]),
+    P.num('anchoC', 'Ancho (mm)', 55, 30, 120, 1), P.num('altoC', 'Alto (mm)', 20, 10, 50, 0.5), P.num('gbase', 'Grosor (mm)', 1.6, 1, 4, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1), P.chk('borde', 'Borde en relieve', true),
+    P.hdr('Colores'), P.color('c1', 'Etiqueta', '#81a4fd'), P.color('c2', 'Nombre', '#ffffff'),
+    ...TSP(), ...DECORP(),
+  ],
+  async build(p) {
+    await ensureFont(p.font);
+    const Wc = p.anchoC, Hc = p.altoC, pxmm = clamp(Math.sqrt(3e6 / ((Wc + 6) * (Hc + 6))), 6, 14), w = Math.ceil((Wc + 6) * pxmm), h = Math.ceil((Hc + 6) * pxmm), cx = w / 2, cy = h / 2, Wp = Wc * pxmm, Hp = Hc * pxmm;
+    const shp = (x, ins) => { const W2 = Wp - 2 * ins, H2 = Hp - 2 * ins; x.beginPath(); if (p.forma === 'ovalo') x.ellipse(cx, cy, W2 / 2, H2 / 2, 0, 0, 7); else if (p.forma === 'nube') { const r = H2 * 0.3, n = Math.max(2, Math.round(W2 / (r * 1.5))); x.roundRect(cx - W2 / 2 + r * 0.6, cy - H2 / 2 + r * 0.6, W2 - r * 1.2, H2 - r * 1.2, r); x.fill(); for (let k = 0; k <= n; k++) { const px = cx - W2 / 2 + r + (W2 - 2 * r) * k / n; x.beginPath(); x.arc(px, cy - H2 / 2 + r, r, 0, 7); x.fill(); x.beginPath(); x.arc(px, cy + H2 / 2 - r, r, 0, 7); x.fill(); } x.beginPath(); x.arc(cx - W2 / 2 + r, cy, r, 0, 7); x.fill(); x.beginPath(); x.arc(cx + W2 / 2 - r, cy, r, 0, 7); } else x.roundRect(cx - W2 / 2, cy - H2 / 2, W2, H2, Math.min(H2 * 0.3, 4 * pxmm)); x.fill(); };
+    const base = drawField(w, h, x => shp(x, 0)), inner = drawField(w, h, x => shp(x, (p.borde ? 2.2 : 1.2) * pxmm)), rim = p.borde ? R.sub(base, drawField(w, h, x => shp(x, 1.2 * pxmm))) : null;
+    const pad = (p.borde ? 3.4 : 2.4) * pxmm, top = drawField(w, h, x => textWithOrn(x, p, cx, cy, Wp - 2 * pad - (p.forma === 'ovalo' ? Wp * 0.12 : 0), Hp - 2 * pad, pxmm));
+    const relief = rim ? R.union(R.inter(top, inner), rim) : R.inter(top, inner);
+    return { parts: [part('Etiqueta', R.geo(base, w, h, pxmm, 0, p.gbase), p.c1), part('Nombre', R.geo(relief, w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1.5 }), p.c2)], note: `Etiqueta de ${Wc} × ${Hc} mm. Pégala con cinta doble faz; para loncheras y botellas usa PETG.` };
+  }
+});
+
+/* ---------- MEDALLA DE IDENTIFICACIÓN PARA PERSONAS MAYORES ---------- */
+const rndTok = n => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', b = crypto.getRandomValues(new Uint8Array(n)); return [...b].map(v => a[v % a.length]).join(''); };
+function fichaCur() { let c = store.get('fichaCur'); if (!c || !c.token) { c = { token: rndTok(16), key: rndTok(24) }; store.set('fichaCur', c); const ks = store.get('fichaKeys') || {}; ks[c.token] = c.key; store.set('fichaKeys', ks); } return c; }
+const fichaURL = t => location.origin + location.pathname + '#/id/' + t;
+const fichaOn = p => p.qrModo === 'ficha';
+tool({
+  id: 'medallaid', name: 'Medalla de identificación para personas mayores', cat: 'deco', emo: '🧓', grad: ['#d4fc79', '#1d3557'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Medalla o chapita para personas mayores o con Alzheimer que pueden perderse. El QR abre una ficha con sus datos y un botón para avisar a la familia con la ubicación.',
+  params: [
+    P.text('nombre', 'Nombre (en la medalla)', 'Rosa'), P.text('linea', 'Frase corta', 'Si me ves perdida, escaneá'),
+    P.text('tel', 'Teléfono de un familiar (con código de país)', '5491122334455'), P.chk('verTel', 'Mostrar el teléfono en la medalla', true),
+    P.font('font', 'Tipografía', 'Fredoka'),
+    P.seg('forma', 'Forma', 'chapa', [['chapa', 'Chapita'], ['medalla', 'Medalla'], ['pulsera', 'Para pulsera']]),
+    P.sel('qrModo', 'El QR abre', 'ficha', [['ficha', 'Ficha con sus datos y botón para avisar a la familia'], ['whatsapp', 'WhatsApp del familiar'], ['llamada', 'Llamada al familiar'], ['ninguno', 'Sin QR']]),
+    P.text('fNombre', 'Ficha · Nombre completo', 'Rosa Martínez', { if: fichaOn }),
+    P.area('fNotas', 'Ficha · Qué tiene que saber quien la encuentre', 'Tengo Alzheimer y puedo estar desorientada. Por favor, quedate conmigo y avisá a mi familia.', { if: fichaOn }),
+    P.area('fContactos', 'Ficha · Familiares (uno por renglón: nombre y teléfono)', 'Ana (hija) 5491122334455\nJuan (hijo) 5491166778899', { if: fichaOn }),
+    P.text('fDir', 'Ficha · Barrio o dirección (opcional)', '', { if: fichaOn }), P.area('fMed', 'Ficha · Salud: medicación, alergias, grupo sanguíneo (opcional)', '', { if: fichaOn }),
+    P.img('fFoto', 'Ficha · Foto (opcional, ayuda a reconocerla)', null, { if: fichaOn }),
+    P.note('<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn acc sm" data-ficha="pub">🌐 Publicar o actualizar la ficha</button><button type="button" class="btn ghost sm" data-ficha="ver">👁 Ver ficha</button><button type="button" class="btn ghost sm" data-ficha="nueva">＋ Ficha nueva</button></div><span id="fichaSt"></span><br>Quien escanee verá estos datos: no pongas la dirección completa si no quieres.', { if: fichaOn }),
+    P.num('ancho', 'Ancho (mm)', 56, 30, 90, 1), P.num('gbase', 'Grosor (mm)', 2.4, 1.6, 5, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1),
+    P.hdr('Colores'), P.color('c1', 'Medalla (clara)', '#ffffff'), P.color('c2', 'Texto y QR (oscuro)', '#1d3557'),
+  ],
+  async build(p) {
+    await ensureFont(p.font); await ensureFont('Poppins');
+    const F = p.forma, W = p.ancho, H = F === 'chapa' ? W * 0.58 : F === 'pulsera' ? W * 0.42 : W, pxmm = 12, mg = 9;
+    const w = Math.ceil((W + 2 * mg) * pxmm), h = Math.ceil((H + 2 * mg) * pxmm), cx = w / 2, cy = h / 2 + 2 * pxmm, Wp = W * pxmm, Hp = H * pxmm, m = 3 * pxmm, slot = F === 'pulsera' ? 6 * pxmm : 0;
+    const shape = drawField(w, h, x => { x.beginPath(); if (F === 'medalla') x.arc(cx, cy, Wp / 2, 0, 7); else x.roundRect(cx - Wp / 2, cy - Hp / 2, Wp, Hp, Math.min(Hp * 0.16, 5 * pxmm)); x.fill(); });
+    let base;
+    if (F === 'pulsera') base = R.sub(shape, drawField(w, h, x => { for (const s of [-1, 1]) x.fillRect(cx + s * (Wp / 2 - slot / 2 - 0.5 * pxmm) - 1.6 * pxmm, cy - Hp * 0.36, 3.2 * pxmm, Hp * 0.72); }));
+    else { const bb = R.bbox(shape, w, h), ax = F === 'chapa' ? bb.x0 + 1 * pxmm : bb.cx, ay = F === 'chapa' ? cy : bb.y0; base = R.sub(R.union(shape, drawField(w, h, x => { x.beginPath(); x.arc(ax - (F === 'chapa' ? 3 * pxmm : 0), ay, 4.6 * pxmm, 0, 7); x.fill(); })), drawField(w, h, x => { x.beginPath(); x.arc(ax - (F === 'chapa' ? 3.6 * pxmm : 0), ay - (F === 'chapa' ? 0 : 1 * pxmm), 1.9 * pxmm, 0, 7); x.fill(); })); }
+    const num = String(p.tel || '').replace(/\D/g, ''), url = p.qrModo === 'ficha' ? fichaURL(fichaCur().token) : p.qrModo === 'whatsapp' && num ? `https://wa.me/${num}` : p.qrModo === 'llamada' && num ? `tel:+${num}` : '';
+    let q = null; if (url) { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; q = qrcode(0, 'L'); q.addData(url); q.make(); }
+    const telTxt = p.verTel && num ? '+' + num : '';
+    let qs = 0, qx = 0, qy = 0;
+    const txt = drawField(w, h, x => {
+      const T = (s, f, tw, th, tx, ty) => { if (String(s).trim()) drawText(x, s, f, fitText(s, f, tw / pxmm, th / pxmm) * pxmm, tx, ty); };
+      if (F === 'medalla') {
+        if (q) { qs = Wp * 0.5; qx = cx - qs / 2; qy = cy - qs / 2 + Wp * 0.05; }
+        T(p.nombre, p.font, Wp * 0.56, Wp * 0.11, cx, cy - Wp * (q ? 0.29 : 0.12)); if (!q) T(p.linea, 'Poppins', Wp * 0.7, Wp * 0.07, cx, cy + Wp * 0.04);
+        T(telTxt, 'Poppins', Wp * (q ? 0.44 : 0.6), Wp * 0.06, cx, cy + Wp * (q ? 0.39 : 0.18));
+      } else {
+        const x0 = cx - Wp / 2 + m + slot, x1 = cx + Wp / 2 - m - slot;
+        if (q) { qs = Hp - 2 * m; qx = x0; qy = cy - qs / 2; }
+        const t0 = q ? x0 + qs + 2 * pxmm : x0, tw = x1 - t0, tc = (t0 + x1) / 2, rows = [[p.nombre, p.font, 0.36], [p.linea, 'Poppins', 0.13], [telTxt, 'Poppins', 0.14]].filter(r => String(r[0]).trim());
+        const tot = rows.reduce((a, r) => a + r[2], 0) + (rows.length - 1) * 0.05; let y = cy - Hp * tot / 2;
+        for (const r of rows) { T(r[0], r[1], tw, Hp * r[2], tc, y + Hp * r[2] / 2); y += Hp * (r[2] + 0.05); }
+      }
+    });
+    const top = R.inter(R.union(R.dilate(R.bin(txt), w, h, 0.18 * pxmm), q ? drawField(w, h, x => drawQR(x, q, qx, qy, qs)) : null), shape);
+    const mod = q ? qs / q.getModuleCount() / pxmm : 0, need = q && mod < 0.8 ? Math.ceil(W * 0.8 / mod) : 0;
+    const notes = [];
+    if (need) notes.push(`⚠ Los cuadraditos del QR miden ${mod.toFixed(2)} mm y pueden no escanearse impresos: agranda la medalla a ${need} mm${F === 'pulsera' ? ' o usa “Chapita”' : ''}.`);
+    else if (q) notes.push(`QR con cuadraditos de ${mod.toFixed(2)} mm: se imprime bien con boquilla 0.4.`);
+    if (p.qrModo === 'ficha') notes.push('Publica la ficha con el botón 🌐 antes de imprimir: si no, el QR abre una página vacía.');
+    notes.push('Usa PETG o TPU y colores con mucho contraste (medalla clara, QR oscuro).');
+    return { parts: [part('Medalla', R.geo(base, w, h, pxmm, 0, p.gbase), p.c1), part('Texto y QR', R.geo(top, w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1.5, eps: 0.2 }), p.c2)], note: notes.join(' ') };
+  }
+});

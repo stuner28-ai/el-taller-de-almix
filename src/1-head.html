@@ -220,6 +220,15 @@ body.dark .card .go{border-color:var(--ink)}body.dark .pill.warn{background:#3a1
   #qres{position:static!important}
 }
 body.tool-open{padding-bottom:0}
+#cartFab{position:fixed;right:16px;top:64px;z-index:60;border:0;background:var(--accent);color:#fff;border-radius:99px;padding:13px 18px;font-weight:800;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer}
+.cartrow{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}.cartrow img,.cartrow .cemo{width:54px;height:54px;border-radius:10px;object-fit:cover;flex:none;background:#f3f4f8;display:grid;place-items:center;font-size:26px}
+.cq{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.cq button{border:0;background:#f3f4f8;width:30px;font-size:17px;cursor:pointer}.cq span{min-width:28px;text-align:center;align-self:center;font-weight:800}
+.cartsum{margin-top:10px}.cartsum>div{display:flex;justify-content:space-between;padding:3px 0}.cartsum .ctot{font-size:20px;font-weight:800;border-top:1px solid var(--line);margin-top:4px;padding-top:8px}
+.carttimer{background:#fff4e6;color:#9a5200;border-radius:10px;padding:8px 12px;font-weight:700;margin-bottom:6px}.qtyw{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px}.qtyw input{width:62px;border:1px solid var(--line);border-radius:10px;padding:8px}
+.promo-cl{display:inline-block;margin-top:8px;background:#e7f8ee;color:#1a7f45;border-radius:99px;padding:6px 14px;font-weight:800;font-size:13px}.kitgrid{display:grid;grid-template-columns:3fr 2fr;gap:16px;align-items:start}.kitrow{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:7px 0}.kitrow input{width:64px;border:1px solid var(--line);border-radius:8px;padding:6px}
+@media (max-width:760px){.kitgrid{grid-template-columns:1fr}}
+a.btn{text-decoration:none}.qtyw{background:var(--card);border-radius:12px;padding:4px 4px 4px 10px;color:var(--ink)}#kit .fld input:not([type=color]){width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px;font:inherit;background:var(--card);color:var(--ink)}#kit input[type=color]{width:100%;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+body.dark .cq button,body.dark .cartrow .cemo{background:#2a2e42;color:var(--ink)}body.dark .carttimer{background:#3a2a12;color:#ffcf8a}
 body.trkview header nav,body.trkview #hubHint{display:none!important}
 @media (max-width:860px){ #imgEd .db{grid-template-columns:1fr!important} }
 @media (max-width:860px){ header nav{justify-content:flex-start} #btnOrder{order:-4} #btn3mf{order:-3} #btnStl{order:-2} #btnSvg{order:-1} }
@@ -326,6 +335,8 @@ body.trkview header nav,body.trkview #hubHint{display:none!important}
   <section id="caja" class="page hidden"></section>
   <section id="clientes" class="page hidden"></section>
   <section id="seguir" class="page hidden"></section>
+  <section id="ficha" class="page hidden"></section>
+  <section id="kit" class="page hidden"></section>
 </main>
 <div id="toast"></div>
 <dialog id="formDlg"><form method="dialog"><div class="dh" id="formTitle"></div><div class="db" id="formBody"></div><div class="df"><button class="btn ghost" value="cancel" formnovalidate>Cancelar</button><button class="btn acc" value="ok">Guardar</button></div></form></dialog>

@@ -5,7 +5,8 @@ tool({
   id: 'posavasos', name: 'Posavasos personalizados', cat: 'deco', emo: '☕', grad: ['#f6d365', '#a0522d'], tags: ['Nuevo', 'Multicolor'],
   desc: 'Posavasos con texto, adorno o tu logo, borde de color, patrón de fondo y hueco abajo para pegar corcho o goma antideslizante.',
   params: [
-    P.seg('modo', 'Centro', 'texto', [['texto', 'Texto'], ['adorno', 'Adorno o imagen']]),
+    P.seg('modo', 'Centro', 'texto', [['texto', 'Texto'], ['adorno', 'Adorno'], ['imagen', 'Tu imagen']]),
+    P.img('foto', 'Tu imagen (logo, dibujo o foto con fondo liso)', 'icon', { if: p => p.modo === 'imagen' }), P.sel('silueta', 'Cómo recortar la imagen', 'oscuro', SIL_OPTS, { if: p => p.modo === 'imagen' }), P.num('umbral', 'Umbral', 0.5, 0.05, 0.95, 0.01, { if: p => p.modo === 'imagen' }),
     P.area('texto', 'Texto', 'Café\ncon amor', { if: p => p.modo === 'texto' }), P.font('font', 'Tipografía', 'Pacifico', { if: p => p.modo === 'texto' }),
     P.sel('adorno', 'Adorno', 'corazon', ORN_OPTS.slice(1), { if: p => p.modo === 'adorno' }), ADIMG(),
     P.num('escala', 'Tamaño del centro (%)', 100, 40, 130, 1),
@@ -24,8 +25,10 @@ tool({
     const s = (Rp - rimW - 2 * pxmm) * 2 * p.escala / 100;
     const top = drawField(w, h, x => {
       if (p.modo === 'adorno') ORNAMENTS[p.adorno][1](x, cx, cy, s * 0.8);
+      else if (p.modo === 'imagen') return;
       else if (p.texto.trim()) drawText(x, p.texto, p.font, fitText(p.texto, p.font, s / pxmm * 0.8, s / pxmm * 0.55) * pxmm, cx, cy);
     });
+    if (p.modo === 'imagen') { if (!p.foto) throw new Error('Sube una imagen'); const src = p.silueta === 'ia' ? await removeBg(p.foto) : p.foto, sz = s * 0.86, k = Math.min(sz / p.foto.width, sz / p.foto.height), mm = imageMasks(src, p.foto.width * k / pxmm, pxmm, p.silueta === 'ia' ? 'alfa' : p.silueta, p.umbral, 0); blitMask(top, w, h, mm, cx - mm.w / 2, cy - mm.h / 2); }
     let g;
     if (p.corcho) {
       const rec = drawField(w, h, x => shp(x, Rp - 3 * pxmm)), dz = Math.min(p.corchoP, p.gbase - 1.2);
