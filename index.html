@@ -3626,10 +3626,14 @@ tool({
 /* ---------- ETIQUETAS PARA VALIJAS ---------- */
 tool({
   id: 'equipaje', name: 'Etiquetas para valijas', cat: 'texto', emo: '🧳', grad: ['#89f7fe', '#66a6ff'], tags: ['Nuevo', 'Multicolor'],
-  desc: 'Etiquetas para valijas, mochilas y bolsos con nombre, teléfono y un QR a tu WhatsApp por si se pierden. Con ranura para la correa.',
+  desc: 'Etiquetas para valijas, mochilas y bolsos con nombre y un QR de Almix ID (te avisan con su ubicación) o a tu WhatsApp. Con ranura para la correa.',
   params: [
     P.text('texto', 'Nombre', 'Valentina Gómez'), P.text('tel', 'Teléfono (con código de país)', '5491122334455'), P.text('linea', 'Frase', 'Si encontrás mi valija, escribime'),
-    P.font('font', 'Tipografía', 'Righteous'), P.chk('qr', 'QR a WhatsApp', true), P.chk('verTel', 'Mostrar el teléfono', true),
+    P.font('font', 'Tipografía', 'Righteous'),
+    P.sel('qrModo', 'El QR abre', 'almixid', [['almixid', 'Almix ID: te avisan con su ubicación (recomendado)'], ['whatsapp', 'Tu WhatsApp'], ['ninguno', 'Sin QR']]),
+    P.text('idCode', 'Código Almix ID', '', { if: p => p.qrModo === 'almixid' }),
+    P.note('<button type="button" class="btn acc sm owner" data-aid="pertenencias">🎟 Usar un código nuevo</button> El dueño lo activa con la tarjeta (código y PIN) en almix-id.vercel.app y elige qué se muestra.', { if: p => p.qrModo === 'almixid' }),
+    P.chk('verTel', 'Mostrar el teléfono', true),
     P.num('ancho', 'Ancho (mm)', 90, 60, 130, 1), P.num('alto', 'Alto (mm)', 55, 40, 90, 1), P.num('gbase', 'Grosor (mm)', 3, 2, 5, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1), P.chk('borde', 'Borde en relieve', true),
     P.hdr('Colores'), P.color('c1', 'Etiqueta (clara)', '#ffd166'), P.color('c2', 'Texto y QR (oscuro)', '#1d3557'),
     ...TSP(), ...DECORP(),
@@ -3641,7 +3645,8 @@ tool({
     const slot = drawField(w, h, x => { x.beginPath(); x.roundRect(x0 + 3.5 * pxmm, cy - Hp * 0.32, 3.5 * pxmm, Hp * 0.64, 1.75 * pxmm); x.fill(); });
     const base = R.sub(plate, slot), rim = p.borde ? R.sub(base, drawField(w, h, x => { x.beginPath(); x.roundRect(x0 + 1.3 * pxmm, y0 + 1.3 * pxmm, Wp - 2.6 * pxmm, Hp - 2.6 * pxmm, 5 * pxmm); x.fill(); })) : null;
     const num = String(p.tel || '').replace(/\D/g, ''); let q = null;
-    if (p.qr && num) { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; q = qrcode(0, 'L'); q.addData('https://wa.me/' + num); q.make(); }
+    const qrUrl = p.qrModo === 'almixid' ? aidURL(p.idCode) : p.qrModo === 'whatsapp' && num ? 'https://wa.me/' + num : (p.qrModo === undefined && p.qr && num ? 'https://wa.me/' + num : '');
+    if (qrUrl) { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; q = qrcode(0, 'L'); q.addData(qrUrl); q.make(); }
     const m = 4 * pxmm, cx0 = x0 + slotW * pxmm, qs = q ? Math.min(Hp - 2 * m, Math.max(q.getModuleCount() * 1.05 * pxmm, Wp * 0.3)) : 0, qx = x0 + Wp - m - qs, tx0 = cx0, tx1 = q ? qx - 3 * pxmm : x0 + Wp - m, tw = tx1 - tx0, tc = (tx0 + tx1) / 2;
     const txt = drawField(w, h, x => {
       const rows = [[p.texto, p.font, 0.3], [p.linea, 'Poppins', 0.11], [p.verTel && num ? '+' + num : '', 'Poppins', 0.13]].filter(r => String(r[0]).trim());
@@ -3650,7 +3655,7 @@ tool({
     });
     const top = R.union(R.dilate(R.bin(txt), w, h, 0.18 * pxmm), q ? drawField(w, h, x => drawQR(x, q, qx, cy - qs / 2, qs)) : null, rim);
     const mod = q ? qs / q.getModuleCount() / pxmm : 0;
-    return { parts: [part('Etiqueta', R.geo(base, w, h, pxmm, 0, p.gbase), p.c1), part('Texto y QR', R.geo(R.inter(top, base), w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1.5, eps: 0.2 }), p.c2)], note: `Etiqueta de ${W} × ${H} mm con ranura para una correa de hasta 25 mm.${q ? ` QR con cuadraditos de ${mod.toFixed(2)} mm${mod < 0.8 ? ': agranda la etiqueta para que se escanee bien' : ''}.` : ''} Usa PETG o TPU para que aguante los golpes.` };
+    return { parts: [part('Etiqueta', R.geo(base, w, h, pxmm, 0, p.gbase), p.c1), part('Texto y QR', R.geo(R.inter(top, base), w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1.5, eps: 0.2 }), p.c2)], note: `Etiqueta de ${W} × ${H} mm con ranura para una correa de hasta 25 mm.${q ? ` QR con cuadraditos de ${mod.toFixed(2)} mm${mod < 0.8 ? ': agranda la etiqueta para que se escanee bien' : ''}.` : ''} Usa PETG o TPU para que aguante los golpes.${p.qrModo === 'almixid' ? (p.idCode ? ` Almix ID ${String(p.idCode).toUpperCase()}: incluye su tarjeta de activación en el paquete.` : CUSTOMER ? ' El código y el PIN para activarlo vienen con tu pedido.' : ' ⚠ Falta el código Almix ID: el QR abre la demo. Toca “🎟 Usar un código nuevo”.') : ''}` };
   }
 });
 
@@ -5613,7 +5618,7 @@ const PRESETS = {
     ['🕊️ Bautismo', { evento: 'Mi bautismo · Tomás', font: 'Dancing Script', adorno: 'estrella', c1: '#ffffff', c2: '#4cc9f0' }], ['🎉 Cumple', { evento: 'Gracias por venir · 6 años', font: 'Luckiest Guy', adorno: 'estrella', c1: '#ffffff', c2: '#f72585' }]],
   neon: [['🍸 Bar', { texto: 'Bar', font: 'Pacifico', tam: 60 }], ['💗 Love', { texto: 'Love', font: 'Great Vibes', tam: 60 }], ['🎮 Game', { texto: 'GAME', font: 'Bangers', tam: 50 }]],
   posavasos: [['☕ Café', { modo: 'texto', texto: 'Café\ncon amor', font: 'Pacifico', forma: 'circulo', borde: true, fondo: 'ninguno', c1: '#3d2b1f', c2: '#f4a261', c3: '#ffffff' }], ['🌿 Hogar', { modo: 'adorno', adorno: 'flor', forma: 'hexagono', borde: true, fondo: 'puntos', c1: '#f1faee', c2: '#2a9d8f', c3: '#2a9d8f', cFondo: '#a8dadc' }], ['🍺 Bar', { modo: 'texto', texto: 'SALUD!', font: 'Bebas Neue', forma: 'insignia', borde: false, fondo: 'rayas', c1: '#1d1f2b', c3: '#ffd166', cFondo: '#444a5e' }], ['❤️ Pareja', { modo: 'adorno', adorno: 'corazon', forma: 'cuadrado', borde: true, fondo: 'corazones', fondoTam: 8, c1: '#ffffff', c2: '#e63946', c3: '#e63946', cFondo: '#ffc2c7' }]],
-  equipaje: [['✈️ Viajera', { texto: 'Valentina Gómez', font: 'Righteous', c1: '#ffd166', c2: '#1d3557' }], ['🎒 Mochila', { texto: 'Mateo', linea: 'Si me encontrás, avisame', font: 'Luckiest Guy', ancho: 75, alto: 45, c1: '#3a86ff', c2: '#ffffff' }], ['🖤 Elegante', { texto: 'A. Martínez', font: 'Montserrat', qr: false, c1: '#1d1f2b', c2: '#e9c46a' }]],
+  equipaje: [['✈️ Viajera', { texto: 'Valentina Gómez', font: 'Righteous', c1: '#ffd166', c2: '#1d3557' }], ['🎒 Mochila', { texto: 'Mateo', linea: 'Si me encontrás, avisame', font: 'Luckiest Guy', ancho: 75, alto: 45, c1: '#3a86ff', c2: '#ffffff' }], ['🖤 Elegante', { texto: 'A. Martínez', font: 'Montserrat', qrModo: 'ninguno', c1: '#1d1f2b', c2: '#e9c46a' }]],
   idescolar: [['🎒 Mochila con QR', { forma: 'mochila', qr: true, nfc: false, c1: '#3a86ff', c3: '#ffd166', c2: '#1d1f2b' }], ['🎒 Mochila QR + NFC', { forma: 'mochila', qr: true, nfc: true, c1: '#e75480', c3: '#ffffff', c2: '#1d1f2b' }], ['🪪 Chapita', { forma: 'chapita', qr: true, c1: '#ffffff', c2: '#1d3557' }], ['🔑 Llavero NFC', { forma: 'llavero', qr: false, nfc: true, c1: '#2a9d8f', c2: '#ffffff' }]],
   nfcstand: [['📸 Instagram', { texto: 'Acercá tu celular\ny seguinos', sub: '@eltallerdealmix', c1: '#1d3557', c2: '#ffffff' }], ['⭐ Reseñas', { texto: '¿Te gustó?\nDejanos tu reseña', sub: 'Acercá tu celular', c1: '#ffffff', c2: '#1d3557' }], ['🍽️ Menú', { texto: 'Mirá el menú', sub: 'Acercá tu celular', font: 'Pacifico', c1: '#264653', c2: '#e9c46a' }]],
   braille: [['🚻 Baño', { texto: 'Baño', adorno: 'ninguno', c1: '#1d3557', c2: '#ffffff' }], ['🚪 Oficina', { texto: 'Oficina 2', ancho: 160, alto: 90, c1: '#ffffff', c2: '#1d3557' }], ['🩺 Consultorio', { texto: 'Consultorio\n1', alto: 130, c1: '#2a9d8f', c2: '#ffffff' }], ['🔥 Salida', { texto: 'Salida', ancho: 160, alto: 80, c1: '#38b000', c2: '#ffffff' }]],
@@ -7032,7 +7037,7 @@ const AID = 'https://almix-id.vercel.app';
 const aidURL = code => AID + '/t/' + (String(code || '').trim().toUpperCase() || 'DEMOESCOLAR');
 const aidCodes = () => store.get('almixIds') || [];
 const aidOk = () => !!store.get('almixIdOk');
-const AID_TPL = { escolar: '🎒 Escolar', asistencia: '🧓 Asistencia' };
+const AID_TPL = { escolar: '🎒 Escolar', asistencia: '🧓 Asistencia', pertenencias: '🧳 Pertenencias' };
 function aidNext(tpl) {
   const l = aidCodes(), c = l.find(x => x.template === tpl && !x.usado); if (!c) return null;
   c.usado = today(); store.set('almixIds', l); return c.code;
@@ -7043,7 +7048,7 @@ async function aidMint(tpl, n) {
 }
 /* Tarjetas de activación para imprimir (van dentro del paquete) */
 function aidCards(list) {
-  const card = c => `<div class="c"><div class="h"><b>Almix ID</b><span>${AID_TPL[c.template] || ''}</span></div><div class="g"><img src="${qrData(AID + '/panel', 3)}"><div><p>Activá tu identificador en<br><b>almix-id.vercel.app/panel</b></p><p class="k">Código <b>${esc(c.code)}</b></p><p class="k">PIN <b>${esc(c.pin)}</b></p></div></div><p class="s">Guardá esta tarjeta. Cargás a quién avisar y lo cambiás cuando quieras. Hecho por ${esc(Settings.brand)}.</p></div>`;
+  const card = c => `<div class="c"><div class="h"><b>Almix ID</b><span>${AID_TPL[c.template] || ''}</span></div><div class="g"><img src="${qrData(AID + '/panel?activar=' + c.code, 3)}"><div><p>Escaneá el QR para activarlo<br>o entrá a <b>almix-id.vercel.app/panel</b></p><p class="k">Código <b>${esc(c.code)}</b></p><p class="k">PIN <b>${esc(c.pin)}</b></p></div></div><p class="s">Guardá esta tarjeta. Cargás a quién avisar y lo cambiás cuando quieras. Hecho por ${esc(Settings.brand)}.</p></div>`;
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Tarjetas Almix ID</title><style>@page{size:A4;margin:10mm}body{font-family:system-ui,sans-serif;margin:0}
   .c{width:85mm;height:54mm;box-sizing:border-box;border:0.3mm dashed #bbb;border-radius:3mm;padding:4mm;display:inline-block;margin:1.5mm;vertical-align:top;position:relative;page-break-inside:avoid}
   .h{display:flex;justify-content:space-between;font-size:4mm;color:#1d3557}.g{display:flex;gap:3mm;align-items:center;margin-top:2mm}.g img{width:20mm;height:20mm;image-rendering:pixelated}
@@ -7054,9 +7059,9 @@ async function openAlmixId() {
   const l = aidCodes(), libres = t => l.filter(x => x.template === t && !x.usado).length;
   $('#formBody').innerHTML = `<p class="note">Conecta el taller con <a href="${AID}" target="_blank" rel="noopener">almix-id.vercel.app</a>: los QR y chips NFC de tus identificadores (mochila, medallas, kits) abren esa página, y la familia carga sus datos con el código y el PIN de la tarjeta de activación.</p>
     ${aidOk() ? '<p><b style="color:#2a9d8f">✔ Este taller está conectado.</b></p>' : '<div class="box" style="padding:10px"><p style="margin-top:0">Para generar códigos, primero conecta este taller (solo se puede conectar uno).</p><button type="button" class="btn acc" id="aidCon">🔗 Conectar este taller</button></div>'}
-    ${aidOk() ? `<div class="two"><div class="fld"><label class="l">Tipo</label><select id="aidT"><option value="escolar">🎒 Escolar (mochilas, kits escolares)</option><option value="asistencia">🧓 Asistencia (medallas, pulseras)</option></select></div><div class="fld"><label class="l">Cantidad</label><input type="number" id="aidN" min="1" max="100" value="10"></div></div>
+    ${aidOk() ? `<div class="two"><div class="fld"><label class="l">Tipo</label><select id="aidT"><option value="escolar">🎒 Escolar (mochilas, kits escolares)</option><option value="asistencia">🧓 Asistencia (medallas, pulseras)</option><option value="pertenencias">🧳 Pertenencias (valijas, mochilas, llaves)</option></select></div><div class="fld"><label class="l">Cantidad</label><input type="number" id="aidN" min="1" max="100" value="10"></div></div>
       <button type="button" class="btn acc" id="aidGen">＋ Generar códigos</button>
-      <p class="note">Libres: escolar ${libres('escolar')} · asistencia ${libres('asistencia')}. Cuando usas “🎟 Usar un código nuevo” en una pieza, se toma el siguiente libre.</p>
+      <p class="note">Libres: escolar ${libres('escolar')} · asistencia ${libres('asistencia')} · pertenencias ${libres('pertenencias')}. Cuando usas “🎟 Usar un código nuevo” en una pieza, se toma el siguiente libre.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button type="button" class="btn ghost sm" id="aidPrint">🖨 Imprimir tarjetas de los códigos usados sin imprimir</button><button type="button" class="btn ghost sm" id="aidSt">↻ Ver cuáles activaron</button></div>
       <div id="aidList">${l.slice(0, 80).map(c => `<div class="agrow" style="cursor:default"><span><b style="font-family:monospace">${esc(c.code)}</b> · ${AID_TPL[c.template]}${c.usado ? ` · usado ${esc(c.para || '')}` : ' · libre'}${c.impreso ? ' · 🖨' : ''}</span><small data-ast="${esc(c.code)}"><a href="${esc(aidURL(c.code))}" target="_blank">ver</a> · <a href="#" data-acard="${esc(c.code)}">tarjeta</a></small></div>`).join('') || '<p class="note">Todavía no generaste códigos.</p>'}</div>` : ''}`;
   if ($('#aidCon')) $('#aidCon').onclick = async () => { try { const r = await inboxCall('almix_id_connect', { p_secret: ensureSyncCode() }); if (!r || !r.ok) throw new Error(r?.error || 'No se pudo conectar'); store.set('almixIdOk', true); toast('Taller conectado con Almix ID ✔'); openAlmixId(); } catch (e) { toast(e.message, true); } };

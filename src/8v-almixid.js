@@ -6,7 +6,7 @@ const AID = 'https://almix-id.vercel.app';
 const aidURL = code => AID + '/t/' + (String(code || '').trim().toUpperCase() || 'DEMOESCOLAR');
 const aidCodes = () => store.get('almixIds') || [];
 const aidOk = () => !!store.get('almixIdOk');
-const AID_TPL = { escolar: '🎒 Escolar', asistencia: '🧓 Asistencia' };
+const AID_TPL = { escolar: '🎒 Escolar', asistencia: '🧓 Asistencia', pertenencias: '🧳 Pertenencias' };
 function aidNext(tpl) {
   const l = aidCodes(), c = l.find(x => x.template === tpl && !x.usado); if (!c) return null;
   c.usado = today(); store.set('almixIds', l); return c.code;
@@ -17,7 +17,7 @@ async function aidMint(tpl, n) {
 }
 /* Tarjetas de activación para imprimir (van dentro del paquete) */
 function aidCards(list) {
-  const card = c => `<div class="c"><div class="h"><b>Almix ID</b><span>${AID_TPL[c.template] || ''}</span></div><div class="g"><img src="${qrData(AID + '/panel', 3)}"><div><p>Activá tu identificador en<br><b>almix-id.vercel.app/panel</b></p><p class="k">Código <b>${esc(c.code)}</b></p><p class="k">PIN <b>${esc(c.pin)}</b></p></div></div><p class="s">Guardá esta tarjeta. Cargás a quién avisar y lo cambiás cuando quieras. Hecho por ${esc(Settings.brand)}.</p></div>`;
+  const card = c => `<div class="c"><div class="h"><b>Almix ID</b><span>${AID_TPL[c.template] || ''}</span></div><div class="g"><img src="${qrData(AID + '/panel?activar=' + c.code, 3)}"><div><p>Escaneá el QR para activarlo<br>o entrá a <b>almix-id.vercel.app/panel</b></p><p class="k">Código <b>${esc(c.code)}</b></p><p class="k">PIN <b>${esc(c.pin)}</b></p></div></div><p class="s">Guardá esta tarjeta. Cargás a quién avisar y lo cambiás cuando quieras. Hecho por ${esc(Settings.brand)}.</p></div>`;
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Tarjetas Almix ID</title><style>@page{size:A4;margin:10mm}body{font-family:system-ui,sans-serif;margin:0}
   .c{width:85mm;height:54mm;box-sizing:border-box;border:0.3mm dashed #bbb;border-radius:3mm;padding:4mm;display:inline-block;margin:1.5mm;vertical-align:top;position:relative;page-break-inside:avoid}
   .h{display:flex;justify-content:space-between;font-size:4mm;color:#1d3557}.g{display:flex;gap:3mm;align-items:center;margin-top:2mm}.g img{width:20mm;height:20mm;image-rendering:pixelated}
@@ -28,9 +28,9 @@ async function openAlmixId() {
   const l = aidCodes(), libres = t => l.filter(x => x.template === t && !x.usado).length;
   $('#formBody').innerHTML = `<p class="note">Conecta el taller con <a href="${AID}" target="_blank" rel="noopener">almix-id.vercel.app</a>: los QR y chips NFC de tus identificadores (mochila, medallas, kits) abren esa página, y la familia carga sus datos con el código y el PIN de la tarjeta de activación.</p>
     ${aidOk() ? '<p><b style="color:#2a9d8f">✔ Este taller está conectado.</b></p>' : '<div class="box" style="padding:10px"><p style="margin-top:0">Para generar códigos, primero conecta este taller (solo se puede conectar uno).</p><button type="button" class="btn acc" id="aidCon">🔗 Conectar este taller</button></div>'}
-    ${aidOk() ? `<div class="two"><div class="fld"><label class="l">Tipo</label><select id="aidT"><option value="escolar">🎒 Escolar (mochilas, kits escolares)</option><option value="asistencia">🧓 Asistencia (medallas, pulseras)</option></select></div><div class="fld"><label class="l">Cantidad</label><input type="number" id="aidN" min="1" max="100" value="10"></div></div>
+    ${aidOk() ? `<div class="two"><div class="fld"><label class="l">Tipo</label><select id="aidT"><option value="escolar">🎒 Escolar (mochilas, kits escolares)</option><option value="asistencia">🧓 Asistencia (medallas, pulseras)</option><option value="pertenencias">🧳 Pertenencias (valijas, mochilas, llaves)</option></select></div><div class="fld"><label class="l">Cantidad</label><input type="number" id="aidN" min="1" max="100" value="10"></div></div>
       <button type="button" class="btn acc" id="aidGen">＋ Generar códigos</button>
-      <p class="note">Libres: escolar ${libres('escolar')} · asistencia ${libres('asistencia')}. Cuando usas “🎟 Usar un código nuevo” en una pieza, se toma el siguiente libre.</p>
+      <p class="note">Libres: escolar ${libres('escolar')} · asistencia ${libres('asistencia')} · pertenencias ${libres('pertenencias')}. Cuando usas “🎟 Usar un código nuevo” en una pieza, se toma el siguiente libre.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button type="button" class="btn ghost sm" id="aidPrint">🖨 Imprimir tarjetas de los códigos usados sin imprimir</button><button type="button" class="btn ghost sm" id="aidSt">↻ Ver cuáles activaron</button></div>
       <div id="aidList">${l.slice(0, 80).map(c => `<div class="agrow" style="cursor:default"><span><b style="font-family:monospace">${esc(c.code)}</b> · ${AID_TPL[c.template]}${c.usado ? ` · usado ${esc(c.para || '')}` : ' · libre'}${c.impreso ? ' · 🖨' : ''}</span><small data-ast="${esc(c.code)}"><a href="${esc(aidURL(c.code))}" target="_blank">ver</a> · <a href="#" data-acard="${esc(c.code)}">tarjeta</a></small></div>`).join('') || '<p class="note">Todavía no generaste códigos.</p>'}</div>` : ''}`;
   if ($('#aidCon')) $('#aidCon').onclick = async () => { try { const r = await inboxCall('almix_id_connect', { p_secret: ensureSyncCode() }); if (!r || !r.ok) throw new Error(r?.error || 'No se pudo conectar'); store.set('almixIdOk', true); toast('Taller conectado con Almix ID ✔'); openAlmixId(); } catch (e) { toast(e.message, true); } };

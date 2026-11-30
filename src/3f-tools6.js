@@ -360,10 +360,14 @@ tool({
 /* ---------- ETIQUETAS PARA VALIJAS ---------- */
 tool({
   id: 'equipaje', name: 'Etiquetas para valijas', cat: 'texto', emo: '🧳', grad: ['#89f7fe', '#66a6ff'], tags: ['Nuevo', 'Multicolor'],
-  desc: 'Etiquetas para valijas, mochilas y bolsos con nombre, teléfono y un QR a tu WhatsApp por si se pierden. Con ranura para la correa.',
+  desc: 'Etiquetas para valijas, mochilas y bolsos con nombre y un QR de Almix ID (te avisan con su ubicación) o a tu WhatsApp. Con ranura para la correa.',
   params: [
     P.text('texto', 'Nombre', 'Valentina Gómez'), P.text('tel', 'Teléfono (con código de país)', '5491122334455'), P.text('linea', 'Frase', 'Si encontrás mi valija, escribime'),
-    P.font('font', 'Tipografía', 'Righteous'), P.chk('qr', 'QR a WhatsApp', true), P.chk('verTel', 'Mostrar el teléfono', true),
+    P.font('font', 'Tipografía', 'Righteous'),
+    P.sel('qrModo', 'El QR abre', 'almixid', [['almixid', 'Almix ID: te avisan con su ubicación (recomendado)'], ['whatsapp', 'Tu WhatsApp'], ['ninguno', 'Sin QR']]),
+    P.text('idCode', 'Código Almix ID', '', { if: p => p.qrModo === 'almixid' }),
+    P.note('<button type="button" class="btn acc sm owner" data-aid="pertenencias">🎟 Usar un código nuevo</button> El dueño lo activa con la tarjeta (código y PIN) en almix-id.vercel.app y elige qué se muestra.', { if: p => p.qrModo === 'almixid' }),
+    P.chk('verTel', 'Mostrar el teléfono', true),
     P.num('ancho', 'Ancho (mm)', 90, 60, 130, 1), P.num('alto', 'Alto (mm)', 55, 40, 90, 1), P.num('gbase', 'Grosor (mm)', 3, 2, 5, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1), P.chk('borde', 'Borde en relieve', true),
     P.hdr('Colores'), P.color('c1', 'Etiqueta (clara)', '#ffd166'), P.color('c2', 'Texto y QR (oscuro)', '#1d3557'),
     ...TSP(), ...DECORP(),
@@ -375,7 +379,8 @@ tool({
     const slot = drawField(w, h, x => { x.beginPath(); x.roundRect(x0 + 3.5 * pxmm, cy - Hp * 0.32, 3.5 * pxmm, Hp * 0.64, 1.75 * pxmm); x.fill(); });
     const base = R.sub(plate, slot), rim = p.borde ? R.sub(base, drawField(w, h, x => { x.beginPath(); x.roundRect(x0 + 1.3 * pxmm, y0 + 1.3 * pxmm, Wp - 2.6 * pxmm, Hp - 2.6 * pxmm, 5 * pxmm); x.fill(); })) : null;
     const num = String(p.tel || '').replace(/\D/g, ''); let q = null;
-    if (p.qr && num) { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; q = qrcode(0, 'L'); q.addData('https://wa.me/' + num); q.make(); }
+    const qrUrl = p.qrModo === 'almixid' ? aidURL(p.idCode) : p.qrModo === 'whatsapp' && num ? 'https://wa.me/' + num : (p.qrModo === undefined && p.qr && num ? 'https://wa.me/' + num : '');
+    if (qrUrl) { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; q = qrcode(0, 'L'); q.addData(qrUrl); q.make(); }
     const m = 4 * pxmm, cx0 = x0 + slotW * pxmm, qs = q ? Math.min(Hp - 2 * m, Math.max(q.getModuleCount() * 1.05 * pxmm, Wp * 0.3)) : 0, qx = x0 + Wp - m - qs, tx0 = cx0, tx1 = q ? qx - 3 * pxmm : x0 + Wp - m, tw = tx1 - tx0, tc = (tx0 + tx1) / 2;
     const txt = drawField(w, h, x => {
       const rows = [[p.texto, p.font, 0.3], [p.linea, 'Poppins', 0.11], [p.verTel && num ? '+' + num : '', 'Poppins', 0.13]].filter(r => String(r[0]).trim());
@@ -384,7 +389,7 @@ tool({
     });
     const top = R.union(R.dilate(R.bin(txt), w, h, 0.18 * pxmm), q ? drawField(w, h, x => drawQR(x, q, qx, cy - qs / 2, qs)) : null, rim);
     const mod = q ? qs / q.getModuleCount() / pxmm : 0;
-    return { parts: [part('Etiqueta', R.geo(base, w, h, pxmm, 0, p.gbase), p.c1), part('Texto y QR', R.geo(R.inter(top, base), w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1.5, eps: 0.2 }), p.c2)], note: `Etiqueta de ${W} × ${H} mm con ranura para una correa de hasta 25 mm.${q ? ` QR con cuadraditos de ${mod.toFixed(2)} mm${mod < 0.8 ? ': agranda la etiqueta para que se escanee bien' : ''}.` : ''} Usa PETG o TPU para que aguante los golpes.` };
+    return { parts: [part('Etiqueta', R.geo(base, w, h, pxmm, 0, p.gbase), p.c1), part('Texto y QR', R.geo(R.inter(top, base), w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1.5, eps: 0.2 }), p.c2)], note: `Etiqueta de ${W} × ${H} mm con ranura para una correa de hasta 25 mm.${q ? ` QR con cuadraditos de ${mod.toFixed(2)} mm${mod < 0.8 ? ': agranda la etiqueta para que se escanee bien' : ''}.` : ''} Usa PETG o TPU para que aguante los golpes.${p.qrModo === 'almixid' ? (p.idCode ? ` Almix ID ${String(p.idCode).toUpperCase()}: incluye su tarjeta de activación en el paquete.` : CUSTOMER ? ' El código y el PIN para activarlo vienen con tu pedido.' : ' ⚠ Falta el código Almix ID: el QR abre la demo. Toca “🎟 Usar un código nuevo”.') : ''}` };
   }
 });
 
