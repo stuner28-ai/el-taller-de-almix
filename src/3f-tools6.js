@@ -296,3 +296,60 @@ tool({
     return { parts: [part('Marcador', R.geo(b2, w, h, pxmm, 0, p.gbase), p.c1), part('Nombre', R.geo(R.inter(R.dilate(R.bin(top), w, h, 0.15 * pxmm), inner), w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 1 }), p.c2)], note: `Anillo para pies de copa de ${p.tallo} mm. Imprímelo en PETG o TPU para que se abra y cierre sin quebrarse. Para todos los invitados usa 📦 Lote.` };
   }
 });
+
+/* ---------- SEÑALÉTICA CON BRAILLE ---------- */
+/* Braille español grado 1: letras, ñ, vocales acentuadas, ü, números (signo 3456) y signos básicos */
+const BRAILLE = { a: '1', b: '12', c: '14', d: '145', e: '15', f: '124', g: '1245', h: '125', i: '24', j: '245', k: '13', l: '123', m: '134', n: '1345', o: '135', p: '1234', q: '12345', r: '1235', s: '234', t: '2345', u: '136', v: '1236', w: '2456', x: '1346', y: '13456', z: '1356', 'ñ': '12456', 'á': '12356', 'é': '2346', 'í': '34', 'ó': '346', 'ú': '23456', 'ü': '1256', '.': '3', ',': '2', ';': '23', ':': '25', '-': '36', '?': '26', '¿': '26', '!': '235', '¡': '235', '(': '126', ')': '345', '/': '6', ' ': '' };
+const BR_NUM = '1234567890'.split('').reduce((o, d, k) => (o[d] = BRAILLE['abcdefghij'[k]], o), {});
+function brailleCells(text, caps) {
+  const out = []; let inNum = false;
+  for (const ch of String(text)) {
+    if (/[0-9]/.test(ch)) { if (!inNum) { out.push('3456'); inNum = true; } out.push(BR_NUM[ch]); continue; }
+    if (inNum && /[a-j]/i.test(ch)) out.push('5'); inNum = false;
+    const lo = ch.toLowerCase(); if (!(lo in BRAILLE)) continue;
+    if (caps && ch !== lo) out.push('46'); out.push(BRAILLE[lo]);
+  }
+  return out;
+}
+tool({
+  id: 'braille', name: 'Señalética con braille', cat: 'texto', emo: '⠃', grad: ['#e0eafc', '#1d3557'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Carteles para baños, oficinas, consultorios y comercios con texto en relieve y braille real (grado 1, español). Alto contraste y medidas de punto estándar.',
+  params: [
+    P.area('texto', 'Texto', 'Baño'), P.font('font', 'Tipografía (mejor sin adornos)', 'Montserrat'),
+    P.sel('adorno', 'Pictograma', 'ninguno', ORN_OPTS), ADIMG(),
+    P.chk('braille', 'Braille debajo del texto', true), P.chk('caps', 'Marcar mayúsculas en braille', false, { if: p => p.braille }),
+    P.note('El braille se escribe según el texto (cada renglón, un renglón de braille). Puntos de 1.5 mm, separados 2.5 mm, celdas cada 6.2 mm.', { if: p => p.braille }),
+    P.num('ancho', 'Ancho (mm)', 150, 60, 250, 1), P.num('alto', 'Alto (mm)', 150, 40, 250, 1),
+    P.sel('fijacion', 'Fijación', 'cinta', [['cinta', 'Cinta doble faz'], ['tornillos', '2 agujeros para tornillos'], ['cuatro', '4 agujeros para tornillos']]),
+    P.num('gbase', 'Grosor (mm)', 3, 2, 6, 0.2), P.num('rel', 'Relieve del texto (mm)', 1, 0.8, 2, 0.1),
+    P.hdr('Colores'), P.color('c1', 'Placa', '#1d3557'), P.color('c2', 'Texto, pictograma y braille', '#ffffff'),
+    ...TSP(),
+  ],
+  async build(p) {
+    await ensureFont(p.font);
+    const lines = String(p.texto).split('\n').map(s => s.trim()).filter(Boolean), cells = p.braille ? lines.map(l => brailleCells(l, p.caps)) : [];
+    const maxC = cells.reduce((a, c) => Math.max(a, c.length), 0), mg = 10, needW = maxC ? maxC * 6.2 + 2 * mg : 0;
+    const W = Math.max(p.ancho, needW), H = p.alto, pxmm = clamp(Math.sqrt(3e6 / ((W + 4) * (H + 4))), 8, 14), w = Math.ceil((W + 4) * pxmm), h = Math.ceil((H + 4) * pxmm), x0 = 2 * pxmm, y0 = 2 * pxmm, Wp = W * pxmm, Hp = H * pxmm, cx = w / 2;
+    const plate = drawField(w, h, x => { x.beginPath(); x.roundRect(x0, y0, Wp, Hp, 5 * pxmm); x.fill(); });
+    const holes = p.fijacion === 'cinta' ? null : drawField(w, h, x => { const pts = p.fijacion === 'cuatro' ? [[1, 1], [-1, 1], [1, -1], [-1, -1]] : [[1, 0], [-1, 0]]; for (const [sx, sy] of pts) { x.beginPath(); x.arc(cx + sx * (Wp / 2 - 6 * pxmm), y0 + Hp / 2 + sy * (Hp / 2 - 6 * pxmm), 2.2 * pxmm, 0, 7); x.fill(); } });
+    const base = holes ? R.sub(plate, holes) : plate;
+    const brH = cells.length ? cells.length * 10 + 4 : 0, pad = (p.fijacion === 'cinta' ? 8 : 13) * pxmm, orn = p.adorno !== 'ninguno';
+    const areaT = y0 + pad, areaB = y0 + Hp - pad - brH * pxmm, avail = areaB - areaT, os = orn ? Math.min(avail * 0.55, Wp - 2 * pad) : 0;
+    const top = drawField(w, h, x => {
+      if (orn) ORNAMENTS[p.adorno][1](x, cx, areaT + os / 2, os);
+      const t0 = areaT + (orn ? os + 4 * pxmm : 0), th = areaB - t0;
+      if (lines.length && th > 4 * pxmm) drawText(x, lines.join('\n'), p.font, Math.min(fitText(lines.join('\n'), p.font, (Wp - 2 * pad) / pxmm, th / pxmm), 45) * pxmm, cx, t0 + th / 2);
+    });
+    /* Puntos de braille como cúpulas (tres escalones) */
+    const by0 = y0 + Hp - pad - brH * pxmm + 4 * pxmm, dots = [];
+    cells.forEach((row, li) => { const rw = row.length * 6.2 - 3.7, sx = cx - rw / 2 * pxmm; row.forEach((cell, ci) => { for (const d of cell) { const k = +d - 1, col = k < 3 ? 0 : 1, rr = k % 3; dots.push([sx + (ci * 6.2 + col * 2.5) * pxmm, by0 + (li * 10 + rr * 2.5) * pxmm]); } }); });
+    const domes = [[0.75, 0, 0.35], [0.6, 0.34, 0.2], [0.42, 0.53, 0.17]].map(([r, z, dz]) => dots.length ? R.geo(drawField(w, h, x => { for (const [a, b] of dots) { x.beginPath(); x.arc(a, b, r * pxmm, 0, 7); x.fill(); } }), w, h, pxmm, p.gbase - 0.01 + z, dz + 0.01, { minArea: 0.2, eps: 0.1 }) : null);
+    const textGeo = R.geo(R.inter(top, base), w, h, pxmm, p.gbase - 0.01, p.rel + 0.01, { minArea: 2 });
+    const parts = [part('Placa', R.geo(base, w, h, pxmm, 0, p.gbase), p.c1), part('Texto y braille', merge([textGeo, ...domes]), p.c2)];
+    const notes = [`Cartel de ${W.toFixed(0)} × ${H} mm.`];
+    if (needW > p.ancho) notes.push(`Se ensanchó a ${needW.toFixed(0)} mm para que entre el braille.`);
+    if (cells.length) notes.push(`${cells.reduce((a, c) => a + c.length, 0)} celdas de braille. Imprime la placa acostada con capa de 0.12 mm para que los puntos salgan redondos, y pide que una persona que lea braille lo revise antes de entregar.`);
+    if (p.rel < 0.8) notes.push('Para que el texto se lea al tacto, usa al menos 0.8 mm de relieve.');
+    return { parts, note: notes.join(' ') };
+  }
+});

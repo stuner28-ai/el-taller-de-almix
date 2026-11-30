@@ -67,6 +67,7 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Aviso de pedido nuevo: con la página abierta, hacer un pedido desde el celular y escuchar el sonido (y la notificación si la activaste).
 - [ ] Al marcar un pedido “Listo” o “Entregado” se abre el mensaje sugerido para el cliente.
 - [ ] Cliente: “Mis pedidos” muestra el pedido hecho y “Volver a pedir” lo suma al carrito.
+- [ ] Reseñas: mandar el mensaje “💌 Gracias y reseña”, dejar la reseña desde el celular, publicarla y ver que aparece en el enlace para clientes y en la tienda.
 - [ ] Mis fichas (medalla): dar de baja una ficha y comprobar que su QR ya no muestra los datos.
 - [ ] Kit escolar desde el enlace para clientes: el total y el descuento son correctos y el kit entra al carrito.
 - [ ] Kit escolar (dueño): el ZIP trae un 3MF por pieza y se imprimen bien.
@@ -80,3 +81,4 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Posavasos con tu imagen: el logo sale nítido.
 - [ ] Colgante para puerta: entra en un picaporte real y la ranura no se quiebra.
 - [ ] Marcador de copas en PETG: se engancha en el pie de la copa y no se cae.
+- [ ] Cartel con braille (capa 0.12): que una persona que lea braille lo pruebe al tacto.

@@ -60,7 +60,7 @@ function renderOrders() {
   rows.sort((a, b) => (a.entrega || '9999').localeCompare(b.entrega || '9999'));
   $('#orders').innerHTML = `
   <div class="hero"><div><h1>Pedidos</h1><p>Todo se guarda en este navegador. Exporta a Excel para tener respaldo.</p></div>
-  <div style="display:flex;gap:8px"><button class="btn ghost" id="oInbox">📥 Pedidos online</button><button class="btn ghost" id="oThx">💌 Tarjetas</button><button class="btn ghost" id="oCsv">⬇ Exportar Excel (CSV)</button><button class="btn acc" id="oNew">＋ Nuevo pedido</button></div></div>
+  <div style="display:flex;gap:8px"><button class="btn ghost" id="oInbox">📥 Pedidos online</button><button class="btn ghost" id="oRes">⭐ Reseñas</button><button class="btn ghost" id="oThx">💌 Tarjetas</button><button class="btn ghost" id="oCsv">⬇ Exportar Excel (CSV)</button><button class="btn acc" id="oNew">＋ Nuevo pedido</button></div></div>
   <div class="cards4">
     <div class="stat"><small>Pedidos activos</small><b>${act.length}</b></div>
     <div class="stat"><small>Por cobrar</small><b>${money(porCobrar)}</b></div>
@@ -85,7 +85,7 @@ function renderOrders() {
     const csv = '﻿' + cols.join(';') + '\n' + list.map(o => cols.map(c => `"${String(o[c] ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
     download(new Blob([csv], { type: 'text/csv' }), `pedidos_${slug(Settings.brand)}_${today()}.csv`);
   };
-  $('#oThx').onclick = () => printThanks(null); $('#oInbox').onclick = () => openInbox(); refreshInboxBadge();
+  $('#oThx').onclick = () => printThanks(null); $('#oInbox').onclick = () => openInbox(); $('#oRes').onclick = () => openResenas(); refreshInboxBadge();
   $('#orders').querySelectorAll('[data-oimg]').forEach(b => b.onclick = async () => { const d = await IDB.get('img:' + b.dataset.oimg); if (!d) return toast('No se encontró la imagen', true); const a = document.createElement('a'); a.href = d; a.download = 'imagen_cliente.jpg'; a.click(); });
   $('#orders').querySelectorAll('[data-acc]').forEach(b => b.onclick = () => acceptOrder([b.dataset.acc]));
   $('#orders').querySelectorAll('[data-wam]').forEach(b => b.onclick = () => openWaMsg(list.find(x => x.id === b.dataset.wam)));

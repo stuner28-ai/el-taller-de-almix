@@ -11,7 +11,7 @@ async function checkNewOrders(first = false) {
   if (!nuevos.length || !avisosOn()) return;
   if (first && !store.get('inboxSeen')) { store.set('inboxSeen', l.map(r => r.id)); return; }
   store.set('inboxSeen', [...seen, ...nuevos.map(r => r.id)].slice(-500));
-  const o = nuevos[0].data || {}, txt = nuevos.length > 1 ? `${nuevos.length} pedidos online nuevos` : `Pedido online de ${o.cliente || 'un cliente'} · ${money(o.total || o.precio)}`;
+  const o = nuevos[0].data || {}, txt = nuevos.length > 1 ? `${nuevos.length} novedades en Pedidos online` : o.tipo === 'resena' ? `Nueva reseña de ${o.cliente || 'un cliente'}: ${'★'.repeat(+o.estrellas || 0)}` : `Pedido online de ${o.cliente || 'un cliente'} · ${money(o.total || o.precio)}`;
   beep(); toast('📥 ' + txt);
   if ('Notification' in window && Notification.permission === 'granted') { try { const n = new Notification(Settings.brand + ' · ' + txt, { body: 'Toca para verlo en Pedidos online', icon: 'icon-192.png', tag: 'almix-pedido' }); n.onclick = () => { window.focus(); location.hash = '#/orders'; setTimeout(() => openInbox(), 400); n.close(); }; } catch (e) { } }
 }
