@@ -169,3 +169,8 @@ Probado: las 7 descargas responden y son 3MF válidos (fachada, mostrador, mesa 
 - [ ] Imprimir la fachada acostada con los detalles hacia arriba y probar las lengüetas en la base.
 - [ ] Unir las dos bases (taller + cafetería) con los puentes.
 - [ ] Uma barista en Snapmaker Orca: asignación de filamentos y vista por capas.
+
+## La cancha de Mora · Tanda 03 (la-casa-de-los-mixos/tanda-03/)
+Probado: las 6 descargas responden y son 3MF válidos (campo, arcos, marcador, conos, Mora capitana, uniones reutilizadas); enlaces desde la Tanda 01 («Más ambientes para la casa»), la Tanda 02 y Universo Mixos; la ficha de Mora capitana ahora tiene foto y descarga; vista móvil.
+- [ ] Imprimir el campo con las líneas hacia arriba y el marcador acostado; probar las lengüetas.
+- [ ] Mora capitana en Snapmaker Orca: colores y primeras capas.
