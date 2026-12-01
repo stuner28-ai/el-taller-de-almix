@@ -44,7 +44,7 @@ function route() {
   if (h.startsWith('tool/')) { const t = TOOLS.find(x => x.id === h.slice(5)); if (t && !t.link) return openTool(t); }
   if (h === 'quote') { show('quote'); renderQuote(); return; }
   if (h === 'nuevas' || h.startsWith('nuevas/')) { show('nuevas'); renderNuevas(h.slice(7)); window.scrollTo(0, 0); return; }
-  if (h === 'mixos') { show('mixos'); renderMixos(); window.scrollTo(0, 0); return; }
+  if (h === 'mixos' || h.startsWith('mixos/')) { show('mixos'); renderMixos(h.slice(6)); window.scrollTo(0, 0); return; }
   if (h === 'colecciones' || h.startsWith('colecciones/')) { show('colecciones'); renderColecciones(h.slice(12)); window.scrollTo(0, 0); return; }
   if (h === 'editor3d') { show('editor3d'); renderEditor3D(); window.scrollTo(0, 0); return; }
   if (h === 'tagsqr') { show('tagsqr'); renderTagsQR(); window.scrollTo(0, 0); return; }

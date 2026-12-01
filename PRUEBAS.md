@@ -156,3 +156,10 @@ Probado: 9 paquetes y 37 diseños; enlace directo #/nuevas/numero-mesa; generaci
 Universo Mixos ahora muestra los 5 productos «Para la casa» con enlace a su personalizador.
 - [ ] Revisar en Snapmaker Orca calce, material y soportes de cada diseño antes de fabricar (ver almix-nuevas-colecciones/MONTAJE.md).
 - [ ] Prueba física de tapas (estuche, tablero, caja de Nilo), drenaje de macetas y montaje del riel y del panel perforado.
+
+## La casa de los Mixos · Tanda 01 (Universo Mixos → 🏠 La casa de los Mixos, o la-casa-de-los-mixos/)
+Probado: las 6 descargas (Nilo, Tilo, base, pared, muebles, uniones y calibre) responden y son 3MF válidos; imágenes, guía de montaje y mapa de colores; acceso desde Universo Mixos y desde el taller (#/mixos/casa); vista móvil.
+- [ ] Imprimir primero puentes y calibre; ajustar compensación XY si hace falta.
+- [ ] Probar en seco las lengüetas de la pared en la base (0,4 mm por lado en ancho, 0,3 mm en espesor).
+- [ ] Nilo y Tilo en Snapmaker Orca: que aparezcan las 4 asignaciones de color; revisar soportes bajo la lupa, manos, hocico y borde de la maceta (capa 0,16 mm).
+- [ ] Tanda 02: ambiente de Uma sobre otra base de 180 × 142 mm con el mismo patrón de uniones.
