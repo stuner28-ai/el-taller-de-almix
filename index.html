@@ -337,6 +337,7 @@ body.trkview header nav,body.trkview #hubHint{display:none!important}
   <section id="hoy" class="page hidden"></section>
   <section id="admin" class="page hidden"></section>
   <section id="tagsqr" class="page hidden"></section>
+  <section id="editor3d" class="page hidden"></section>
   <section id="stats" class="page hidden"></section>
   <section id="plan" class="page hidden"></section>
   <section id="medir" class="page hidden"></section>
@@ -3866,9 +3867,9 @@ $('#q').addEventListener('input', renderHub);
 $('#grid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) location.hash = '#/' + (TOOLS.find(t => t.id === c.dataset.id).link || 'tool/' + c.dataset.id); });
 
 function show(view) {
-  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools', 'stats', 'plan', 'medir', 'stickers', 'caja', 'clientes', 'seguir', 'ficha', 'kit', 'resena', 'agenda', 'hoy', 'admin', 'tagsqr']) $('#' + v).classList.toggle('hidden', v !== view);
+  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools', 'stats', 'plan', 'medir', 'stickers', 'caja', 'clientes', 'seguir', 'ficha', 'kit', 'resena', 'agenda', 'hoy', 'admin', 'tagsqr', 'editor3d']) $('#' + v).classList.toggle('hidden', v !== view);
   document.querySelectorAll('.navbtn[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === view || (view === 'tool' && b.dataset.go === 'hub')));
-  $('#ddBiz').classList.toggle('on', ['quote', 'orders', 'plan', 'stats', 'catalog', 'spools', 'caja', 'clientes', 'hoy', 'admin', 'tagsqr'].includes(view)); $('#dd').classList.remove('open');
+  $('#ddBiz').classList.toggle('on', ['quote', 'orders', 'plan', 'stats', 'catalog', 'spools', 'caja', 'clientes', 'hoy', 'admin', 'tagsqr', 'editor3d'].includes(view)); $('#dd').classList.remove('open');
 }
 document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => location.hash = '#/' + (b.dataset.go === 'hub' ? '' : b.dataset.go)));
 $('#brand').addEventListener('click', () => location.hash = '#/');
@@ -3888,6 +3889,7 @@ function route() {
   if (CUSTOMER && !h.startsWith('tool/')) { show('hub'); renderHub(); return; }
   if (h.startsWith('tool/')) { const t = TOOLS.find(x => x.id === h.slice(5)); if (t && !t.link) return openTool(t); }
   if (h === 'quote') { show('quote'); renderQuote(); return; }
+  if (h === 'editor3d') { show('editor3d'); renderEditor3D(); window.scrollTo(0, 0); return; }
   if (h === 'tagsqr') { show('tagsqr'); renderTagsQR(); window.scrollTo(0, 0); return; }
   if (h === 'hoy') { show('hoy'); renderHoy(); window.scrollTo(0, 0); return; }
   if (h === 'admin' || h.startsWith('admin/')) { show('admin'); renderAdmin(h.slice(6) || 'resumen'); window.scrollTo(0, 0); return; }
@@ -7842,6 +7844,23 @@ function renderTagsQR() {
 $('#ddBiz').closest('.dd').querySelector('.ddm [data-go="admin"]').insertAdjacentHTML('afterend', '<button class="navbtn" data-go="tagsqr">🏷 Tags NFC + QR</button>');
 document.querySelector('.navbtn[data-go="tagsqr"]').addEventListener('click', () => location.hash = '#/tagsqr');
 tool({ id: 'tagsnfcqr', name: 'Tags NFC + QR', cat: 'negocio', emo: '🏷', grad: ['#ffd3a5', '#fd6585'], tags: ['Nuevo', 'Multicolor'], desc: 'Siete tags con sticker NFC de 25 mm y QR físico en la tapa. Pegás una URL, elegís el diseño y bajás el 3MF para la U1.', link: 'tagsqr' });
+
+/* ---------- Editor 3D (editor-3d/): editar STL/3MF, cortar, fusionar y pintar 4 filamentos ---------- */
+const ED3D_PAGE = 'editor-3d/index.html';
+function renderEditor3D() {
+  const P = $('#editor3d');
+  if (P.dataset.ready) return;
+  P.dataset.ready = '1';
+  P.innerHTML = `<div class="hero"><div><h1>🛠 Editor 3D</h1><p>Abrí un STL o 3MF, agregale o restale cajas, cilindros y esferas en milímetros, pintá caras con los cuatro filamentos de la U1 y descargá el 3MF listo para Snapmaker Orca.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${ED3D_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
+    <iframe id="ed3dFrame" src="${ED3D_PAGE}" title="Editor 3D" style="width:100%;min-height:760px;border:0;display:block;background:transparent"></iframe>`;
+  const f = $('#ed3dFrame');
+  const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, d.documentElement.scrollHeight) + 'px'; } catch {} };
+  f.addEventListener('load', () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch {} });
+}
+$('#ddBiz').closest('.dd').querySelector('.ddm [data-go="tagsqr"]').insertAdjacentHTML('afterend', '<button class="navbtn" data-go="editor3d">🛠 Editor 3D</button>');
+document.querySelector('.navbtn[data-go="editor3d"]').addEventListener('click', () => location.hash = '#/editor3d');
+tool({ id: 'editor3d', name: 'Editor 3D', cat: 'negocio', emo: '🛠', grad: ['#c2ffd8', '#465efb'], tags: ['Nuevo', 'Multicolor'], desc: 'Abrí un STL o 3MF, agujereá, fusioná o agregá formas en mm y pintá caras para los cuatro cabezales de la U1.', link: 'editor3d' });
 /* ============================== INICIO ============================== */
 for (const t of TOOLS) { const v = I18N_TOOLS[t.id]; if (v) { I18N_DICT[t.name] = [v[0], v[2]]; I18N_DICT[t.desc] = [v[1], v[3]]; } }
 applyBrand(); fillPrinterSelects(); renderLoadedSwatches(); applyTheme(); $('#langSel').value = Settings.lang || 'es'; route(); if (!store.get('tourDone') && !CUSTOMER) setTimeout(() => openTour(0), 900); if (Settings.lang && Settings.lang !== 'es') translateAll();

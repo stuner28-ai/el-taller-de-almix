@@ -1,0 +1,42 @@
+<!doctype html><html lang="es-AR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Editor 3D · El taller de Almix</title>
+<script>if (window.self !== window.top) document.documentElement.classList.add('embed');</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1d1f2b;--muted:#6b7080;--paper:#f3f4f8;--line:#e3e5ec;--accent:#ff6a3d;--accent2:#ff9a3d;--white:#fff;--shadow:0 1px 2px rgba(20,22,40,.06),0 6px 24px rgba(20,22,40,.06)}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px "Plus Jakarta Sans",system-ui,-apple-system,Segoe UI,Roboto,sans-serif}main{max-width:1470px;margin:auto;padding:20px clamp(12px,3vw,42px) 32px}header{display:flex;align-items:center;justify-content:space-between;gap:15px;border-bottom:1px solid var(--line);padding-bottom:13px}header strong{font-size:1.4rem}header span{font-size:.82rem;color:var(--muted);font-weight:700}.intro{display:flex;align-items:end;justify-content:space-between;gap:20px;margin:25px 0 19px}h1{font-size:clamp(1.7rem,4.5vw,2.5rem);letter-spacing:-.02em;margin:0}p{line-height:1.45;margin:7px 0;color:var(--muted)}.bar{display:flex;gap:7px;flex-wrap:wrap;align-items:center}button,.file{color:var(--ink);border:1px solid var(--line);background:var(--white);border-radius:10px;padding:8px 12px;min-height:39px;font:inherit;font-weight:800;cursor:pointer}button:hover,.file:hover{border-color:var(--ink)}button:disabled{opacity:.5;cursor:default}button.active{color:white;background:#23263a;border-color:#23263a}.primary,.file{color:white;background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;box-shadow:0 4px 12px rgba(255,106,61,.3)}.layout{display:grid;grid-template-columns:minmax(0,1fr) 345px;gap:16px;align-items:start}.viewport{background:#eef0f5;box-shadow:var(--shadow);position:relative;border-radius:15px;min-width:0;border:1px solid var(--line);overflow:hidden}#view{height:clamp(355px,64vh,760px);touch-action:none}#view canvas{display:block;width:100%;height:100%}.viewtools{padding:8px;position:absolute;top:0;left:0}.viewtools button{min-height:32px;padding:5px 9px;background:#fffdf8ee}.status{margin:0;background:#fff;border-top:1px solid var(--line);padding:9px 13px;min-height:43px;overflow-wrap:anywhere}.panel{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--shadow)}.panel section+section{border-top:1px solid var(--line);padding-top:13px;margin-top:13px}h2{font-size:.95rem;margin:0 0 8px}select,input[type=number]{width:100%;border:1px solid var(--line);background:white;border-radius:8px;color:var(--ink);padding:6px;min-height:36px;font:inherit}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:8px 0}.grid label,.hint{font-size:.82rem;color:var(--muted)}.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.slot{display:grid;grid-template-columns:1fr 24px;align-items:center}.slot button{padding:3px;border-radius:5px;min-height:35px}.slot input{width:23px;height:34px;padding:1px}.hint{margin:8px 0}.below{padding:7px 1px}.file input{position:absolute;width:1px;height:1px;opacity:0}.file:focus-within{outline:2px solid var(--ink);outline-offset:3px}#view:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}@media(max-width:850px){.intro{align-items:start;flex-direction:column;gap:12px}.layout{grid-template-columns:1fr}.panel{max-width:none}#view{height:50vh;min-height:290px}}
+header a{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font-weight:800;font-size:1.05rem}header a i{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;font-style:normal;box-shadow:0 4px 12px rgba(255,106,61,.35)}.status{color:var(--ink);font-weight:600}
+.embed header,.embed .intro>div:first-child{display:none}.embed main{padding-top:0}.embed .intro{margin:0 0 12px;justify-content:flex-start}
+.embed #view{height:580px}@media(max-width:850px){.embed #view{height:380px;min-height:0}}
+</style>
+<main>
+<header><a href="../"><i>🖨</i>El taller de Almix</a><span>EDITOR PARA IMPRESIÓN 3D</span></header>
+<div class="intro"><div><h1>Personalizá tu pieza</h1><p>Abrí un STL o 3MF. Editá el modelo en milímetros y guardalo para imprimir.</p></div><div class="bar">
+<label class="file">Abrir STL o 3MF<input id="file" type="file" accept=".stl,.3mf" aria-label="Abrir archivo STL o 3MF"></label>
+<button id="demo">Cargar tag de ejemplo</button></div></div>
+<div class="layout">
+<div><div class="viewport"><div id="view" aria-label="Visor tridimensional. Arrastrá para girar."></div><div class="bar viewtools"><button id="frame">Centrar vista</button><button id="top">Vista superior</button></div><p class="status" id="status" role="status">Arrastrá un STL o 3MF al visor para empezar.</p></div>
+<p class="below hint">Arrastrá para girar · Rueda o gesto de pinza para acercar · Regla de la cuadrícula en milímetros</p></div>
+<aside class="panel" aria-label="Herramientas">
+<section><h2>Pieza activa</h2><select id="parts" aria-label="Pieza activa"></select><p id="size" class="hint"></p><div class="bar"><button id="remove">Quitar pieza</button><button id="undo">Deshacer</button><button id="redo">Rehacer</button></div></section>
+<section><h2>Editar geometría</h2>
+<select id="shape" aria-label="Forma"><option value="caja">Caja</option><option value="cilindro">Cilindro</option><option value="esfera">Esfera</option></select>
+<div class="grid"><label>Ancho<input id="w" type="number" min=".1" max="270" step=".1" value="12"></label><label>Fondo<input id="d" type="number" min=".1" max="270" step=".1" value="12"></label><label>Alto<input id="h" type="number" min=".1" max="270" step=".1" value="8"></label></div>
+<div class="grid"><label>Centro X<input id="x" type="number" step=".1" value="0"></label><label>Centro Y<input id="y" type="number" step=".1" value="0"></label><label>Centro Z<input id="z" type="number" step=".1" value="4"></label></div>
+<label class="hint">Rotación sobre Z (°)<input id="rot" type="number" step="1" value="0"></label>
+<p class="hint">Activá «Ubicar» y tocá el modelo, o escribí la posición. La forma translúcida muestra dónde se aplicará.</p>
+<div class="bar"><button id="place">Ubicar</button><button id="add">Agregar pieza</button><button id="merge">Fusionar</button><button id="cut">Cortar</button></div></section>
+<section><h2>Pintar para cuatro filamentos</h2><div id="palette" class="slots"></div><p class="hint">Elegí un cabezal y tocá la superficie. Podés pintar una cara, una superficie conectada o toda la pieza.</p>
+<div class="bar"><button id="paint">Pintar</button><button id="paintAll">Pintar pieza</button></div><p><label class="hint"><input id="patch" type="checkbox" checked> Seleccionar superficie conectada</label></p></section>
+<section><h2>Exportar</h2><div class="bar"><button id="save3mf" class="primary">Descargar 3MF</button><button id="savestl">STL sin color</button></div></section>
+</aside>
+</div></main>
+<script src="./vendor/three.min.js"></script>
+<script src="./vendor/OrbitControls.js"></script>
+<script src="./vendor/STLLoader.js"></script>
+<script src="./vendor/csg.js"></script>
+<script src="./vendor/jszip.min.js"></script>
+<script src="./src/geometry.js"></script>
+<script src="./src/formats.js"></script>
+<script src="./src/profile.js"></script>
+<script src="./src/demo.js"></script>
+<script src="./src/app.js"></script>
+</html>

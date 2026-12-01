@@ -132,3 +132,8 @@ Probado: el QR de los 10 archivos (tapa, prueba, 7 tags, placa con sus 7 tapas) 
 - [ ] Imprimir una tapa: QR oscuro + fondo claro, escanearlo con el celular.
 - [ ] Grabar el sticker con la app de NFC (registro URL, pegar lo copiado) y acercar el celular.
 - [ ] Abrir la placa en Snapmaker Orca y revisar que asigne bien los colores.
+
+## Editor 3D (Negocio → 🛠 Editor 3D, o editor-3d/)
+Probado: carga el tag de ejemplo (6 piezas); un STL con agujero cilíndrico pasante y caras pintadas con el filamento 2 se exporta a 3MF y al reabrirlo conserva el agujero y los dos colores; vista móvil y escritorio.
+- [ ] Abrir en Snapmaker Orca un 3MF exportado: ver el agujero en la vista previa y que cada color vaya a su cabezal.
+- [ ] Probar con un STL propio grande (cortar/fusionar admite hasta 9.000 caras en la pieza activa).
