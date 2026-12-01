@@ -7844,7 +7844,7 @@ function renderTagsQR() {
     <iframe id="tqFrame" src="${TAGSQR_PAGE}" title="Personalizador de tags NFC + QR" style="width:100%;min-height:900px;border:0;display:block;background:transparent" loading="lazy"></iframe>`;
   $('#tqCopy').onclick = async () => { try { await navigator.clipboard.writeText(pub); toast('Enlace copiado: ' + pub); } catch { prompt('Copiá el enlace', pub); } };
   const f = $('#tqFrame');
-  const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, d.documentElement.scrollHeight) + 'px'; } catch {} };
+  const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, Math.ceil(d.documentElement.getBoundingClientRect().height)) + 'px'; } catch {} };
   f.addEventListener('load', () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch {} });
 }
 $('#ddBiz').closest('.dd').querySelector('.ddm [data-go="admin"]').insertAdjacentHTML('afterend', '<button class="navbtn" data-go="tagsqr">🏷 Tags NFC + QR</button>');
@@ -7861,7 +7861,7 @@ function renderEditor3D() {
     <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${ED3D_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a></div></div>
     <iframe id="ed3dFrame" src="${ED3D_PAGE}" title="Editor 3D" style="width:100%;min-height:760px;border:0;display:block;background:transparent"></iframe>`;
   const f = $('#ed3dFrame');
-  const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, d.documentElement.scrollHeight) + 'px'; } catch {} };
+  const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, Math.ceil(d.documentElement.getBoundingClientRect().height)) + 'px'; } catch {} };
   f.addEventListener('load', () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch {} });
 }
 $('#ddBiz').closest('.dd').querySelector('.ddm [data-go="tagsqr"]').insertAdjacentHTML('afterend', '<button class="navbtn" data-go="editor3d">🛠 Editor 3D</button>');
@@ -7880,7 +7880,7 @@ function renderColecciones(id) {
     <iframe id="colFrame" src="${src}" title="Colecciones 3D" style="width:100%;min-height:900px;border:0;display:block;background:transparent"></iframe>`;
   $('#colCopy').onclick = async () => { const u = pub + (id ? '?modelo=' + encodeURIComponent(id) : ''); try { await navigator.clipboard.writeText(u); toast('Enlace copiado: ' + u); } catch { prompt('Copiá el enlace', u); } };
   const f = $('#colFrame');
-  const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, d.documentElement.scrollHeight) + 'px'; } catch {} };
+  const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, Math.ceil(d.documentElement.getBoundingClientRect().height)) + 'px'; } catch {} };
   f.addEventListener('load', () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch {} });
 }
 $('#ddBiz').closest('.dd').querySelector('.ddm [data-go="editor3d"]').insertAdjacentHTML('afterend', '<button class="navbtn" data-go="colecciones">🧩 Colecciones 3D</button>');
@@ -7899,7 +7899,7 @@ function renderMixos(sub) {
     <iframe id="mxFrame" src="${src}" title="Universo Mixos" style="width:100%;min-height:900px;border:0;display:block;background:transparent"></iframe>`;
   $('#mxCopy').onclick = async () => { try { await navigator.clipboard.writeText(pub); toast('Enlace copiado: ' + pub); } catch { prompt('Copiá el enlace', pub); } };
   const f = $('#mxFrame');
-  const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, d.documentElement.scrollHeight) + 'px'; } catch {} };
+  const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, Math.ceil(d.documentElement.getBoundingClientRect().height)) + 'px'; } catch {} };
   f.addEventListener('load', () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch {} });
 }
 $('#ddBiz').closest('.dd').querySelector('.ddm [data-go="colecciones"]').insertAdjacentHTML('afterend', '<button class="navbtn" data-go="mixos">🐾 Universo Mixos</button>');
@@ -7918,7 +7918,7 @@ function renderNuevas(id) {
     <iframe id="nvFrame" src="${src}" title="Nuevas colecciones" style="width:100%;min-height:900px;border:0;display:block;background:transparent"></iframe>`;
   $('#nvCopy').onclick = async () => { try { await navigator.clipboard.writeText(pub); toast('Enlace copiado: ' + pub); } catch { prompt('Copiá el enlace', pub); } };
   const f = $('#nvFrame');
-  const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, d.documentElement.scrollHeight) + 'px'; } catch {} };
+  const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, Math.ceil(d.documentElement.getBoundingClientRect().height)) + 'px'; } catch {} };
   f.addEventListener('load', () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch {} });
 }
 $('#ddBiz').closest('.dd').querySelector('.ddm [data-go="colecciones"]').insertAdjacentHTML('afterend', '<button class="navbtn" data-go="nuevas">🗃 Nuevas colecciones</button>');

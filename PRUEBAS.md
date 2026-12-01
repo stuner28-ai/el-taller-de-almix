@@ -163,3 +163,9 @@ Probado: las 6 descargas (Nilo, Tilo, base, pared, muebles, uniones y calibre) r
 - [ ] Probar en seco las lengüetas de la pared en la base (0,4 mm por lado en ancho, 0,3 mm en espesor).
 - [ ] Nilo y Tilo en Snapmaker Orca: que aparezcan las 4 asignaciones de color; revisar soportes bajo la lupa, manos, hocico y borde de la maceta (capa 0,16 mm).
 - [ ] Tanda 02: ambiente de Uma sobre otra base de 180 × 142 mm con el mismo patrón de uniones.
+
+## La cafetería de Uma · Tanda 02 (la-casa-de-los-mixos/tanda-02/)
+Probado: las 7 descargas responden y son 3MF válidos (fachada, mostrador, mesa y banquetas, pocillos, Uma barista, base y uniones reutilizadas de la Tanda 01); enlace desde la Tanda 01 y desde Universo Mixos; la ficha de Uma barista en Universo Mixos ahora tiene foto y descarga; vista móvil.
+- [ ] Imprimir la fachada acostada con los detalles hacia arriba y probar las lengüetas en la base.
+- [ ] Unir las dos bases (taller + cafetería) con los puentes.
+- [ ] Uma barista en Snapmaker Orca: asignación de filamentos y vista por capas.

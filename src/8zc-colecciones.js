@@ -11,7 +11,7 @@ function renderColecciones(id) {
     <iframe id="colFrame" src="${src}" title="Colecciones 3D" style="width:100%;min-height:900px;border:0;display:block;background:transparent"></iframe>`;
   $('#colCopy').onclick = async () => { const u = pub + (id ? '?modelo=' + encodeURIComponent(id) : ''); try { await navigator.clipboard.writeText(u); toast('Enlace copiado: ' + u); } catch { prompt('Copiá el enlace', u); } };
   const f = $('#colFrame');
-  const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, d.documentElement.scrollHeight) + 'px'; } catch {} };
+  const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, Math.ceil(d.documentElement.getBoundingClientRect().height)) + 'px'; } catch {} };
   f.addEventListener('load', () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch {} });
 }
 $('#ddBiz').closest('.dd').querySelector('.ddm [data-go="editor3d"]').insertAdjacentHTML('afterend', '<button class="navbtn" data-go="colecciones">🧩 Colecciones 3D</button>');

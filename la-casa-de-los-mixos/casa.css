@@ -42,6 +42,7 @@ th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}th{col
 .next{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 20px;background:linear-gradient(135deg,#fff,#fff4ef)}
 .next p{margin:6px 0 0}
 .pill{display:inline-block;border-radius:999px;padding:6px 11px;background:#eef0f5;color:var(--muted);font-weight:800;font-size:.8rem;white-space:nowrap}
-.embed .mast{display:none}.embed .wrap{padding-top:0}.embed .hero{margin-top:4px}
+.back{display:none;margin:0 0 8px}.back a{color:var(--accent);font-weight:800;text-decoration:none}.scene>div h3{margin-bottom:10px}
+.embed .back{display:block}.embed .mast{display:none}.embed .wrap{padding-top:0}.embed .hero{margin-top:4px}
 @media(max-width:800px){.grid,.cols{grid-template-columns:1fr}.grid article{grid-template-columns:1fr}.grid article img{height:auto;max-height:300px}.scene,.hero{grid-template-columns:1fr}.hero img{min-height:0;max-height:320px}.scene img{max-height:330px}.next{flex-direction:column;align-items:flex-start}}
 @media(max-width:640px){.mast{flex-direction:column;align-items:flex-start;gap:8px}}

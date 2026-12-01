@@ -1,0 +1,2 @@
+# La cafetería de Uma
+Para unirla al taller imprimí una base adicional y dos puentes para la junta lateral. Probá primero el calibre de la tanda 01. Imprimí la fachada acostada con los detalles hacia arriba y colocá ambas lengüetas en las ranuras traseras. Los muebles se apoyan libremente. Los pocillos son miniaturas decorativas. Revisá en el laminador la asignación de filamentos y la vista por capas antes de imprimir.
