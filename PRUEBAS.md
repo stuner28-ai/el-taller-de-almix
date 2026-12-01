@@ -230,3 +230,10 @@ Probado en escritorio (dentro del taller) y en vista Android: catálogo → Iden
 También: el menú Negocio ahora se ve en el celular (antes la barra lo cortaba) y se desplaza cuando no entra en la pantalla.
 - [ ] Probar en un Android real (no emulado) el gesto de pinza en el visor y la descarga.
 - [ ] Importar un STL propio, cortar con un cilindro y revisar el resultado en Snapmaker Orca (escala, contacto de la inscripción y filamentos).
+
+## Tienda pública (Negocio → 🏪 Tienda pública, o tienda/)
+Adaptación: el paquete traía un servidor Python con bandeja propia; GitHub Pages no puede correrlo, así que las consultas van al buzón ya existente del taller (Supabase, función almix_tienda_enviar → solo al buzón del dispositivo principal de Almix ID). Se leen en Pedidos → 📥 Pedidos online: la idea con foto llega como «✏️ A medida» y el carrito como pedido con sus productos.
+Probado: 9 productos con foto, filtros y carrito guardado en el dispositivo; envío de un carrito (2 productos) y de una idea con foto de prueba en vista Android: ambos llegaron al buzón del taller y luego se borraron; la función rechaza consultas mal formadas; el buzón no se puede leer sin el código del taller; portada en escritorio y dentro del taller.
+- [ ] Abrir Pedidos → 📥 Pedidos online en el taller principal después de una consulta real y aceptar una.
+- [ ] Los productos no tienen precio: el carrito pide cotización (como indica el paquete).
+- [ ] Avisos por correo: no incluidos (el paquete los preveía en el servidor Python).

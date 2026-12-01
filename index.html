@@ -346,6 +346,7 @@ body.trkview header nav,body.trkview #hubHint{display:none!important}
   <section id="regalos" class="page hidden"></section>
   <section id="personalizar" class="page hidden"></section>
   <section id="estudio3d" class="page hidden"></section>
+  <section id="portada" class="page hidden"></section>
   <section id="stats" class="page hidden"></section>
   <section id="plan" class="page hidden"></section>
   <section id="medir" class="page hidden"></section>
@@ -3875,9 +3876,9 @@ $('#q').addEventListener('input', renderHub);
 $('#grid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) location.hash = '#/' + (TOOLS.find(t => t.id === c.dataset.id).link || 'tool/' + c.dataset.id); });
 
 function show(view) {
-  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools', 'stats', 'plan', 'medir', 'stickers', 'caja', 'clientes', 'seguir', 'ficha', 'kit', 'resena', 'agenda', 'hoy', 'admin', 'tagsqr', 'colecciones', 'mixos', 'nuevas', 'hogar', 'celebraciones', 'regalos', 'personalizar', 'estudio3d']) $('#' + v).classList.toggle('hidden', v !== view);
+  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools', 'stats', 'plan', 'medir', 'stickers', 'caja', 'clientes', 'seguir', 'ficha', 'kit', 'resena', 'agenda', 'hoy', 'admin', 'tagsqr', 'colecciones', 'mixos', 'nuevas', 'hogar', 'celebraciones', 'regalos', 'personalizar', 'estudio3d', 'portada']) $('#' + v).classList.toggle('hidden', v !== view);
   document.querySelectorAll('.navbtn[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === view || (view === 'tool' && b.dataset.go === 'hub')));
-  $('#ddBiz').classList.toggle('on', ['quote', 'orders', 'plan', 'stats', 'catalog', 'spools', 'caja', 'clientes', 'hoy', 'admin', 'tagsqr', 'colecciones', 'mixos', 'nuevas', 'hogar', 'celebraciones', 'regalos', 'personalizar', 'estudio3d'].includes(view)); $('#dd').classList.remove('open');
+  $('#ddBiz').classList.toggle('on', ['quote', 'orders', 'plan', 'stats', 'catalog', 'spools', 'caja', 'clientes', 'hoy', 'admin', 'tagsqr', 'colecciones', 'mixos', 'nuevas', 'hogar', 'celebraciones', 'regalos', 'personalizar', 'estudio3d', 'portada'].includes(view)); $('#dd').classList.remove('open');
 }
 document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => location.hash = '#/' + (b.dataset.go === 'hub' ? '' : b.dataset.go)));
 $('#brand').addEventListener('click', () => location.hash = '#/');
@@ -3897,6 +3898,7 @@ function route() {
   if (CUSTOMER && !h.startsWith('tool/')) { show('hub'); renderHub(); return; }
   if (h.startsWith('tool/')) { const t = TOOLS.find(x => x.id === h.slice(5)); if (t && !t.link) return openTool(t); }
   if (h === 'quote') { show('quote'); renderQuote(); return; }
+  if (h === 'portada') { show('portada'); renderPortada(); window.scrollTo(0, 0); return; }
   if (h === 'estudio3d') { show('estudio3d'); renderEstudio3D(); window.scrollTo(0, 0); return; }
   if (h === 'personalizar') { show('personalizar'); renderPersonalizar(); window.scrollTo(0, 0); return; }
   if (h === 'regalos') { show('regalos'); renderRegalos(); window.scrollTo(0, 0); return; }
@@ -8010,6 +8012,25 @@ function renderEstudio3D() {
 $('#ddBiz').closest('.dd').querySelector('.ddm [data-go="tagsqr"]').insertAdjacentHTML('beforebegin', '<button class="navbtn" data-go="estudio3d">🧊 Personalizar en 3D</button>');
 document.querySelector('.navbtn[data-go="estudio3d"]').addEventListener('click', () => location.hash = '#/estudio3d');
 tool({ id: 'estudio3d', name: 'Personalizar en 3D', cat: 'negocio', emo: '🧊', grad: ['#89f7fe', '#66a6ff'], tags: ['Nuevo', 'Multicolor'], desc: 'Elegí un producto, escribí el nombre y miralo en 3D en vivo. Después giralo, sumale texto, pintalo y bajá el 3MF.', link: 'estudio3d' });
+
+/* ---------- Tienda pública (tienda/): portada para clientes; las consultas llegan a 📥 Pedidos online ---------- */
+const PORTADA_PAGE = 'tienda/index.html';
+function renderPortada(id) {
+  const P = $('#portada'), q = id ? '?modelo=' + encodeURIComponent(id) : '', src = PORTADA_PAGE + q;
+  if (P.dataset.src === src) return;
+  P.dataset.src = src;
+  const pub = new URL('tienda/', location.href.split('#')[0]).href + q;
+  P.innerHTML = `<div class="hero"><div><h1>🏪 Tienda pública</h1><p>La portada para tus clientes: eligen modelos, arman el carrito y te piden cotización, o te mandan su idea con una foto. Todo llega a <b>Pedidos → 📥 Pedidos online</b>, que solo se ve en tu taller.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="ptCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/orders">📥 Ver pedidos online</a></div></div>
+    <iframe id="ptFrame" src="${src}" title="Tienda pública" style="width:100%;min-height:900px;border:0;display:block;background:transparent"></iframe>`;
+  $('#ptCopy').onclick = async () => { try { await navigator.clipboard.writeText(pub); toast('Enlace copiado: ' + pub); } catch { prompt('Copiá el enlace', pub); } };
+  const f = $('#ptFrame');
+  const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, Math.ceil(d.documentElement.getBoundingClientRect().height)) + 'px'; } catch {} };
+  f.addEventListener('load', () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch {} });
+}
+$('#ddBiz').closest('.dd').querySelector('.ddm [data-go="catalog"]').insertAdjacentHTML('afterend', '<button class="navbtn" data-go="portada">🏪 Tienda pública</button>');
+document.querySelector('.navbtn[data-go="portada"]').addEventListener('click', () => location.hash = '#/portada');
+tool({ id: 'tiendapublica', name: 'Tienda pública', cat: 'negocio', emo: '🏪', grad: ['#f6d365', '#fda085'], tags: ['Nuevo'], desc: 'Portada para clientes con carrito de cotización y formulario de ideas con foto. Las consultas llegan a tus pedidos online.', link: 'portada' });
 /* ============================== INICIO ============================== */
 for (const t of TOOLS) { const v = I18N_TOOLS[t.id]; if (v) { I18N_DICT[t.name] = [v[0], v[2]]; I18N_DICT[t.desc] = [v[1], v[3]]; } }
 applyBrand(); fillPrinterSelects(); renderLoadedSwatches(); applyTheme(); $('#langSel').value = Settings.lang || 'es'; route(); if (!store.get('tourDone') && !CUSTOMER) setTimeout(() => openTour(0), 900); if (Settings.lang && Settings.lang !== 'es') translateAll();
