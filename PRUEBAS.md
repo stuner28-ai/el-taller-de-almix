@@ -192,3 +192,8 @@ Probado: las 5 descargas responden y son 3MF válidos (andén, cartel, banco, va
 Probado: las 6 descargas responden y son 3MF válidos (toldo, mostrador, cajones, pizarra; base y uniones compartidas); el formulario genera la pizarra con «ÑOQUIS DE MAMÁ», «VERDULERÍA LUCÍA» (16 letras) y en minúsculas (sale en mayúsculas), y avisa si el nombre está vacío; el 3MF generado se reabre con pizarra + texto en 65 × 22 × 4,8 mm; vista móvil.
 - [ ] Imprimir una pizarra personalizada y ver que el texto de 16 letras se lea.
 - [ ] Toldo acostado con las franjas arriba; probar los postes en las ranuras.
+
+## La biblioteca de los Mixos · Tanda 08 (la-casa-de-los-mixos/tanda-08/)
+Probado: las 5 descargas responden y son 3MF válidos (estantería, sillón, carrito; base y uniones compartidas); enlaces desde la Tanda 01, las otras tandas y Universo Mixos; vista móvil.
+- [ ] biblioteca.jpg tiene las mismas fallas de render que la estación (cartel cortado «…OTECA», vetas): reemplazar por foto o render nuevo.
+- [ ] Estantería acostada con los lomos arriba; probar las lengüetas. Carrito invertido.
