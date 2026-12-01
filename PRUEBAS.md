@@ -182,3 +182,8 @@ Probado: las 6 descargas responden y son 3MF válidos (carpa, fogón, mirador nu
 ## La matera de Mixo · Tanda 05 (la-casa-de-los-mixos/tanda-05/)
 Probado: las 6 descargas responden y son 3MF válidos (panel, mesa y banquetas, termo y mate nuevos; Mixo matero en su ficha de Universo Mixos; base y uniones compartidas); la ficha de Mixo matero ahora tiene foto y descarga; menú cruzado entre las cinco tandas; vista móvil.
 - [ ] Imprimir el panel acostado y probar las lengüetas; revisar en el laminador las capas de la bombilla.
+
+## La estación de los Mixos · Tanda 06 (la-casa-de-los-mixos/tanda-06/)
+Probado: las 5 descargas responden y son 3MF válidos (andén, cartel, banco, valija; uniones compartidas); enlaces desde la Tanda 01, las otras tandas y Universo Mixos; vista móvil.
+- [ ] La imagen estacion.jpg tiene fallas de render (texto del cartel cortado, vetas en el andén): conviene reemplazarla por una foto o un render nuevo.
+- [ ] Imprimir el andén con las marcas arriba y el cartel acostado; probar las lengüetas.
