@@ -224,3 +224,9 @@ Probado: las 29 descargas (21 productos, 7 packs de colección y la plantilla CS
 - [ ] Portacorrea de pared: ensayar la carga antes de vender.
 - [ ] Correderas y encastres (jardín, consultorio, púas, mapa, truco): ajustar holguras con un prototipo.
 - [ ] Piezas de primeros años: son decorativas; fichas chicas solo con manejo adulto.
+
+## Personalizar en 3D (Negocio → 🧊 Personalizar en 3D, o estudio-3d/)
+Probado en escritorio (dentro del taller) y en vista Android: catálogo → Identificador de valija → nombre «CÓRDOBA» / «BARILOCHE» → la vista en vivo se actualiza → «Abrir diseño en el editor 3D» carga las 3 piezas → inscripción «MAMÁ» sobre la base → deshacer (3 piezas) y rehacer (4) → Descargar 3MF y reabrir con todas las piezas. El catálogo de «Personalizar y lotes» ahora tiene vista 3D en vivo; el botón del editor solo aparece dentro del Estudio.
+También: el menú Negocio ahora se ve en el celular (antes la barra lo cortaba) y se desplaza cuando no entra en la pantalla.
+- [ ] Probar en un Android real (no emulado) el gesto de pinza en el visor y la descarga.
+- [ ] Importar un STL propio, cortar con un cilindro y revisar el resultado en Snapmaker Orca (escala, contacto de la inscripción y filamentos).

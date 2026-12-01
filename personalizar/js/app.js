@@ -23,3 +23,13 @@ async function ejecutar(lote){const buttons=[el('uno'),el('lote')];buttons.forEa
  if(lote)bajar(await pack.generateAsync({type:'blob'}),'Almix-lote-'+rows.length+'.zip');estado.textContent='Generados '+rows.length+' archivos.';
  }catch(e){estado.textContent=e.message;}finally{buttons.forEach(b=>b.disabled=false);}}
 el('uno').onclick=()=>ejecutar(false);el('lote').onclick=()=>ejecutar(true);
+
+// Dentro del Estudio «Personalizar en 3D»: manda el diseño al editor 3D
+const enEstudio=(()=>{try{return window.parent!==window&&!!window.parent.document.getElementById('editorArea');}catch{return false;}})();
+el('editar3d').hidden=!enEstudio;
+el('editar3d').onclick=async()=>{
+ try{const zip=await write3mf(piezas(el('nombre').value,el('detalle').value),pal());
+ const buffer=await zip.generateAsync({type:'arraybuffer',compression:'DEFLATE'});
+ window.parent.postMessage({type:'almix:editar',buffer},location.origin==='null'?'*':location.origin,[buffer]);}
+ catch(e){estado.textContent=e.message;}
+};

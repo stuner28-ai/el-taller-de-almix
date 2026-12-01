@@ -32,7 +32,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .pbar{display:flex;gap:6px;padding:8px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .swc{display:inline-block;width:12px;height:12px;border-radius:3px;margin-left:2px;border:1px solid rgba(0,0,0,.25);vertical-align:-2px}
 header.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;padding:10px 22px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-.dd{position:relative}.ddm{display:none;position:absolute;right:0;top:115%;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.15);padding:6px;min-width:200px;z-index:40;flex-direction:column}.dd.open .ddm{display:flex}.ddm .navbtn{text-align:left}
+.dd{position:relative}.ddm{display:none;position:absolute;right:0;top:115%;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.15);padding:6px;min-width:200px;z-index:40;flex-direction:column}.dd.open .ddm{display:flex}.ddm{max-height:calc(100vh - 80px);overflow-y:auto;overscroll-behavior:contain}.ddm .navbtn{text-align:left}
 header nav{align-items:center}
 .brand{white-space:nowrap;display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;cursor:pointer}
 .brand .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;color:#fff;font-size:18px;box-shadow:0 4px 12px rgba(255,106,61,.35)}
@@ -188,6 +188,7 @@ body.dark .card .go{border-color:var(--ink)}body.dark .pill.warn{background:#3a1
 @media (max-width:860px){
   header.top{padding:8px 10px;gap:8px}
   .brand{font-size:15px;gap:8px}.brand small{display:none}.brand .logo{width:30px;height:30px;font-size:15px}
+  .dd.open .ddm{position:fixed;top:100%;right:8px;left:auto;margin-top:4px;max-height:calc(100vh - 70px);min-width:220px}
   header nav{gap:2px;overflow-x:auto;scrollbar-width:none;flex:1;justify-content:flex-end}header nav::-webkit-scrollbar{display:none}
   .navbtn{padding:7px 8px;font-size:13px;white-space:nowrap}.hsel{padding:5px 4px}
   #hub,#quote,.page{padding:16px 12px 90px}
@@ -345,6 +346,7 @@ body.trkview header nav,body.trkview #hubHint{display:none!important}
   <section id="celebraciones" class="page hidden"></section>
   <section id="regalos" class="page hidden"></section>
   <section id="personalizar" class="page hidden"></section>
+  <section id="estudio3d" class="page hidden"></section>
   <section id="stats" class="page hidden"></section>
   <section id="plan" class="page hidden"></section>
   <section id="medir" class="page hidden"></section>
