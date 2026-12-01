@@ -1,0 +1,16 @@
+[hidden]{display:none!important}
+form.regalo{grid-template-columns:repeat(4,minmax(0,1fr))}
+form.regalo input[type=color]{padding:4px;height:44px}
+form.regalo button{grid-column:span 1}
+.familias{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:12px}
+.familias section{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:14px 16px}
+.familias h2{font-size:1rem;margin:0 0 6px}
+.familias ul{list-style:none;padding:0;margin:0}
+.familias li a{display:block;padding:6px 0;color:var(--accent);font-weight:700;text-decoration:none;border-top:1px solid var(--line)}
+.familias li:first-child a{border-top:0}
+.familias li a::before{content:"⬇ "}
+.guide details{margin:0 0 6px;border-top:1px solid var(--line);padding-top:6px}
+.guide details p{margin:6px 0 4px}
+.guide summary{color:var(--ink)}
+@media(max-width:900px){form.regalo{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){form.regalo{grid-template-columns:1fr}}

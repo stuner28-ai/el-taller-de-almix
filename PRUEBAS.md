@@ -212,3 +212,9 @@ Probado: portada de Hogar con la Tanda 01; las 3 descargas (Soliflor Hélice, Ce
 Probado: las 60 descargas (48 piezas y 12 packs) responden y son archivos válidos; el generador arma las 48 combinaciones de evento y formato sin errores; textos con acentos y Ñ («SOFÍA 8 AÑOS», «PROMO 2027 ÑANDÚ») y vacío (sale sin leyenda); el botón «Personalizar» de cada evento carga el evento y su texto en el formulario; el formulario descarga boda-mesa-personalizado.3mf; vista móvil.
 - [ ] Probar un ejemplar de cada formato: encastre del cartel en el pie, resistencia del ojal (4,8 mm) y grosor de las letras.
 - [ ] Ver qué largo de nombre sigue siendo legible en la medalla y la entrada.
+
+## Regalos de evento (Negocio → 🎁 Regalos de evento, o regalos/)
+Probado: las 20 muestras responden y son 3MF válidos; el generador arma los 20 modelos con placa recta y cápsula (el de memoria no acepta mayúsculas con tilde: avisa que se pruebe sin tildes); imán y portafoto con QR rechazan example.org y generan con un enlace propio; descarga «solo placa» del trofeo; montaje en 21 desplegables; vista móvil.
+- [ ] Imán y portafoto: escanear el QR impreso y leer el NFC con el teléfono antes de entregar.
+- [ ] Soporte plegable: probar la bisagra de cinta y el ángulo con el celular previsto.
+- [ ] Ta-te-ti, rompecabezas y memoria: probar encastres y deslizamiento antes de producir.
