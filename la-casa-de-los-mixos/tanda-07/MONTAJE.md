@@ -1,0 +1,1 @@
+Imprimí el toldo acostado, con las franjas hacia arriba. Insertá los postes en las ranuras traseras. Imprimí el mostrador con la tapa contra la placa y después dalo vuelta. Acomodá ambos cajones encima y apoyá la pizarra contra el frente. Revisá colores y capas en el laminador. Para conectar el módulo usá dos puentes y probá primero el calibre.
