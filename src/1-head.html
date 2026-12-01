@@ -2,6 +2,18 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<script>
+/* Dueño vs visitante: el taller marca este dispositivo como del dueño.
+   Una visita nueva sin datos del taller que entra a la portada va a la tienda. ?taller=1 entra igual. */
+(function () { try {
+  var q = new URLSearchParams(location.search), h = location.hash || '';
+  if (q.get('taller') === '1') localStorage.setItem('t3d.dueno', '1');
+  var cliente = q.get('c') || /^#\/(d|seguir|id|kit|resena)(\/|$)/.test(h);
+  var nuevo = !Object.keys(localStorage).some(function (k) { return k.indexOf('t3d.') === 0; });
+  if (!location.search && nuevo && (h === '' || h === '#' || h === '#/')) { location.replace('tienda/'); return; }
+  if (!cliente) localStorage.setItem('t3d.dueno', '1');
+} catch (e) {} })();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>El taller de Almix · Estudio de modelos</title>
 <link rel="manifest" href="manifest.json">

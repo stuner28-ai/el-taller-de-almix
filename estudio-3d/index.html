@@ -1,4 +1,4 @@
-<!doctype html><html lang="es-AR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Personalizar en 3D · El taller de Almix</title>
+<!doctype html><html lang="es-AR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Personalizar en 3D · El taller de Almix</title><script src="../almix-modo.js"></script>
 <script>if (window.self !== window.top) document.documentElement.classList.add('embed');</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -11,7 +11,7 @@ header a{display:flex;align-items:center;gap:10px;color:var(--ink);text-decorati
 </style>
 <main>
 <header><a href="../"><i>🖨</i>El taller de Almix</a><span><a class="x" href="../personalizar/">✍️ Personalizar y lotes</a> · <a class="x" href="../celebraciones/">🎉 Souvenirs</a> · <a class="x" href="../tags-nfc-qr/">🏷 Tags NFC + QR</a></span></header>
-<nav aria-label="Área de trabajo"><button id="editorTab" aria-pressed="true">Editor 3D</button><button id="catalogTab" aria-pressed="false">Catálogo y pedidos por lista</button></nav><div id="editorArea"><div class="intro"><div><h1>Personalizar en 3D</h1><p>Abrí un STL o 3MF. Editá el modelo en milímetros y guardalo para imprimir.</p></div><div class="bar">
+<nav aria-label="Área de trabajo"><button id="editorTab" aria-pressed="true">Editor 3D</button><button id="catalogTab" aria-pressed="false">Catálogo y pedidos por lista</button></nav><div id="editorArea"><div class="intro"><div><h1>Personalizar en 3D</h1><p data-cliente="Elegí un producto en «Catálogo», escribí tu nombre y abrilo en el editor para girarlo, sumarle texto y pintarlo. Cuando te guste, sumalo al carrito.">Abrí un STL o 3MF. Editá el modelo en milímetros y guardalo para imprimir.</p></div><div class="bar">
 <label class="file">Abrir STL o 3MF<input id="file" type="file" accept=".stl,.3mf" aria-label="Abrir archivo STL o 3MF"></label>
 <button id="demo">Cargar tag de ejemplo</button></div></div>
 <div class="layout">
@@ -28,7 +28,7 @@ header a{display:flex;align-items:center;gap:10px;color:var(--ink);text-decorati
 <div class="bar"><button id="place">Ubicar</button><button id="add">Agregar pieza</button><button id="merge">Fusionar</button><button id="cut">Cortar</button></div></section>
 <section><h2>Pintar para cuatro filamentos</h2><div id="palette" class="slots"></div><p class="hint">Elegí un cabezal y tocá la superficie. Podés pintar una cara, una superficie conectada o toda la pieza.</p>
 <div class="bar"><button id="paint">Pintar</button><button id="paintAll">Pintar pieza</button></div><p><label class="hint"><input id="patch" type="checkbox" checked> Seleccionar superficie conectada</label></p></section>
-<section><h2>Exportar</h2><div class="bar"><button id="save3mf" class="primary">Descargar 3MF</button><button id="savestl">STL sin color</button></div></section>
+<section><h2 data-cliente="Tu pedido">Exportar</h2><div class="bar"><button id="save3mf" class="primary">Descargar 3MF</button><button id="savestl">STL sin color</button></div></section>
 </aside>
 </div></div><iframe hidden id="catalogFrame" title="Personalizador del catálogo Almix" src="../personalizar/index.html"></iframe></main>
 <script src="./vendor/three.min.js"></script>

@@ -2,6 +2,18 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<script>
+/* Dueño vs visitante: el taller marca este dispositivo como del dueño.
+   Una visita nueva sin datos del taller que entra a la portada va a la tienda. ?taller=1 entra igual. */
+(function () { try {
+  var q = new URLSearchParams(location.search), h = location.hash || '';
+  if (q.get('taller') === '1') localStorage.setItem('t3d.dueno', '1');
+  var cliente = q.get('c') || /^#\/(d|seguir|id|kit|resena)(\/|$)/.test(h);
+  var nuevo = !Object.keys(localStorage).some(function (k) { return k.indexOf('t3d.') === 0; });
+  if (!location.search && nuevo && (h === '' || h === '#' || h === '#/')) { location.replace('tienda/'); return; }
+  if (!cliente) localStorage.setItem('t3d.dueno', '1');
+} catch (e) {} })();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>El taller de Almix · Estudio de modelos</title>
 <link rel="manifest" href="manifest.json">
@@ -5997,7 +6009,7 @@ async function openInbox() {
   const code = sync().code;
   $('#formBody').innerHTML = !list.length ? '<p class="note">Todavía no llegaron pedidos desde tu enlace para clientes. Cuando un cliente pida, aparece acá con su diseño y su imagen.</p>' :
     list.map(r => { const o = r.data || {}; if (o.tipo === 'resena') return resenaCard(r); if (o.tipo === 'especial') return especialCard(r); return `<div class="box" style="margin:8px 0;padding:10px;display:flex;gap:10px;align-items:flex-start">${o.thumb ? `<img src="${o.thumb}" style="width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none">` : ''}
-      <div style="flex:1;min-width:0"><b>${esc(o.cliente || 'Cliente')}</b> <small style="color:var(--muted)">${new Date(r.created_at).toLocaleString('es')}</small><br><small>${esc(o.producto || '')} · ${esc(o.medidas || '')}</small><br><b style="color:var(--accent)">${money(o.precio)}</b>${o.contacto ? ` · <small>${esc(o.contacto)}</small>` : ''}${o.notas ? `<br><small style="color:var(--muted)">${esc(o.notas)}</small>` : ''}${o.items ? `<div style="margin-top:6px">${o.nro ? `<small><b>Pedido ${esc(o.nro)}</b>${o.email ? ' · ' + esc(o.email) : ''}${o.entrega ? ' · ' + esc(o.entrega) : ''}${o.pct ? ` · descuento ${o.pct} %` : ''}${o.cupon ? ` · código ${esc(o.cupon)}` : ''}${o.envio ? ` · envío ${money(o.envio)}` : ''}${o.sena ? ` · seña ${money(o.sena)}` : ''}</small>` : ''}${o.items.map(i => `<div style="display:flex;gap:6px;align-items:center;margin-top:4px">${i.thumb ? `<img src="${i.thumb}" style="width:34px;height:34px;border-radius:6px;object-fit:cover">` : ''}<small style="flex:1">${i.cant} × ${esc(i.producto)}</small><small><b>${money(i.total)}</b></small>${i.diseno ? `<a href="${esc(i.diseno)}" target="_blank" style="font-size:12px">🔗</a>` : ''}</div>`).join('')}</div>` : ''}
+      <div style="flex:1;min-width:0"><b>${esc(o.cliente || 'Cliente')}</b> <small style="color:var(--muted)">${new Date(r.created_at).toLocaleString('es')}</small><br><small>${esc(o.producto || '')} · ${esc(o.medidas || '')}</small><br><b style="color:var(--accent)">${money(o.precio)}</b>${o.contacto ? ` · <small>${esc(o.contacto)}</small>` : ''}${o.notas ? `<br><small style="color:var(--muted)">${esc(o.notas)}</small>` : ''}${o.items ? `<div style="margin-top:6px">${o.nro ? `<small><b>Pedido ${esc(o.nro)}</b>${o.email ? ' · ' + esc(o.email) : ''}${o.entrega ? ' · ' + esc(o.entrega) : ''}${o.pct ? ` · descuento ${o.pct} %` : ''}${o.cupon ? ` · código ${esc(o.cupon)}` : ''}${o.envio ? ` · envío ${money(o.envio)}` : ''}${o.sena ? ` · seña ${money(o.sena)}` : ''}</small>` : ''}${o.items.map(i => `<div style="display:flex;gap:6px;align-items:center;margin-top:4px">${i.thumb ? `<img src="${i.thumb}" style="width:34px;height:34px;border-radius:6px;object-fit:cover">` : ''}<small style="flex:1">${i.cant} × ${esc(i.producto)}</small><small><b>${money(i.total)}</b></small>${i.archivo ? `<a href="${i.archivo}" download="${esc(i.archivoNombre || 'pieza.3mf')}" style="font-size:12px" title="Archivo que armó el cliente">⬇ 3MF</a>` : i.diseno ? `<a href="${esc(i.diseno.split(' ')[0])}" target="_blank" style="font-size:12px">🔗</a>` : ''}</div>`).join('')}</div>` : ''}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn acc sm" data-iadd="${r.id}">✅ Aceptar pedido</button>${o.diseno ? `<a class="btn ghost sm" href="${esc(o.diseno)}" target="_blank">🔗 Ver diseño</a>` : ''}${o.img ? `<button type="button" class="btn ghost sm" data-iimg="${r.id}">⬇ Imagen del cliente</button>` : ''}<button type="button" class="btn ghost sm" data-idel="${r.id}">🗑</button></div></div></div>`; }).join('');
   $('#formBody').onclick = async e => {
     if (await resenaClick(e, list, code, d)) return;
@@ -6006,7 +6018,7 @@ async function openInbox() {
     const id = +(add || img || del).dataset[add ? 'iadd' : img ? 'iimg' : 'idel'], row = list.find(x => x.id === id), o = row.data || {};
     if (img) { const a = document.createElement('a'); a.href = o.img; a.download = `imagen_${slug(o.cliente || 'cliente')}.jpg`; a.click(); return; }
     const added = [];
-    if (add && o.items) { const orders = store.get('orders') || [], f = o.subtotal ? ((+o.total || 0) - (+o.envio || 0)) / o.subtotal : 1 - (+o.pct || 0) / 100; for (const it of o.items) { const oid = uid(); added.push(oid); if (it.img) await IDB.set('img:' + oid, it.img); orders.push({ id: oid, hasImg: !!it.img, creado: today(), cliente: o.cliente || 'Cliente', contacto: o.contacto || '', producto: it.producto || '', cant: it.cant || 1, precio: Math.round((+it.total || 0) * f), sena: 0, estado: 'pendiente', entrega: '', notas: [o.nro ? 'Pedido ' + o.nro : '', o.email, o.entrega, o.envio ? 'Envío ' + money(o.envio) : '', o.cupon ? 'Código ' + o.cupon : '', o.sena ? 'Seña ' + money(o.sena) : '', o.notas].filter(Boolean).join(' · '), diseno: it.diseno || '', thumb: it.thumb || '' }); } if (!saveList('orders', orders)) return;  gcRedeem(o); logOnline(o); }
+    if (add && o.items) { const orders = store.get('orders') || [], f = o.subtotal ? ((+o.total || 0) - (+o.envio || 0)) / o.subtotal : 1 - (+o.pct || 0) / 100; for (const it of o.items) { const oid = uid(); added.push(oid); if (it.img) await IDB.set('img:' + oid, it.img); if (it.archivo) await IDB.set('archivo:' + oid, { n: it.archivoNombre || 'pieza.3mf', d: it.archivo }); orders.push({ archivo: it.archivo ? (it.archivoNombre || 'pieza.3mf') : '', id: oid, hasImg: !!it.img, creado: today(), cliente: o.cliente || 'Cliente', contacto: o.contacto || '', producto: it.producto || '', cant: it.cant || 1, precio: Math.round((+it.total || 0) * f), sena: 0, estado: 'pendiente', entrega: '', notas: [o.nro ? 'Pedido ' + o.nro : '', o.email, o.entrega, o.envio ? 'Envío ' + money(o.envio) : '', o.cupon ? 'Código ' + o.cupon : '', o.sena ? 'Seña ' + money(o.sena) : '', o.notas].filter(Boolean).join(' · '), diseno: it.diseno || '', thumb: it.thumb || '' }); } if (!saveList('orders', orders)) return;  gcRedeem(o); logOnline(o); }
     else if (add) { const orders = store.get('orders') || [], oid = uid(); added.push(oid); if (o.img) await IDB.set('img:' + oid, o.img); orders.push({ id: oid, hasImg: !!o.img, creado: today(), cliente: o.cliente || 'Cliente', contacto: o.contacto || '', producto: o.producto || '', cant: 1, precio: +o.precio || 0, sena: 0, estado: 'pendiente', entrega: '', notas: o.notas || '', diseno: o.diseno || '', thumb: o.thumb || '' }); if (!saveList('orders', orders)) return; logOnline(o); }
     if (add || del) { if (del && !confirm('¿Borrar este pedido online?')) return; try { await inboxCall('almix_inbox_delete', { p_secret: code, p_id: id }); } catch (er) { } toast(add ? 'Agregado a tus pedidos ✔' : 'Pedido online borrado'); d.close(); if (location.hash === '#/orders') renderOrders(); if (add && added.length) setTimeout(() => acceptOrder(added, o), 150); }
   };
@@ -7461,6 +7473,8 @@ function refreshWork() { const h = location.hash; if (h === '#/orders') renderOr
 
 /* ---------- Construir las piezas de un pedido ---------- */
 const imgFromData = url => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+/* Pedido con archivos: diseño del taller, 3MF que mandó el cliente o modelo de la tienda */
+function tieneArchivos(o) { return !!(orderDesign(o) || o.archivo || /\.3mf(\s|$)/i.test(o.diseno || '')); }
 async function buildOrder(o) {
   const d = orderDesign(o); if (!d) return null; const { t } = d, st = { ...d.st }, warn = [];
   for (const f of t.params.filter(f => f.t === 'img')) { const url = o.hasImg ? await IDB.get('img:' + o.id) : null; if (url) st[f.k] = await imgFromData(url); else if (o.hasImg) warn.push('No encontré la imagen del cliente en este dispositivo: ábrelo con 🔗 y cárgala a mano.'); }
@@ -7475,11 +7489,23 @@ async function buildOrder(o) {
   return { t, st, parts, slots, cfg: printCfg(t.id, st), size, est: e, note, warn, chip: parts.some(p => p.chip) };
 }
 async function orderZip(list, name) {
-  list = list.filter(o => orderDesign(o)); if (!list.length) return toast('Estos pedidos no tienen un diseño guardado para generar (se cargaron a mano).', true);
+  const archivoDelCliente = o => o.archivo || /\.3mf(\s|$)/i.test(o.diseno || '');
+  list = list.filter(o => orderDesign(o) || archivoDelCliente(o)); if (!list.length) return toast('Estos pedidos no tienen un diseño guardado para generar (se cargaron a mano).', true);
   toast(`Generando ${list.length} pedido${list.length > 1 ? 's' : ''}… puede tardar unos segundos`); $('#busy').classList.remove('hidden'); const files = {}, rows = [], all = ordersAll();
   try {
     for (const o of list) {
-      await nextFrame(); let b; try { b = await buildOrder(o); } catch (e) { rows.push({ o, err: e.message }); continue; }
+      await nextFrame();
+      if (!orderDesign(o) && archivoDelCliente(o)) { // pedido de la tienda: va el archivo tal cual
+        try {
+          const base = `${slug(o.cliente)}_${slug(o.producto).slice(0, 30)}_x${o.cant || 1}`;
+          const libre = n => { let k = 2, m = n; while (files[m]) m = n.replace(/(\.\w+)$/, '_' + (k++) + '$1'); return m; };
+          if (o.archivo) { const f = await IDB.get('archivo:' + o.id); if (!f) throw new Error('El archivo del cliente no está en este dispositivo'); files[libre(base + '.' + (f.n.split('.').pop() || '3mf'))] = new Uint8Array(await (await fetch(f.d)).arrayBuffer()); }
+          else { const urls = String(o.diseno).split(' ').filter(u => /\.3mf$/i.test(u)); for (const [k, u] of urls.entries()) files[libre(base + (urls.length > 1 ? '_' + (k + 1) : '') + '.3mf')] = new Uint8Array(await (await fetch(u)).arrayBuffer()); }
+          rows.push({ o, err: 'Archivo de la tienda incluido tal cual: revisá colores y piezas en el laminador' });
+        } catch (e) { rows.push({ o, err: e.message }); }
+        continue;
+      }
+      let b; try { b = await buildOrder(o); } catch (e) { rows.push({ o, err: e.message }); continue; }
       const fn = `${slug(o.cliente)}_${slug(o.producto).slice(0, 30)}_x${o.cant || 1}.3mf`; files[fn] = threeMF(b.parts, b.slots, `${o.producto} · ${o.cliente}`, b.cfg); rows.push({ o, b, fn });
       const x = all.find(y => y.id === o.id); if (x && b.est) { x.gramos = Math.round(b.est.grams * (x.cant || 1)); if (!+x.horas) x.horas = Math.max(0.1, Math.round(b.est.hours * (x.cant || 1) * 10) / 10); }
     }
@@ -7614,7 +7640,7 @@ function renderHoy() {
       return `<div class="box" style="flex:1;min-width:260px"><h3 style="margin:0">${esc(p)}</h3>${cur ? (() => { const end = endTime(cur), left = end - Date.now(), pc = +cur.horas ? clamp((Date.now() - cur.inicio) / (end - cur.inicio), 0, 1) : 0; return `<div style="margin:8px 0"><b>Imprimiendo:</b> ${esc(cur.producto)} <small>(${esc(cur.cliente)})</small><div class="bar"><i style="width:${pc * 100}%;background:#3a86ff"></i></div><small>${+cur.horas ? (left > 0 ? `Termina a las ${new Date(end).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })} · faltan ${hm(left)}` : '<b style="color:#2a9d8f">Ya debería haber terminado</b>') : 'Sin horas estimadas'}</small><div style="margin-top:6px"><button class="btn acc sm" data-hdone="${cur.id}">✔ Terminó</button> <button class="btn ghost sm" data-hstop="${cur.id}">✖ Falló / cancelar</button></div></div>`; })() : '<p class="note">Libre.</p>'}
         ${q.length ? `<small style="color:var(--muted);font-weight:700">En cola para esta impresora</small>${q.map(o => card(o, `<div style="margin-top:4px"><button class="btn ghost sm" data-hgo="${o.id}" data-pr="${esc(p)}">▶ Empezar</button></div>`)).join('')}` : ''}</div>`; }).join('')}</div>
     <div class="qgrid" style="grid-template-columns:1fr 1fr;margin-top:18px">
-      <div class="box"><h3>Para imprimir (${toPrint.length})</h3><p class="sub">Ordenado por fecha de entrega. Elige la impresora y toca ▶.</p>${toPrint.map(o => card(o, `<div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap"><select data-hpr="${o.id}" style="border:1px solid var(--line);border-radius:8px;padding:3px">${prs.map(p => `<option${p === (o.impresora || prs[0]) ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select><input type="number" step="0.5" data-hh="${o.id}" value="${o.horas || ''}" placeholder="horas" style="width:64px;border:1px solid var(--line);border-radius:8px;padding:3px"><button class="btn ghost sm" data-hgo="${o.id}">▶ Empezar</button>${orderDesign(o) ? `<button class="btn ghost sm" data-hzip="${o.id}">⬇</button>` : ''}</div>`)).join('') || '<p class="note">Nada pendiente de imprimir 🎉</p>'}</div>
+      <div class="box"><h3>Para imprimir (${toPrint.length})</h3><p class="sub">Ordenado por fecha de entrega. Elige la impresora y toca ▶.</p>${toPrint.map(o => card(o, `<div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap"><select data-hpr="${o.id}" style="border:1px solid var(--line);border-radius:8px;padding:3px">${prs.map(p => `<option${p === (o.impresora || prs[0]) ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select><input type="number" step="0.5" data-hh="${o.id}" value="${o.horas || ''}" placeholder="horas" style="width:64px;border:1px solid var(--line);border-radius:8px;padding:3px"><button class="btn ghost sm" data-hgo="${o.id}">▶ Empezar</button>${tieneArchivos(o) ? `<button class="btn ghost sm" data-hzip="${o.id}">⬇</button>` : ''}</div>`)).join('') || '<p class="note">Nada pendiente de imprimir 🎉</p>'}</div>
       <div class="box"><h3>Terminando (${enProceso.length})</h3><p class="sub">Impresos: falta post-proceso, chip, tarjeta o empaque.</p>${enProceso.map(o => card(o)).join('') || '<p class="note">Nada en esta etapa.</p>'}
         <h3 style="margin-top:16px">Listos para entregar (${listos.length})</h3>${listos.map(o => card(o, `<div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">${!stepDone(o, 'avisado') ? `<button class="btn acc sm" data-hwa="${o.id}">💬 Avisar</button>` : '<small>✔ avisado</small>'}<button class="btn ghost sm" data-hrem="${o.id}">🧾 Remito</button><button class="btn ghost sm" data-hdel="${o.id}">✅ Entregado</button></div>`)).join('') || '<p class="note">Nada listo todavía.</p>'}</div></div>`;
   const H = $('#hoy'), find = id => ordersAll().find(o => o.id === id);
@@ -7637,11 +7663,11 @@ const _renderOrdersW = renderOrders;
 renderOrders = function () {
   _renderOrdersW(); const list = ordersAll();
   $('#orders').querySelectorAll('[data-ed]').forEach(b => { const o = list.find(x => x.id === b.dataset.ed); if (!o) return; const [n, tot] = stepProgress(o);
-    b.insertAdjacentHTML('beforebegin', `<button class="ibtn" data-ws="${o.id}" title="Pasos del pedido" style="width:auto;padding:0 6px;font-size:12px;font-weight:800;${n === tot ? 'color:#2a9d8f' : ''}">☑ ${n}/${tot}</button>${orderDesign(o) ? `<button class="ibtn" data-wz="${o.id}" title="Archivos para imprimir (3MF + hoja de trabajo)">⬇</button>` : ''}<button class="ibtn" data-wr="${o.id}" title="Remito para el paquete">🧾</button>`); });
+    b.insertAdjacentHTML('beforebegin', `<button class="ibtn" data-ws="${o.id}" title="Pasos del pedido" style="width:auto;padding:0 6px;font-size:12px;font-weight:800;${n === tot ? 'color:#2a9d8f' : ''}">☑ ${n}/${tot}</button>${tieneArchivos(o) ? `<button class="ibtn" data-wz="${o.id}" title="Archivos para imprimir (3MF + hoja de trabajo)">⬇</button>` : ''}<button class="ibtn" data-wr="${o.id}" title="Remito para el paquete">🧾</button>`); });
   $('#orders').querySelectorAll('[data-ws]').forEach(b => b.onclick = () => openSteps(b.dataset.ws));
   $('#orders').querySelectorAll('[data-wz]').forEach(b => b.onclick = () => { const o = list.find(x => x.id === b.dataset.wz); orderZip([o], `${slug(o.cliente)}_${slug(o.producto).slice(0, 24)}.zip`); });
   $('#orders').querySelectorAll('[data-wr]').forEach(b => b.onclick = () => printRemito(list.find(x => x.id === b.dataset.wr)));
-  const act = list.filter(o => !['entregado', 'cancelado'].includes(o.estado) && orderDesign(o) && !stepDone(o, 'impreso'));
+  const act = list.filter(o => !['entregado', 'cancelado'].includes(o.estado) && tieneArchivos(o) && !stepDone(o, 'impreso'));
   if (act.length) $('#oNew').insertAdjacentHTML('beforebegin', `<button class="btn ghost" id="oZipAll" title="Un ZIP con los 3MF de todos los pedidos sin imprimir y la hoja de trabajo">⬇ Archivos pendientes (${act.length})</button>`);
   if ($('#oZipAll')) $('#oZipAll').onclick = () => orderZip(act, `para_imprimir_${today()}.zip`);
 };
@@ -8021,7 +8047,7 @@ function renderPortada(id) {
   P.dataset.src = src;
   const pub = new URL('tienda/', location.href.split('#')[0]).href + q;
   P.innerHTML = `<div class="hero"><div><h1>🏪 Tienda pública</h1><p>La portada para tus clientes: eligen modelos, arman el carrito y te piden cotización, o te mandan su idea con una foto. Todo llega a <b>Pedidos → 📥 Pedidos online</b>, que solo se ve en tu taller.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="ptCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/orders">📥 Ver pedidos online</a></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="ptCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="${PORTADA_PAGE}?cliente=1" target="_blank" rel="noopener">👀 Ver como cliente</a><a class="btn ghost" href="#/orders">📥 Ver pedidos online</a></div></div>
     <iframe id="ptFrame" src="${src}" title="Tienda pública" style="width:100%;min-height:900px;border:0;display:block;background:transparent"></iframe>`;
   $('#ptCopy').onclick = async () => { try { await navigator.clipboard.writeText(pub); toast('Enlace copiado: ' + pub); } catch { prompt('Copiá el enlace', pub); } };
   const f = $('#ptFrame');

@@ -29,6 +29,8 @@ function refreshWork() { const h = location.hash; if (h === '#/orders') renderOr
 
 /* ---------- Construir las piezas de un pedido ---------- */
 const imgFromData = url => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+/* Pedido con archivos: diseño del taller, 3MF que mandó el cliente o modelo de la tienda */
+function tieneArchivos(o) { return !!(orderDesign(o) || o.archivo || /\.3mf(\s|$)/i.test(o.diseno || '')); }
 async function buildOrder(o) {
   const d = orderDesign(o); if (!d) return null; const { t } = d, st = { ...d.st }, warn = [];
   for (const f of t.params.filter(f => f.t === 'img')) { const url = o.hasImg ? await IDB.get('img:' + o.id) : null; if (url) st[f.k] = await imgFromData(url); else if (o.hasImg) warn.push('No encontré la imagen del cliente en este dispositivo: ábrelo con 🔗 y cárgala a mano.'); }
@@ -43,11 +45,23 @@ async function buildOrder(o) {
   return { t, st, parts, slots, cfg: printCfg(t.id, st), size, est: e, note, warn, chip: parts.some(p => p.chip) };
 }
 async function orderZip(list, name) {
-  list = list.filter(o => orderDesign(o)); if (!list.length) return toast('Estos pedidos no tienen un diseño guardado para generar (se cargaron a mano).', true);
+  const archivoDelCliente = o => o.archivo || /\.3mf(\s|$)/i.test(o.diseno || '');
+  list = list.filter(o => orderDesign(o) || archivoDelCliente(o)); if (!list.length) return toast('Estos pedidos no tienen un diseño guardado para generar (se cargaron a mano).', true);
   toast(`Generando ${list.length} pedido${list.length > 1 ? 's' : ''}… puede tardar unos segundos`); $('#busy').classList.remove('hidden'); const files = {}, rows = [], all = ordersAll();
   try {
     for (const o of list) {
-      await nextFrame(); let b; try { b = await buildOrder(o); } catch (e) { rows.push({ o, err: e.message }); continue; }
+      await nextFrame();
+      if (!orderDesign(o) && archivoDelCliente(o)) { // pedido de la tienda: va el archivo tal cual
+        try {
+          const base = `${slug(o.cliente)}_${slug(o.producto).slice(0, 30)}_x${o.cant || 1}`;
+          const libre = n => { let k = 2, m = n; while (files[m]) m = n.replace(/(\.\w+)$/, '_' + (k++) + '$1'); return m; };
+          if (o.archivo) { const f = await IDB.get('archivo:' + o.id); if (!f) throw new Error('El archivo del cliente no está en este dispositivo'); files[libre(base + '.' + (f.n.split('.').pop() || '3mf'))] = new Uint8Array(await (await fetch(f.d)).arrayBuffer()); }
+          else { const urls = String(o.diseno).split(' ').filter(u => /\.3mf$/i.test(u)); for (const [k, u] of urls.entries()) files[libre(base + (urls.length > 1 ? '_' + (k + 1) : '') + '.3mf')] = new Uint8Array(await (await fetch(u)).arrayBuffer()); }
+          rows.push({ o, err: 'Archivo de la tienda incluido tal cual: revisá colores y piezas en el laminador' });
+        } catch (e) { rows.push({ o, err: e.message }); }
+        continue;
+      }
+      let b; try { b = await buildOrder(o); } catch (e) { rows.push({ o, err: e.message }); continue; }
       const fn = `${slug(o.cliente)}_${slug(o.producto).slice(0, 30)}_x${o.cant || 1}.3mf`; files[fn] = threeMF(b.parts, b.slots, `${o.producto} · ${o.cliente}`, b.cfg); rows.push({ o, b, fn });
       const x = all.find(y => y.id === o.id); if (x && b.est) { x.gramos = Math.round(b.est.grams * (x.cant || 1)); if (!+x.horas) x.horas = Math.max(0.1, Math.round(b.est.hours * (x.cant || 1) * 10) / 10); }
     }
@@ -182,7 +196,7 @@ function renderHoy() {
       return `<div class="box" style="flex:1;min-width:260px"><h3 style="margin:0">${esc(p)}</h3>${cur ? (() => { const end = endTime(cur), left = end - Date.now(), pc = +cur.horas ? clamp((Date.now() - cur.inicio) / (end - cur.inicio), 0, 1) : 0; return `<div style="margin:8px 0"><b>Imprimiendo:</b> ${esc(cur.producto)} <small>(${esc(cur.cliente)})</small><div class="bar"><i style="width:${pc * 100}%;background:#3a86ff"></i></div><small>${+cur.horas ? (left > 0 ? `Termina a las ${new Date(end).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })} · faltan ${hm(left)}` : '<b style="color:#2a9d8f">Ya debería haber terminado</b>') : 'Sin horas estimadas'}</small><div style="margin-top:6px"><button class="btn acc sm" data-hdone="${cur.id}">✔ Terminó</button> <button class="btn ghost sm" data-hstop="${cur.id}">✖ Falló / cancelar</button></div></div>`; })() : '<p class="note">Libre.</p>'}
         ${q.length ? `<small style="color:var(--muted);font-weight:700">En cola para esta impresora</small>${q.map(o => card(o, `<div style="margin-top:4px"><button class="btn ghost sm" data-hgo="${o.id}" data-pr="${esc(p)}">▶ Empezar</button></div>`)).join('')}` : ''}</div>`; }).join('')}</div>
     <div class="qgrid" style="grid-template-columns:1fr 1fr;margin-top:18px">
-      <div class="box"><h3>Para imprimir (${toPrint.length})</h3><p class="sub">Ordenado por fecha de entrega. Elige la impresora y toca ▶.</p>${toPrint.map(o => card(o, `<div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap"><select data-hpr="${o.id}" style="border:1px solid var(--line);border-radius:8px;padding:3px">${prs.map(p => `<option${p === (o.impresora || prs[0]) ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select><input type="number" step="0.5" data-hh="${o.id}" value="${o.horas || ''}" placeholder="horas" style="width:64px;border:1px solid var(--line);border-radius:8px;padding:3px"><button class="btn ghost sm" data-hgo="${o.id}">▶ Empezar</button>${orderDesign(o) ? `<button class="btn ghost sm" data-hzip="${o.id}">⬇</button>` : ''}</div>`)).join('') || '<p class="note">Nada pendiente de imprimir 🎉</p>'}</div>
+      <div class="box"><h3>Para imprimir (${toPrint.length})</h3><p class="sub">Ordenado por fecha de entrega. Elige la impresora y toca ▶.</p>${toPrint.map(o => card(o, `<div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap"><select data-hpr="${o.id}" style="border:1px solid var(--line);border-radius:8px;padding:3px">${prs.map(p => `<option${p === (o.impresora || prs[0]) ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select><input type="number" step="0.5" data-hh="${o.id}" value="${o.horas || ''}" placeholder="horas" style="width:64px;border:1px solid var(--line);border-radius:8px;padding:3px"><button class="btn ghost sm" data-hgo="${o.id}">▶ Empezar</button>${tieneArchivos(o) ? `<button class="btn ghost sm" data-hzip="${o.id}">⬇</button>` : ''}</div>`)).join('') || '<p class="note">Nada pendiente de imprimir 🎉</p>'}</div>
       <div class="box"><h3>Terminando (${enProceso.length})</h3><p class="sub">Impresos: falta post-proceso, chip, tarjeta o empaque.</p>${enProceso.map(o => card(o)).join('') || '<p class="note">Nada en esta etapa.</p>'}
         <h3 style="margin-top:16px">Listos para entregar (${listos.length})</h3>${listos.map(o => card(o, `<div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">${!stepDone(o, 'avisado') ? `<button class="btn acc sm" data-hwa="${o.id}">💬 Avisar</button>` : '<small>✔ avisado</small>'}<button class="btn ghost sm" data-hrem="${o.id}">🧾 Remito</button><button class="btn ghost sm" data-hdel="${o.id}">✅ Entregado</button></div>`)).join('') || '<p class="note">Nada listo todavía.</p>'}</div></div>`;
   const H = $('#hoy'), find = id => ordersAll().find(o => o.id === id);
@@ -205,11 +219,11 @@ const _renderOrdersW = renderOrders;
 renderOrders = function () {
   _renderOrdersW(); const list = ordersAll();
   $('#orders').querySelectorAll('[data-ed]').forEach(b => { const o = list.find(x => x.id === b.dataset.ed); if (!o) return; const [n, tot] = stepProgress(o);
-    b.insertAdjacentHTML('beforebegin', `<button class="ibtn" data-ws="${o.id}" title="Pasos del pedido" style="width:auto;padding:0 6px;font-size:12px;font-weight:800;${n === tot ? 'color:#2a9d8f' : ''}">☑ ${n}/${tot}</button>${orderDesign(o) ? `<button class="ibtn" data-wz="${o.id}" title="Archivos para imprimir (3MF + hoja de trabajo)">⬇</button>` : ''}<button class="ibtn" data-wr="${o.id}" title="Remito para el paquete">🧾</button>`); });
+    b.insertAdjacentHTML('beforebegin', `<button class="ibtn" data-ws="${o.id}" title="Pasos del pedido" style="width:auto;padding:0 6px;font-size:12px;font-weight:800;${n === tot ? 'color:#2a9d8f' : ''}">☑ ${n}/${tot}</button>${tieneArchivos(o) ? `<button class="ibtn" data-wz="${o.id}" title="Archivos para imprimir (3MF + hoja de trabajo)">⬇</button>` : ''}<button class="ibtn" data-wr="${o.id}" title="Remito para el paquete">🧾</button>`); });
   $('#orders').querySelectorAll('[data-ws]').forEach(b => b.onclick = () => openSteps(b.dataset.ws));
   $('#orders').querySelectorAll('[data-wz]').forEach(b => b.onclick = () => { const o = list.find(x => x.id === b.dataset.wz); orderZip([o], `${slug(o.cliente)}_${slug(o.producto).slice(0, 24)}.zip`); });
   $('#orders').querySelectorAll('[data-wr]').forEach(b => b.onclick = () => printRemito(list.find(x => x.id === b.dataset.wr)));
-  const act = list.filter(o => !['entregado', 'cancelado'].includes(o.estado) && orderDesign(o) && !stepDone(o, 'impreso'));
+  const act = list.filter(o => !['entregado', 'cancelado'].includes(o.estado) && tieneArchivos(o) && !stepDone(o, 'impreso'));
   if (act.length) $('#oNew').insertAdjacentHTML('beforebegin', `<button class="btn ghost" id="oZipAll" title="Un ZIP con los 3MF de todos los pedidos sin imprimir y la hoja de trabajo">⬇ Archivos pendientes (${act.length})</button>`);
   if ($('#oZipAll')) $('#oZipAll').onclick = () => orderZip(act, `para_imprimir_${today()}.zip`);
 };

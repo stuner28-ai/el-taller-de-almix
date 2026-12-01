@@ -7,7 +7,7 @@ function renderPortada(id) {
   P.dataset.src = src;
   const pub = new URL('tienda/', location.href.split('#')[0]).href + q;
   P.innerHTML = `<div class="hero"><div><h1>🏪 Tienda pública</h1><p>La portada para tus clientes: eligen modelos, arman el carrito y te piden cotización, o te mandan su idea con una foto. Todo llega a <b>Pedidos → 📥 Pedidos online</b>, que solo se ve en tu taller.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="ptCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/orders">📥 Ver pedidos online</a></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="ptCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="${PORTADA_PAGE}?cliente=1" target="_blank" rel="noopener">👀 Ver como cliente</a><a class="btn ghost" href="#/orders">📥 Ver pedidos online</a></div></div>
     <iframe id="ptFrame" src="${src}" title="Tienda pública" style="width:100%;min-height:900px;border:0;display:block;background:transparent"></iframe>`;
   $('#ptCopy').onclick = async () => { try { await navigator.clipboard.writeText(pub); toast('Enlace copiado: ' + pub); } catch { prompt('Copiá el enlace', pub); } };
   const f = $('#ptFrame');
