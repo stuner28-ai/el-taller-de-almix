@@ -1,0 +1,1 @@
+Las tres piezas están orientadas sobre su base y cada una usa un solo color. Verificá en el laminador el filamento asignado y la vista por capas. Hélice está diseñado para tallos secos. Revisá el borde de Marea y el remate del cono de Faro en los prototipos. Registrá tiempo y material antes de fijar precio.

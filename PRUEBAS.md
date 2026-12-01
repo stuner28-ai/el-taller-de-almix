@@ -202,3 +202,8 @@ Probado: las 5 descargas responden y son 3MF válidos (estantería, sillón, car
 Probado: Mixo clásico, Mora escaladora y Uma pastelera aparecen con etiqueta «Nueva · Tanda 09», foto y descarga (3MF válidos); cada ficha de Mixo, Mora y Uma en «La familia» lista sus figuras con enlace; vista móvil.
 - [ ] Imprimir las tres; revisar soportes bajo el hocico, los brazos y la bandeja de Uma.
 - [ ] Registrar material total, tiempo real y acabado del rostro para fijar precio; sacar fotos de producto.
+
+## Hogar · Tanda 01 · Decoración (Negocio → 🏡 Hogar, o hogar/tanda-01/)
+Probado: portada de Hogar con la Tanda 01; las 3 descargas (Soliflor Hélice, Centro Marea, Alhajero Faro) responden y son 3MF válidos; fotos y medidas; acceso desde el menú del taller, Nuevas colecciones, Colecciones 3D y Universo Mixos; vista móvil.
+- [ ] Imprimir prototipos: revisar el borde de Marea y el remate del cono de Faro; Hélice solo para tallos secos.
+- [ ] Registrar tiempo y material para fijar precio; sacar fotos de las piezas impresas.
