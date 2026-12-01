@@ -1,0 +1,19 @@
+
+/* ---------- Universo Mixos (universo-mixos/): llaveros, imanes y figuras de 90 mm ---------- */
+const MIXOS_PAGE = 'universo-mixos/index.html';
+function renderMixos() {
+  const P = $('#mixos');
+  if (P.dataset.ready) return;
+  P.dataset.ready = '1';
+  const pub = new URL('universo-mixos/', location.href.split('#')[0]).href;
+  P.innerHTML = `<div class="hero"><div><h1>🐾 Universo Mixos</h1><p>Mixo, Mora, Uma, Nilo y Tilo en llaveros e imanes, y las figuras de 90 mm. Cada ficha descarga su 3MF para la U1.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${MIXOS_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="mxCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
+    <iframe id="mxFrame" src="${MIXOS_PAGE}" title="Universo Mixos" style="width:100%;min-height:900px;border:0;display:block;background:transparent"></iframe>`;
+  $('#mxCopy').onclick = async () => { try { await navigator.clipboard.writeText(pub); toast('Enlace copiado: ' + pub); } catch { prompt('Copiá el enlace', pub); } };
+  const f = $('#mxFrame');
+  const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, d.documentElement.scrollHeight) + 'px'; } catch {} };
+  f.addEventListener('load', () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch {} });
+}
+$('#ddBiz').closest('.dd').querySelector('.ddm [data-go="colecciones"]').insertAdjacentHTML('afterend', '<button class="navbtn" data-go="mixos">🐾 Universo Mixos</button>');
+document.querySelector('.navbtn[data-go="mixos"]').addEventListener('click', () => location.hash = '#/mixos');
+tool({ id: 'universomixos', name: 'Universo Mixos', cat: 'negocio', emo: '🐾', grad: ['#ffb199', '#ff0844'], tags: ['Nuevo', 'Multicolor'], desc: 'Mixo y la familia de pandas rojos: llaveros, imanes y figuras de 90 mm listos para imprimir y vender.', link: 'mixos' });

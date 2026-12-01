@@ -143,3 +143,10 @@ Probado: 7 colecciones y 21 diseños; enlace directo #/colecciones/fiesta y ?mod
 - [ ] Abrir en Snapmaker Orca un soporte, un jarrón, un souvenir y el Tres en línea: revisar placa, colores por cabezal y vista previa.
 - [ ] Imprimir un soporte y probar que el celular entre en la ranura.
 - [ ] Jarrones y bandejas: solo decorativos en seco. Juegos: revisión física antes de vender.
+
+## Universo Mixos (Negocio → 🐾 Universo Mixos, o universo-mixos/)
+Probado: selector llaveros/imanes, 5 retratos de cada tipo con foto, 6 figuras; descargan Mixo con café y Mixo con fernet (6 volúmenes cada una); vista móvil y escritorio.
+Para sumar un archivo: copiarlo a universo-mixos/piezas/<id>.3mf (ej. mora-llavero.3mf, mixo-mate.3mf) y la foto a universo-mixos/imagenes/<id>.jpg; la ficha deja de decir «Próximamente» sola.
+- [ ] Faltan: 10 retratos (llavero e imán de los cinco), Mixo matero, Mixo futbolero, Mora capitana, Uma barista, fotos de matero/Mora/Uma y el personalizador de placa.
+- [ ] Imprimir un llavero (probar la argolla) y un imán (adhesivo magnético).
+- [ ] Abrir Mixo con café en Snapmaker Orca: posición, materiales y soportes.

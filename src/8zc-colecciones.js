@@ -7,7 +7,7 @@ function renderColecciones(id) {
   P.dataset.src = src;
   const pub = new URL('colecciones-3d/', location.href.split('#')[0]).href;
   P.innerHTML = `<div class="hero"><div><h1>🧩 Colecciones 3D</h1><p>Soportes de celular, jarrones, centros de mesa, adornos, juegos, souvenirs y llaveros. Elegí un diseño, ajustá medidas, texto y colores, y descargá el 3MF para la U1.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="colCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="colCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a></div></div>
     <iframe id="colFrame" src="${src}" title="Colecciones 3D" style="width:100%;min-height:900px;border:0;display:block;background:transparent"></iframe>`;
   $('#colCopy').onclick = async () => { const u = pub + (id ? '?modelo=' + encodeURIComponent(id) : ''); try { await navigator.clipboard.writeText(u); toast('Enlace copiado: ' + u); } catch { prompt('Copiá el enlace', u); } };
   const f = $('#colFrame');

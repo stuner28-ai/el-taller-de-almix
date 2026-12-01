@@ -7,7 +7,7 @@ function renderTagsQR() {
   P.dataset.ready = '1';
   const pub = new URL('tags-nfc-qr/', location.href.split('#')[0]).href;
   P.innerHTML = `<div class="hero"><div><h1>🏷 Tags NFC + QR</h1><p>Una sola URL para el QR de la tapa y el sticker NFC de 25 mm. Elegí uno de los siete diseños, la tapa sola, la prueba de encastre o la placa completa, y descargá el 3MF multicolor para la Snapmaker U1.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${TAGSQR_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="tqCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${TAGSQR_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="tqCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a></div></div>
     <iframe id="tqFrame" src="${TAGSQR_PAGE}" title="Personalizador de tags NFC + QR" style="width:100%;min-height:900px;border:0;display:block;background:transparent" loading="lazy"></iframe>`;
   $('#tqCopy').onclick = async () => { try { await navigator.clipboard.writeText(pub); toast('Enlace copiado: ' + pub); } catch { prompt('Copiá el enlace', pub); } };
   const f = $('#tqFrame');

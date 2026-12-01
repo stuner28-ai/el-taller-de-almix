@@ -339,6 +339,7 @@ body.trkview header nav,body.trkview #hubHint{display:none!important}
   <section id="tagsqr" class="page hidden"></section>
   <section id="editor3d" class="page hidden"></section>
   <section id="colecciones" class="page hidden"></section>
+  <section id="mixos" class="page hidden"></section>
   <section id="stats" class="page hidden"></section>
   <section id="plan" class="page hidden"></section>
   <section id="medir" class="page hidden"></section>
@@ -3868,9 +3869,9 @@ $('#q').addEventListener('input', renderHub);
 $('#grid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) location.hash = '#/' + (TOOLS.find(t => t.id === c.dataset.id).link || 'tool/' + c.dataset.id); });
 
 function show(view) {
-  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools', 'stats', 'plan', 'medir', 'stickers', 'caja', 'clientes', 'seguir', 'ficha', 'kit', 'resena', 'agenda', 'hoy', 'admin', 'tagsqr', 'editor3d', 'colecciones']) $('#' + v).classList.toggle('hidden', v !== view);
+  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools', 'stats', 'plan', 'medir', 'stickers', 'caja', 'clientes', 'seguir', 'ficha', 'kit', 'resena', 'agenda', 'hoy', 'admin', 'tagsqr', 'editor3d', 'colecciones', 'mixos']) $('#' + v).classList.toggle('hidden', v !== view);
   document.querySelectorAll('.navbtn[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === view || (view === 'tool' && b.dataset.go === 'hub')));
-  $('#ddBiz').classList.toggle('on', ['quote', 'orders', 'plan', 'stats', 'catalog', 'spools', 'caja', 'clientes', 'hoy', 'admin', 'tagsqr', 'editor3d', 'colecciones'].includes(view)); $('#dd').classList.remove('open');
+  $('#ddBiz').classList.toggle('on', ['quote', 'orders', 'plan', 'stats', 'catalog', 'spools', 'caja', 'clientes', 'hoy', 'admin', 'tagsqr', 'editor3d', 'colecciones', 'mixos'].includes(view)); $('#dd').classList.remove('open');
 }
 document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => location.hash = '#/' + (b.dataset.go === 'hub' ? '' : b.dataset.go)));
 $('#brand').addEventListener('click', () => location.hash = '#/');
@@ -3890,6 +3891,7 @@ function route() {
   if (CUSTOMER && !h.startsWith('tool/')) { show('hub'); renderHub(); return; }
   if (h.startsWith('tool/')) { const t = TOOLS.find(x => x.id === h.slice(5)); if (t && !t.link) return openTool(t); }
   if (h === 'quote') { show('quote'); renderQuote(); return; }
+  if (h === 'mixos') { show('mixos'); renderMixos(); window.scrollTo(0, 0); return; }
   if (h === 'colecciones' || h.startsWith('colecciones/')) { show('colecciones'); renderColecciones(h.slice(12)); window.scrollTo(0, 0); return; }
   if (h === 'editor3d') { show('editor3d'); renderEditor3D(); window.scrollTo(0, 0); return; }
   if (h === 'tagsqr') { show('tagsqr'); renderTagsQR(); window.scrollTo(0, 0); return; }
@@ -7836,7 +7838,7 @@ function renderTagsQR() {
   P.dataset.ready = '1';
   const pub = new URL('tags-nfc-qr/', location.href.split('#')[0]).href;
   P.innerHTML = `<div class="hero"><div><h1>🏷 Tags NFC + QR</h1><p>Una sola URL para el QR de la tapa y el sticker NFC de 25 mm. Elegí uno de los siete diseños, la tapa sola, la prueba de encastre o la placa completa, y descargá el 3MF multicolor para la Snapmaker U1.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${TAGSQR_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="tqCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${TAGSQR_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="tqCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a></div></div>
     <iframe id="tqFrame" src="${TAGSQR_PAGE}" title="Personalizador de tags NFC + QR" style="width:100%;min-height:900px;border:0;display:block;background:transparent" loading="lazy"></iframe>`;
   $('#tqCopy').onclick = async () => { try { await navigator.clipboard.writeText(pub); toast('Enlace copiado: ' + pub); } catch { prompt('Copiá el enlace', pub); } };
   const f = $('#tqFrame');
@@ -7854,7 +7856,7 @@ function renderEditor3D() {
   if (P.dataset.ready) return;
   P.dataset.ready = '1';
   P.innerHTML = `<div class="hero"><div><h1>🛠 Editor 3D</h1><p>Abrí un STL o 3MF, agregale o restale cajas, cilindros y esferas en milímetros, pintá caras con los cuatro filamentos de la U1 y descargá el 3MF listo para Snapmaker Orca.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${ED3D_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${ED3D_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a></div></div>
     <iframe id="ed3dFrame" src="${ED3D_PAGE}" title="Editor 3D" style="width:100%;min-height:760px;border:0;display:block;background:transparent"></iframe>`;
   const f = $('#ed3dFrame');
   const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, d.documentElement.scrollHeight) + 'px'; } catch {} };
@@ -7872,7 +7874,7 @@ function renderColecciones(id) {
   P.dataset.src = src;
   const pub = new URL('colecciones-3d/', location.href.split('#')[0]).href;
   P.innerHTML = `<div class="hero"><div><h1>🧩 Colecciones 3D</h1><p>Soportes de celular, jarrones, centros de mesa, adornos, juegos, souvenirs y llaveros. Elegí un diseño, ajustá medidas, texto y colores, y descargá el 3MF para la U1.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="colCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="colCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a></div></div>
     <iframe id="colFrame" src="${src}" title="Colecciones 3D" style="width:100%;min-height:900px;border:0;display:block;background:transparent"></iframe>`;
   $('#colCopy').onclick = async () => { const u = pub + (id ? '?modelo=' + encodeURIComponent(id) : ''); try { await navigator.clipboard.writeText(u); toast('Enlace copiado: ' + u); } catch { prompt('Copiá el enlace', u); } };
   const f = $('#colFrame');
@@ -7882,6 +7884,25 @@ function renderColecciones(id) {
 $('#ddBiz').closest('.dd').querySelector('.ddm [data-go="editor3d"]').insertAdjacentHTML('afterend', '<button class="navbtn" data-go="colecciones">🧩 Colecciones 3D</button>');
 document.querySelector('.navbtn[data-go="colecciones"]').addEventListener('click', () => location.hash = '#/colecciones');
 tool({ id: 'colecciones3d', name: 'Colecciones 3D', cat: 'negocio', emo: '🧩', grad: ['#fddb92', '#d1fdff'], tags: ['Nuevo', 'Multicolor'], desc: '21 diseños listos para vender: soportes, jarrones, centros de mesa, adornos, juegos, souvenirs y llaveros, con medidas y texto a medida.', link: 'colecciones' });
+
+/* ---------- Universo Mixos (universo-mixos/): llaveros, imanes y figuras de 90 mm ---------- */
+const MIXOS_PAGE = 'universo-mixos/index.html';
+function renderMixos() {
+  const P = $('#mixos');
+  if (P.dataset.ready) return;
+  P.dataset.ready = '1';
+  const pub = new URL('universo-mixos/', location.href.split('#')[0]).href;
+  P.innerHTML = `<div class="hero"><div><h1>🐾 Universo Mixos</h1><p>Mixo, Mora, Uma, Nilo y Tilo en llaveros e imanes, y las figuras de 90 mm. Cada ficha descarga su 3MF para la U1.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${MIXOS_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="mxCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
+    <iframe id="mxFrame" src="${MIXOS_PAGE}" title="Universo Mixos" style="width:100%;min-height:900px;border:0;display:block;background:transparent"></iframe>`;
+  $('#mxCopy').onclick = async () => { try { await navigator.clipboard.writeText(pub); toast('Enlace copiado: ' + pub); } catch { prompt('Copiá el enlace', pub); } };
+  const f = $('#mxFrame');
+  const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, d.documentElement.scrollHeight) + 'px'; } catch {} };
+  f.addEventListener('load', () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch {} });
+}
+$('#ddBiz').closest('.dd').querySelector('.ddm [data-go="colecciones"]').insertAdjacentHTML('afterend', '<button class="navbtn" data-go="mixos">🐾 Universo Mixos</button>');
+document.querySelector('.navbtn[data-go="mixos"]').addEventListener('click', () => location.hash = '#/mixos');
+tool({ id: 'universomixos', name: 'Universo Mixos', cat: 'negocio', emo: '🐾', grad: ['#ffb199', '#ff0844'], tags: ['Nuevo', 'Multicolor'], desc: 'Mixo y la familia de pandas rojos: llaveros, imanes y figuras de 90 mm listos para imprimir y vender.', link: 'mixos' });
 /* ============================== INICIO ============================== */
 for (const t of TOOLS) { const v = I18N_TOOLS[t.id]; if (v) { I18N_DICT[t.name] = [v[0], v[2]]; I18N_DICT[t.desc] = [v[1], v[3]]; } }
 applyBrand(); fillPrinterSelects(); renderLoadedSwatches(); applyTheme(); $('#langSel').value = Settings.lang || 'es'; route(); if (!store.get('tourDone') && !CUSTOMER) setTimeout(() => openTour(0), 900); if (Settings.lang && Settings.lang !== 'es') translateAll();
