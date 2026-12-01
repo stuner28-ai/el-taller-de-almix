@@ -36,5 +36,7 @@ h2{margin:0;font-size:1.35rem}
 .placa{display:flex;justify-content:space-between;align-items:center;gap:16px;background:#fff;border-radius:16px;padding:18px;box-shadow:var(--shadow)}
 .placa p{margin:6px 0 0}
 footer{margin-top:28px;border-top:1px solid var(--line);padding-top:12px}
+.card.link{text-decoration:none;color:inherit;transition:transform .15s}.card.link:hover{transform:translateY(-2px)}.card .ph.casa{background:#e8ecef;aspect-ratio:1.55}.card .ph.casa img{object-fit:contain}
 .embed .mast,.embed .intro{display:none}.embed .wrap{padding-top:0}.embed section:first-of-type{margin-top:4px}
 @media(max-width:640px){.intro img{display:none}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card .bd{padding:10px}.placa{flex-direction:column;align-items:flex-start}}
+@media(max-width:640px){.mast{flex-direction:column;align-items:flex-start;gap:8px}.mast nav{gap:6px 12px}}

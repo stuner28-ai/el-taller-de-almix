@@ -7,7 +7,7 @@ function renderMixos() {
   P.dataset.ready = '1';
   const pub = new URL('universo-mixos/', location.href.split('#')[0]).href;
   P.innerHTML = `<div class="hero"><div><h1>🐾 Universo Mixos</h1><p>Mixo, Mora, Uma, Nilo y Tilo en llaveros e imanes, y las figuras de 90 mm. Cada ficha descarga su 3MF para la U1.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${MIXOS_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="mxCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${MIXOS_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="mxCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
     <iframe id="mxFrame" src="${MIXOS_PAGE}" title="Universo Mixos" style="width:100%;min-height:900px;border:0;display:block;background:transparent"></iframe>`;
   $('#mxCopy').onclick = async () => { try { await navigator.clipboard.writeText(pub); toast('Enlace copiado: ' + pub); } catch { prompt('Copiá el enlace', pub); } };
   const f = $('#mxFrame');

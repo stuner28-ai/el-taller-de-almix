@@ -150,3 +150,9 @@ Para sumar un archivo: copiarlo a universo-mixos/piezas/<id>.3mf (ej. mora-llave
 - [ ] Faltan: 10 retratos (llavero e imán de los cinco), Mixo matero, Mixo futbolero, Mora capitana, Uma barista, fotos de matero/Mora/Uma y el personalizador de placa.
 - [ ] Imprimir un llavero (probar la argolla) y un imán (adhesivo magnético).
 - [ ] Abrir Mixo con café en Snapmaker Orca: posición, materiales y soportes.
+
+## Nuevas colecciones (Negocio → 🗃 Nuevas colecciones, o almix-nuevas-colecciones/?modelo=<id>)
+Probado: 9 paquetes y 37 diseños; enlace directo #/nuevas/numero-mesa; generación y reapertura del 3MF con cambios en Número de mesa (12), Etiquetas para huerta (ÑORA), Soporte gamer (110 % ancho, 90 % alto), Portalápices de Uma (placa UMA), Truquera (120 % fondo) y Torre para dados; los 37 modelos base descargan; vista móvil. Texto demasiado largo: avisa y no deja descargar.
+Universo Mixos ahora muestra los 5 productos «Para la casa» con enlace a su personalizador.
+- [ ] Revisar en Snapmaker Orca calce, material y soportes de cada diseño antes de fabricar (ver almix-nuevas-colecciones/MONTAJE.md).
+- [ ] Prueba física de tapas (estuche, tablero, caja de Nilo), drenaje de macetas y montaje del riel y del panel perforado.

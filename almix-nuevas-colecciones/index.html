@@ -1,0 +1,26 @@
+<!doctype html><html lang="es-AR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nuevas colecciones 3D · El taller de Almix</title>
+<script>if (window.self !== window.top) document.documentElement.classList.add('embed');</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="./almix.css">
+<script defer src="./vendor/three.min.js"></script><script defer src="./vendor/OrbitControls.js"></script><script defer src="./vendor/jszip.min.js"></script>
+<script defer src="./js/geometry.js"></script><script defer src="./js/formats.js"></script><script defer src="./js/profile.js"></script>
+<script defer src="./js/font.js"></script><script defer src="./js/modelos.js"></script>
+<script defer src="./js/data.js"></script><script defer src="./js/portraits.js"></script><script defer src="./js/designs.js"></script><script defer src="./js/app.js"></script></head>
+<body class="almix-collections"><main class="wrap">
+<header class="mast"><a class="home" href="../"><i>🖨</i>El taller de Almix</a><nav aria-label="Herramientas del taller"><a href="#disenos">Ver diseños</a><a href="../colecciones-3d/">🧩 Colecciones 3D</a><a href="../universo-mixos/">🐾 Universo Mixos</a><a href="../editor-3d/">🛠 Editor 3D</a><a href="../tags-nfc-qr/">🏷 Tags NFC + QR</a></nav></header>
+<section class="intro"><h1>Nuevas colecciones 3D</h1><p>Elegí un diseño, ajustá sus medidas y colores, y descargá el 3MF para imprimir.</p></section>
+<section class="workbench" aria-labelledby="model-name">
+<div class="scene"><div id="preview" aria-label="Vista del modelo"><img id="fallback" alt=""></div><div class="view-controls"><button id="view-top">Vista superior</button><button id="view-fit">Centrar</button></div><p id="dimensions"></p></div>
+<div class="options"><h2 id="model-name"></h2><p id="description"></p>
+<form id="controls"><div id="parameters">
+<label>Escala de ancho (%)<input id="sx" type="number" min="76" max="125" step="1" required value="100"></label>
+<label>Escala de fondo (%)<input id="sy" type="number" min="76" max="125" step="1" required value="100"></label>
+<label>Escala de altura (%)<input id="sz" type="number" min="76" max="125" step="1" required value="100"></label>
+<label class="wide"><span id="label-title">Placa de nombre opcional</span><input type="text" id="label" maxlength="16" placeholder="Nombre, fecha o iniciales"></label>
+</div><fieldset><legend>Filamentos</legend><div id="swatches"></div></fieldset>
+<div class="actions"><button type="submit">Descargar 3MF</button><button id="reset" type="button">Restablecer</button></div>
+</form><p><a id="original">Descargar modelo base</a> · <a href="./MONTAJE.md" target="_blank" rel="noopener">Ver montaje y medidas</a></p><p id="status" role="status"></p></div>
+</section>
+<section id="disenos"><h2 id="collection-title">Diseños de la colección</h2><nav id="filters" aria-label="Colecciones" hidden></nav><div id="models"></div></section>
+</main><noscript>Activá JavaScript para personalizar.</noscript></body></html>
