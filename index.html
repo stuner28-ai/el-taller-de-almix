@@ -338,7 +338,6 @@ body.trkview header nav,body.trkview #hubHint{display:none!important}
   <section id="hoy" class="page hidden"></section>
   <section id="admin" class="page hidden"></section>
   <section id="tagsqr" class="page hidden"></section>
-  <section id="editor3d" class="page hidden"></section>
   <section id="colecciones" class="page hidden"></section>
   <section id="mixos" class="page hidden"></section>
   <section id="nuevas" class="page hidden"></section>
@@ -3876,9 +3875,9 @@ $('#q').addEventListener('input', renderHub);
 $('#grid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) location.hash = '#/' + (TOOLS.find(t => t.id === c.dataset.id).link || 'tool/' + c.dataset.id); });
 
 function show(view) {
-  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools', 'stats', 'plan', 'medir', 'stickers', 'caja', 'clientes', 'seguir', 'ficha', 'kit', 'resena', 'agenda', 'hoy', 'admin', 'tagsqr', 'editor3d', 'colecciones', 'mixos', 'nuevas', 'hogar', 'celebraciones', 'regalos', 'personalizar', 'estudio3d']) $('#' + v).classList.toggle('hidden', v !== view);
+  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools', 'stats', 'plan', 'medir', 'stickers', 'caja', 'clientes', 'seguir', 'ficha', 'kit', 'resena', 'agenda', 'hoy', 'admin', 'tagsqr', 'colecciones', 'mixos', 'nuevas', 'hogar', 'celebraciones', 'regalos', 'personalizar', 'estudio3d']) $('#' + v).classList.toggle('hidden', v !== view);
   document.querySelectorAll('.navbtn[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === view || (view === 'tool' && b.dataset.go === 'hub')));
-  $('#ddBiz').classList.toggle('on', ['quote', 'orders', 'plan', 'stats', 'catalog', 'spools', 'caja', 'clientes', 'hoy', 'admin', 'tagsqr', 'editor3d', 'colecciones', 'mixos', 'nuevas', 'hogar', 'celebraciones', 'regalos', 'personalizar', 'estudio3d'].includes(view)); $('#dd').classList.remove('open');
+  $('#ddBiz').classList.toggle('on', ['quote', 'orders', 'plan', 'stats', 'catalog', 'spools', 'caja', 'clientes', 'hoy', 'admin', 'tagsqr', 'colecciones', 'mixos', 'nuevas', 'hogar', 'celebraciones', 'regalos', 'personalizar', 'estudio3d'].includes(view)); $('#dd').classList.remove('open');
 }
 document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => location.hash = '#/' + (b.dataset.go === 'hub' ? '' : b.dataset.go)));
 $('#brand').addEventListener('click', () => location.hash = '#/');
@@ -3906,7 +3905,7 @@ function route() {
   if (h === 'nuevas' || h.startsWith('nuevas/')) { show('nuevas'); renderNuevas(h.slice(7)); window.scrollTo(0, 0); return; }
   if (h === 'mixos' || h.startsWith('mixos/')) { show('mixos'); renderMixos(h.slice(6)); window.scrollTo(0, 0); return; }
   if (h === 'colecciones' || h.startsWith('colecciones/')) { show('colecciones'); renderColecciones(h.slice(12)); window.scrollTo(0, 0); return; }
-  if (h === 'editor3d') { show('editor3d'); renderEditor3D(); window.scrollTo(0, 0); return; }
+  if (h === 'editor3d') { location.replace('#/estudio3d'); return; }
   if (h === 'tagsqr') { show('tagsqr'); renderTagsQR(); window.scrollTo(0, 0); return; }
   if (h === 'hoy') { show('hoy'); renderHoy(); window.scrollTo(0, 0); return; }
   if (h === 'admin' || h.startsWith('admin/')) { show('admin'); renderAdmin(h.slice(6) || 'resumen'); window.scrollTo(0, 0); return; }
@@ -7851,7 +7850,7 @@ function renderTagsQR() {
   P.dataset.ready = '1';
   const pub = new URL('tags-nfc-qr/', location.href.split('#')[0]).href;
   P.innerHTML = `<div class="hero"><div><h1>🏷 Tags NFC + QR</h1><p>Una sola URL para el QR de la tapa y el sticker NFC de 25 mm. Elegí uno de los siete diseños, la tapa sola, la prueba de encastre o la placa completa, y descargá el 3MF multicolor para la Snapmaker U1.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${TAGSQR_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="tqCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${TAGSQR_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="tqCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/estudio3d">🧊 Personalizar en 3D</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a></div></div>
     <iframe id="tqFrame" src="${TAGSQR_PAGE}" title="Personalizador de tags NFC + QR" style="width:100%;min-height:900px;border:0;display:block;background:transparent" loading="lazy"></iframe>`;
   $('#tqCopy').onclick = async () => { try { await navigator.clipboard.writeText(pub); toast('Enlace copiado: ' + pub); } catch { prompt('Copiá el enlace', pub); } };
   const f = $('#tqFrame');
@@ -7862,23 +7861,6 @@ $('#ddBiz').closest('.dd').querySelector('.ddm [data-go="admin"]').insertAdjacen
 document.querySelector('.navbtn[data-go="tagsqr"]').addEventListener('click', () => location.hash = '#/tagsqr');
 tool({ id: 'tagsnfcqr', name: 'Tags NFC + QR', cat: 'negocio', emo: '🏷', grad: ['#ffd3a5', '#fd6585'], tags: ['Nuevo', 'Multicolor'], desc: 'Siete tags con sticker NFC de 25 mm y QR físico en la tapa. Pegás una URL, elegís el diseño y bajás el 3MF para la U1.', link: 'tagsqr' });
 
-/* ---------- Editor 3D (editor-3d/): editar STL/3MF, cortar, fusionar y pintar 4 filamentos ---------- */
-const ED3D_PAGE = 'editor-3d/index.html';
-function renderEditor3D() {
-  const P = $('#editor3d');
-  if (P.dataset.ready) return;
-  P.dataset.ready = '1';
-  P.innerHTML = `<div class="hero"><div><h1>🛠 Editor 3D</h1><p>Abrí un STL o 3MF, agregale o restale cajas, cilindros y esferas en milímetros, pintá caras con los cuatro filamentos de la U1 y descargá el 3MF listo para Snapmaker Orca.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${ED3D_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a></div></div>
-    <iframe id="ed3dFrame" src="${ED3D_PAGE}" title="Editor 3D" style="width:100%;min-height:760px;border:0;display:block;background:transparent"></iframe>`;
-  const f = $('#ed3dFrame');
-  const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, Math.ceil(d.documentElement.getBoundingClientRect().height)) + 'px'; } catch {} };
-  f.addEventListener('load', () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch {} });
-}
-$('#ddBiz').closest('.dd').querySelector('.ddm [data-go="tagsqr"]').insertAdjacentHTML('afterend', '<button class="navbtn" data-go="editor3d">🛠 Editor 3D</button>');
-document.querySelector('.navbtn[data-go="editor3d"]').addEventListener('click', () => location.hash = '#/editor3d');
-tool({ id: 'editor3d', name: 'Editor 3D', cat: 'negocio', emo: '🛠', grad: ['#c2ffd8', '#465efb'], tags: ['Nuevo', 'Multicolor'], desc: 'Abrí un STL o 3MF, agujereá, fusioná o agregá formas en mm y pintá caras para los cuatro cabezales de la U1.', link: 'editor3d' });
-
 /* ---------- Colecciones 3D (colecciones-3d/): 21 modelos paramétricos en 7 colecciones ---------- */
 const COL3D_PAGE = 'colecciones-3d/index.html';
 function renderColecciones(id) {
@@ -7887,14 +7869,14 @@ function renderColecciones(id) {
   P.dataset.src = src;
   const pub = new URL('colecciones-3d/', location.href.split('#')[0]).href;
   P.innerHTML = `<div class="hero"><div><h1>🧩 Colecciones 3D</h1><p>Soportes de celular, jarrones, centros de mesa, adornos, juegos, souvenirs y llaveros. Elegí un diseño, ajustá medidas, texto y colores, y descargá el 3MF para la U1.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="colCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="colCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/estudio3d">🧊 Personalizar en 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a></div></div>
     <iframe id="colFrame" src="${src}" title="Colecciones 3D" style="width:100%;min-height:900px;border:0;display:block;background:transparent"></iframe>`;
   $('#colCopy').onclick = async () => { const u = pub + (id ? '?modelo=' + encodeURIComponent(id) : ''); try { await navigator.clipboard.writeText(u); toast('Enlace copiado: ' + u); } catch { prompt('Copiá el enlace', u); } };
   const f = $('#colFrame');
   const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, Math.ceil(d.documentElement.getBoundingClientRect().height)) + 'px'; } catch {} };
   f.addEventListener('load', () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch {} });
 }
-$('#ddBiz').closest('.dd').querySelector('.ddm [data-go="editor3d"]').insertAdjacentHTML('afterend', '<button class="navbtn" data-go="colecciones">🧩 Colecciones 3D</button>');
+$('#ddBiz').closest('.dd').querySelector('.ddm [data-go="tagsqr"]').insertAdjacentHTML('afterend', '<button class="navbtn" data-go="colecciones">🧩 Colecciones 3D</button>');
 document.querySelector('.navbtn[data-go="colecciones"]').addEventListener('click', () => location.hash = '#/colecciones');
 tool({ id: 'colecciones3d', name: 'Colecciones 3D', cat: 'negocio', emo: '🧩', grad: ['#fddb92', '#d1fdff'], tags: ['Nuevo', 'Multicolor'], desc: '21 diseños listos para vender: soportes, jarrones, centros de mesa, adornos, juegos, souvenirs y llaveros, con medidas y texto a medida.', link: 'colecciones' });
 
@@ -7906,7 +7888,7 @@ function renderMixos(sub) {
   P.dataset.src = src;
   const pub = new URL(sub === 'casa' ? 'la-casa-de-los-mixos/' : 'universo-mixos/', location.href.split('#')[0]).href;
   P.innerHTML = `<div class="hero"><div><h1>🐾 Universo Mixos</h1><p>Mixo, Mora, Uma, Nilo y Tilo en llaveros e imanes, y las figuras de 90 mm. Cada ficha descarga su 3MF para la U1.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a>${sub === 'casa' ? '<a class="btn ghost" href="#/mixos">🐾 Toda la familia</a>' : '<a class="btn ghost" href="#/mixos/casa">🏠 La casa de los Mixos</a>'}<button class="btn ghost" id="mxCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a>${sub === 'casa' ? '<a class="btn ghost" href="#/mixos">🐾 Toda la familia</a>' : '<a class="btn ghost" href="#/mixos/casa">🏠 La casa de los Mixos</a>'}<button class="btn ghost" id="mxCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/estudio3d">🧊 Personalizar en 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
     <iframe id="mxFrame" src="${src}" title="Universo Mixos" style="width:100%;min-height:900px;border:0;display:block;background:transparent"></iframe>`;
   $('#mxCopy').onclick = async () => { try { await navigator.clipboard.writeText(pub); toast('Enlace copiado: ' + pub); } catch { prompt('Copiá el enlace', pub); } };
   const f = $('#mxFrame');
@@ -7925,7 +7907,7 @@ function renderNuevas(id) {
   P.dataset.src = src;
   const pub = new URL('almix-nuevas-colecciones/', location.href.split('#')[0]).href + q;
   P.innerHTML = `<div class="hero"><div><h1>🗃 Nuevas colecciones</h1><p>37 diseños en nueve paquetes: escritorio, gamer, mate y café, plantas, taller, viajes y auto, juegos para adultos, comercios y eventos, y Universo Mixos. Ajustá medidas, colores y texto, y descargá el 3MF.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="nvCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/hogar">🏡 Hogar</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="nvCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/hogar">🏡 Hogar</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a><a class="btn ghost" href="#/estudio3d">🧊 Personalizar en 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
     <iframe id="nvFrame" src="${src}" title="Nuevas colecciones" style="width:100%;min-height:900px;border:0;display:block;background:transparent"></iframe>`;
   $('#nvCopy').onclick = async () => { try { await navigator.clipboard.writeText(pub); toast('Enlace copiado: ' + pub); } catch { prompt('Copiá el enlace', pub); } };
   const f = $('#nvFrame');
@@ -7944,7 +7926,7 @@ function renderHogar(id) {
   P.dataset.src = src;
   const pub = new URL('hogar/', location.href.split('#')[0]).href + q;
   P.innerHTML = `<div class="hero"><div><h1>🏡 Hogar</h1><p>Decoración para la casa por tandas: soliflor, centro de mesa, alhajero y lo que venga. Cada pieza con sus medidas y su 3MF.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="hgCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/celebraciones">🎉 Souvenirs y eventos</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="hgCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/celebraciones">🎉 Souvenirs y eventos</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a><a class="btn ghost" href="#/estudio3d">🧊 Personalizar en 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
     <iframe id="hgFrame" src="${src}" title="Hogar" style="width:100%;min-height:900px;border:0;display:block;background:transparent"></iframe>`;
   $('#hgCopy').onclick = async () => { try { await navigator.clipboard.writeText(pub); toast('Enlace copiado: ' + pub); } catch { prompt('Copiá el enlace', pub); } };
   const f = $('#hgFrame');
@@ -7963,7 +7945,7 @@ function renderCelebraciones(id) {
   P.dataset.src = src;
   const pub = new URL('celebraciones/', location.href.split('#')[0]).href + q;
   P.innerHTML = `<div class="hero"><div><h1>🎉 Souvenirs y eventos</h1><p>Cumpleaños, quince, casamientos, bautismos, egresos y más: 12 eventos en llavero medalla, llavero entrada, señalador y cartel de mesa. Con nombre o frase en relieve.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><a class="btn ghost" href="#/personalizar">✍️ Personalizar y lotes</a><button class="btn ghost" id="ceCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/regalos">🎁 Regalos de evento</a><a class="btn ghost" href="#/hogar">🏡 Hogar</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><a class="btn ghost" href="#/personalizar">✍️ Personalizar y lotes</a><button class="btn ghost" id="ceCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/regalos">🎁 Regalos de evento</a><a class="btn ghost" href="#/hogar">🏡 Hogar</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a><a class="btn ghost" href="#/estudio3d">🧊 Personalizar en 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
     <iframe id="ceFrame" src="${src}" title="Souvenirs y eventos" style="width:100%;min-height:900px;border:0;display:block;background:transparent"></iframe>`;
   $('#ceCopy').onclick = async () => { try { await navigator.clipboard.writeText(pub); toast('Enlace copiado: ' + pub); } catch { prompt('Copiá el enlace', pub); } };
   const f = $('#ceFrame');
@@ -7982,7 +7964,7 @@ function renderRegalos(id) {
   P.dataset.src = src;
   const pub = new URL('regalos/', location.href.split('#')[0]).href + q;
   P.innerHTML = `<div class="hero"><div><h1>🎁 Regalos de evento</h1><p>Cámara portafoto, marco de heladera, minimacetas, juegos de bolsillo, servilleteros, trofeos y recuerdos con QR y NFC: 20 regalos con nombre, colores y placa a medida.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><a class="btn ghost" href="#/personalizar">✍️ Personalizar y lotes</a><button class="btn ghost" id="rgCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/celebraciones">🎉 Souvenirs y eventos</a><a class="btn ghost" href="#/hogar">🏡 Hogar</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><a class="btn ghost" href="#/personalizar">✍️ Personalizar y lotes</a><button class="btn ghost" id="rgCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/celebraciones">🎉 Souvenirs y eventos</a><a class="btn ghost" href="#/hogar">🏡 Hogar</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a><a class="btn ghost" href="#/estudio3d">🧊 Personalizar en 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
     <iframe id="rgFrame" src="${src}" title="Regalos de evento" style="width:100%;min-height:900px;border:0;display:block;background:transparent"></iframe>`;
   $('#rgCopy').onclick = async () => { try { await navigator.clipboard.writeText(pub); toast('Enlace copiado: ' + pub); } catch { prompt('Copiá el enlace', pub); } };
   const f = $('#rgFrame');
@@ -8001,7 +7983,7 @@ function renderPersonalizar(id) {
   P.dataset.src = src;
   const pub = new URL('personalizar/', location.href.split('#')[0]).href + q;
   P.innerHTML = `<div class="hero"><div><h1>✍️ Personalizar y lotes</h1><p>21 productos en siete colecciones (primer año, mascotas, lectores, música, viajes, oficios y fiestas argentinas) más los 48 formatos de Souvenirs. Una pieza o un pedido entero desde una planilla CSV.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><a class="btn ghost" href="#/estudio3d">🧊 Personalizar en 3D</a><button class="btn ghost" id="psCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/regalos">🎁 Regalos de evento</a><a class="btn ghost" href="#/celebraciones">🎉 Souvenirs y eventos</a><a class="btn ghost" href="#/hogar">🏡 Hogar</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><a class="btn ghost" href="#/estudio3d">🧊 Personalizar en 3D</a><button class="btn ghost" id="psCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/regalos">🎁 Regalos de evento</a><a class="btn ghost" href="#/celebraciones">🎉 Souvenirs y eventos</a><a class="btn ghost" href="#/hogar">🏡 Hogar</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a><a class="btn ghost" href="#/estudio3d">🧊 Personalizar en 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
     <iframe id="psFrame" src="${src}" title="Colecciones para personalizar" style="width:100%;min-height:900px;border:0;display:block;background:transparent"></iframe>`;
   $('#psCopy').onclick = async () => { try { await navigator.clipboard.writeText(pub); toast('Enlace copiado: ' + pub); } catch { prompt('Copiá el enlace', pub); } };
   const f = $('#psFrame');
@@ -8019,7 +8001,7 @@ function renderEstudio3D() {
   if (P.dataset.ready) return;
   P.dataset.ready = '1';
   P.innerHTML = `<div class="hero"><div><h1>🧊 Personalizar en 3D</h1><p>Elegí un producto en el catálogo, escribí el nombre y mirá el modelo en vivo. Abrilo en el editor 3D para girarlo, sumarle texto en relieve, pintar los cuatro filamentos y descargar el 3MF.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${ESTUDIO_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><a class="btn ghost" href="#/personalizar">✍️ Personalizar y lotes</a><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${ESTUDIO_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><a class="btn ghost" href="#/personalizar">✍️ Personalizar y lotes</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a></div></div>
     <iframe id="es3dFrame" src="${ESTUDIO_PAGE}" title="Personalizar en 3D" style="width:100%;min-height:760px;border:0;display:block;background:transparent"></iframe>`;
   const f = $('#es3dFrame');
   const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, Math.ceil(d.documentElement.getBoundingClientRect().height)) + 'px'; } catch {} };

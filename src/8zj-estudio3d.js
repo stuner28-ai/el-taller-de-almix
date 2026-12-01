@@ -6,7 +6,7 @@ function renderEstudio3D() {
   if (P.dataset.ready) return;
   P.dataset.ready = '1';
   P.innerHTML = `<div class="hero"><div><h1>🧊 Personalizar en 3D</h1><p>Elegí un producto en el catálogo, escribí el nombre y mirá el modelo en vivo. Abrilo en el editor 3D para girarlo, sumarle texto en relieve, pintar los cuatro filamentos y descargar el 3MF.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${ESTUDIO_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><a class="btn ghost" href="#/personalizar">✍️ Personalizar y lotes</a><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${ESTUDIO_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><a class="btn ghost" href="#/personalizar">✍️ Personalizar y lotes</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a></div></div>
     <iframe id="es3dFrame" src="${ESTUDIO_PAGE}" title="Personalizar en 3D" style="width:100%;min-height:760px;border:0;display:block;background:transparent"></iframe>`;
   const f = $('#es3dFrame');
   const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, Math.ceil(d.documentElement.getBoundingClientRect().height)) + 'px'; } catch {} };
