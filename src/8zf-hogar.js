@@ -7,7 +7,7 @@ function renderHogar(id) {
   P.dataset.src = src;
   const pub = new URL('hogar/', location.href.split('#')[0]).href + q;
   P.innerHTML = `<div class="hero"><div><h1>🏡 Hogar</h1><p>Decoración para la casa por tandas: soliflor, centro de mesa, alhajero y lo que venga. Cada pieza con sus medidas y su 3MF.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="hgCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${src}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><button class="btn ghost" id="hgCopy">🔗 Copiar enlace para clientes</button><a class="btn ghost" href="#/celebraciones">🎉 Souvenirs y eventos</a><a class="btn ghost" href="#/nuevas">🗃 Nuevas colecciones</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a><a class="btn ghost" href="#/mixos">🐾 Universo Mixos</a><a class="btn ghost" href="#/editor3d">🛠 Editor 3D</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
     <iframe id="hgFrame" src="${src}" title="Hogar" style="width:100%;min-height:900px;border:0;display:block;background:transparent"></iframe>`;
   $('#hgCopy').onclick = async () => { try { await navigator.clipboard.writeText(pub); toast('Enlace copiado: ' + pub); } catch { prompt('Copiá el enlace', pub); } };
   const f = $('#hgFrame');

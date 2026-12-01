@@ -207,3 +207,8 @@ Probado: Mixo clásico, Mora escaladora y Uma pastelera aparecen con etiqueta «
 Probado: portada de Hogar con la Tanda 01; las 3 descargas (Soliflor Hélice, Centro Marea, Alhajero Faro) responden y son 3MF válidos; fotos y medidas; acceso desde el menú del taller, Nuevas colecciones, Colecciones 3D y Universo Mixos; vista móvil.
 - [ ] Imprimir prototipos: revisar el borde de Marea y el remate del cono de Faro; Hélice solo para tallos secos.
 - [ ] Registrar tiempo y material para fijar precio; sacar fotos de las piezas impresas.
+
+## Souvenirs y eventos (Negocio → 🎉 Souvenirs y eventos, o celebraciones/)
+Probado: las 60 descargas (48 piezas y 12 packs) responden y son archivos válidos; el generador arma las 48 combinaciones de evento y formato sin errores; textos con acentos y Ñ («SOFÍA 8 AÑOS», «PROMO 2027 ÑANDÚ») y vacío (sale sin leyenda); el botón «Personalizar» de cada evento carga el evento y su texto en el formulario; el formulario descarga boda-mesa-personalizado.3mf; vista móvil.
+- [ ] Probar un ejemplar de cada formato: encastre del cartel en el pie, resistencia del ojal (4,8 mm) y grosor de las letras.
+- [ ] Ver qué largo de nombre sigue siendo legible en la medalla y la entrada.
