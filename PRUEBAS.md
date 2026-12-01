@@ -218,3 +218,9 @@ Probado: las 20 muestras responden y son 3MF válidos; el generador arma los 20 
 - [ ] Imán y portafoto: escanear el QR impreso y leer el NFC con el teléfono antes de entregar.
 - [ ] Soporte plegable: probar la bisagra de cinta y el ángulo con el celular previsto.
 - [ ] Ta-te-ti, rompecabezas y memoria: probar encastres y deslizamiento antes de producir.
+
+## Personalizar y lotes (Negocio → ✍️ Personalizar y lotes, o personalizar/)
+Probado: las 29 descargas (21 productos, 7 packs de colección y la plantilla CSV) responden; los 21 productos se generan con sus opciones (sello 28 mm, truco 30 tantos, orejas, motivo, escudo dibujado); textos con Ñ y tildes; 69 opciones en el selector (21 + 48 souvenirs); lote por CSV con punto y coma genera Almix-lote-3.zip; una fila demasiado larga se informa con su número y no descarga nada; vista móvil.
+- [ ] Portacorrea de pared: ensayar la carga antes de vender.
+- [ ] Correderas y encastres (jardín, consultorio, púas, mapa, truco): ajustar holguras con un prototipo.
+- [ ] Piezas de primeros años: son decorativas; fichas chicas solo con manejo adulto.

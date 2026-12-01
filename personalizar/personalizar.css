@@ -1,0 +1,26 @@
+[hidden]{display:none!important}
+.box{background:var(--card);border-radius:16px;padding:18px 20px;box-shadow:var(--shadow);margin-top:16px}
+.box h2{margin:0 0 12px}
+.panel{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;align-items:end}
+.panel label{display:flex;flex-direction:column;gap:6px;font-weight:800;font-size:.88rem}
+.panel input[type=color]{padding:4px;height:44px}
+#insignia{grid-column:1/-1;font-weight:800;font-size:.88rem;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#lienzo{background:#fff;border:1px solid var(--line);border-radius:10px;max-width:100%;cursor:crosshair}
+#borrar,.ghost{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:9px 13px;font:inherit;font-weight:800;cursor:pointer;text-decoration:none}
+.cta{margin-top:14px;border:0;border-radius:10px;padding:11px 16px;min-height:44px;font:inherit;font-weight:800;color:#fff;cursor:pointer;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 4px 12px rgba(255,106,61,.3)}
+.cta:disabled{opacity:.6;cursor:progress}
+.lote{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.lote .cta{margin-top:0}
+.lote input[type=file]{min-height:0;border:1px dashed var(--line);flex:1 1 220px}
+#estado{white-space:pre-wrap;font:inherit;font-weight:700;color:var(--ink);margin:12px 0 0}#estado:empty{display:none}
+.familias{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:12px}
+.familias section{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:14px 16px;display:flex;flex-direction:column}
+.familias h2{font-size:1rem;margin:0 0 6px}
+.familias ul{list-style:none;padding:0;margin:0 0 10px}
+.familias li a{display:block;padding:6px 0;color:var(--accent);font-weight:700;text-decoration:none;border-top:1px solid var(--line)}
+.familias li:first-child a{border-top:0}
+.familias li a::before{content:"⬇ "}
+.familias .pack{margin-top:auto;text-align:center;border-radius:10px;padding:8px 12px;font-weight:800;font-size:.88rem;text-decoration:none;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2))}
+.guide details{margin:0 0 6px;border-top:1px solid var(--line);padding-top:6px}
+.guide details p{margin:6px 0 4px}
+.guide summary{color:var(--ink)}
