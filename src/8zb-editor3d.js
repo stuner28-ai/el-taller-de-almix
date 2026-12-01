@@ -6,7 +6,7 @@ function renderEditor3D() {
   if (P.dataset.ready) return;
   P.dataset.ready = '1';
   P.innerHTML = `<div class="hero"><div><h1>🛠 Editor 3D</h1><p>Abrí un STL o 3MF, agregale o restale cajas, cilindros y esferas en milímetros, pintá caras con los cuatro filamentos de la U1 y descargá el 3MF listo para Snapmaker Orca.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${ED3D_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${ED3D_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><a class="btn ghost" href="#/tagsqr">🏷 Tags NFC + QR</a><a class="btn ghost" href="#/colecciones">🧩 Colecciones 3D</a></div></div>
     <iframe id="ed3dFrame" src="${ED3D_PAGE}" title="Editor 3D" style="width:100%;min-height:760px;border:0;display:block;background:transparent"></iframe>`;
   const f = $('#ed3dFrame');
   const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(600, d.documentElement.scrollHeight) + 'px'; } catch {} };

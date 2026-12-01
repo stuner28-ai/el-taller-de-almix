@@ -137,3 +137,9 @@ Probado: el QR de los 10 archivos (tapa, prueba, 7 tags, placa con sus 7 tapas) 
 Probado: carga el tag de ejemplo (6 piezas); un STL con agujero cilíndrico pasante y caras pintadas con el filamento 2 se exporta a 3MF y al reabrirlo conserva el agujero y los dos colores; vista móvil y escritorio.
 - [ ] Abrir en Snapmaker Orca un 3MF exportado: ver el agujero en la vista previa y que cada color vaya a su cabezal.
 - [ ] Probar con un STL propio grande (cortar/fusionar admite hasta 9.000 caras en la pieza activa).
+
+## Colecciones 3D (Negocio → 🧩 Colecciones 3D, o colecciones-3d/?modelo=<id>)
+Probado: 7 colecciones y 21 diseños; enlace directo #/colecciones/fiesta y ?modelo=fiesta; generación y reapertura del 3MF con cambios en Muelle (ranura 15, texto MAMÁ), Duna (120 mm), Fiesta (ÑANDÚ 8, sin ojal) y Tres en línea (relieve 1,2, 29 piezas, 4 colores); vista móvil y escritorio.
+- [ ] Abrir en Snapmaker Orca un soporte, un jarrón, un souvenir y el Tres en línea: revisar placa, colores por cabezal y vista previa.
+- [ ] Imprimir un soporte y probar que el celular entre en la ranura.
+- [ ] Jarrones y bandejas: solo decorativos en seco. Juegos: revisión física antes de vender.

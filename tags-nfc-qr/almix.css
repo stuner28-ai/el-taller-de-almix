@@ -42,3 +42,4 @@ footer{margin:18px 0 6px;border-top:1px solid var(--line);padding-top:12px}
 .embed h1,.embed .lead{display:none}
 .embed main{margin-top:0}
 @media(max-width:700px){main{grid-template-columns:1fr;gap:14px}h1{margin-top:18px}}
+header a.x{display:inline;font-size:inherit;color:var(--muted);font-weight:700}

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Colecciones 3D · El taller de Almix</title>
+<script>if (window.self !== window.top) document.documentElement.classList.add('embed');</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./almix.css">
+<script defer src="./vendor/three.min.js"></script>
+<script defer src="./vendor/OrbitControls.js"></script>
+<script defer src="./vendor/jszip.min.js"></script>
+<script defer src="./js/geometry.js"></script>
+<script defer src="./js/formats.js"></script>
+<script defer src="./js/profile.js"></script>
+<script defer src="./js/font.js"></script>
+<script defer src="./js/catalogo.js"></script>
+<script defer src="./js/modelos.js"></script>
+<script defer src="./js/app.js"></script>
+</head>
+<body class="almix-collections">
+<main class="wrap">
+<header class="mast"><a class="home" href="../"><i>🖨</i>El taller de Almix</a><nav aria-label="Herramientas del taller"><a href="#colecciones">Ver colecciones</a><a href="../editor-3d/">🛠 Editor 3D</a><a href="../tags-nfc-qr/">🏷 Tags NFC + QR</a></nav></header>
+<section class="intro"><h1>Colecciones 3D</h1><p>Elegí un diseño, ajustá sus medidas y descargá el modelo para imprimir.</p></section>
+<section class="workbench" aria-labelledby="model-name">
+  <div class="scene"><div id="preview" aria-label="Vista 3D del modelo"><img id="fallback" alt=""></div><div class="view-controls"><button id="view-top" type="button">Vista superior</button><button id="view-fit" type="button">Centrar</button></div><p id="dimensions"></p></div>
+  <div class="options">
+    <h2 id="model-name"></h2><p id="description"></p>
+    <form id="controls">
+      <div id="parameters"></div>
+      <fieldset id="colors"><legend>Colores de filamento</legend><div id="swatches"></div></fieldset>
+      <div class="actions"><button type="submit">Descargar 3MF</button><button type="button" id="reset">Restablecer</button></div>
+    </form>
+    <p id="status" role="status"></p>
+  </div>
+</section>
+<section id="colecciones" aria-labelledby="collection-title"><h2 id="collection-title">Los diseños</h2><nav id="filters" aria-label="Filtrar por colección"></nav><div id="models"></div></section>
+</main>
+<noscript>Activá JavaScript para usar el personalizador.</noscript>
+</body></html>
