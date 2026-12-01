@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es-AR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tags NFC + QR · El taller de Almix</title>
+<script>if (window.self !== window.top) document.documentElement.classList.add('embed');</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./almix.css">
+<div class="wrap">
+<header><a href="../"><i>🖨</i>El taller de Almix</a><span>TAGS NFC + QR · SNAPMAKER U1</span></header>
+<h1>Una URL para el QR y el NFC</h1>
+<p class="lead">Pegá el enlace que querés abrir. Descargá tu 3MF y copiá la misma URL para grabarla en el sticker NFC.</p>
+<main>
+<section>
+<form id="maker">
+<label for="url">Enlace de destino</label>
+<input id="url" type="url" required inputmode="url" placeholder="https://tudominio.com/t/123" autocomplete="off" spellcheck="false" aria-describedby="limit">
+<label for="type">Modelo para imprimir</label>
+<select id="type"></select>
+<div class="actions"><button id="download" type="submit">⬇ Descargar 3MF</button><button id="copy" type="button" disabled>📋 Copiar URL para el NFC</button><button id="sample" type="button">Probar con un ejemplo</button></div>
+<p id="status" role="status"></p>
+</form>
+<p class="note" id="limit">Hasta 62 bytes de URL. Si tu enlace es largo, usá una URL corta y estable. La URL se procesa en tu navegador y no se guarda.</p>
+</section>
+<aside aria-label="Vista previa"><h2>Reverso de la tapa</h2><canvas id="qr" width="328" height="328" aria-label="Vista previa del QR"></canvas><p class="note" id="detail">El QR aparece al pegar el enlace.</p></aside>
+</main>
+<section class="gallery" aria-labelledby="disenos">
+  <h2 id="disenos">Los siete diseños</h2>
+  <p class="note" style="margin:0">Tocá uno para elegirlo. También podés bajar solo la tapa, la prueba de encastre o la placa con los siete.</p>
+  <div class="models" id="models"></div>
+  <img src="./recursos/Almix_Vista_NFC_QR.jpg" alt="Escala para valija, Cumbre para mochila de adulto, Ginkgo para cartera, Pulso para funda de celular, Panda rojo y Mariposa para mochilas infantiles y Encuentro para pulsera." loading="lazy">
+  <p><a href="./recursos/Almix_Guia_NFC_QR_U1.pdf" target="_blank" rel="noopener">📄 Guía de impresión y montaje (PDF)</a></p>
+</section>
+<footer class="note">Asigná un filamento oscuro al QR y uno claro al fondo. En tu app de NFC, elegí un registro URL y pegá el enlace copiado.</footer>
+</div>
+
+<script src="./js/jszip.min.js" defer></script>
+<script src="./js/qrcodegen.js" defer></script>
+<script src="./js/lid.js" defer></script>
+<script src="./js/export.js" defer></script>
+<script src="./js/catalogo.js" defer></script>
+<script src="./js/app.js" defer></script>
+</html>

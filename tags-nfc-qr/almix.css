@@ -1,0 +1,44 @@
+/* Estilo de El taller de Almix para el personalizador de tags NFC + QR */
+:root{color-scheme:light;--bg:#f3f4f8;--card:#fff;--ink:#1d1f2b;--muted:#6b7080;--line:#e3e5ec;--accent:#ff6a3d;--accent2:#ff9a3d;--dark:#23263a;--ok:#18a058;--shadow:0 1px 2px rgba(20,22,40,.06),0 6px 24px rgba(20,22,40,.06)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px "Plus Jakarta Sans",system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1080px;margin:auto;padding:22px clamp(14px,4vw,40px)}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding-bottom:14px}
+header a{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font-weight:800;font-size:1.05rem}
+header a i{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;color:#fff;font-style:normal;box-shadow:0 4px 12px rgba(255,106,61,.35)}
+header span{font-size:.78rem;font-weight:700;color:var(--muted);letter-spacing:.04em}
+h1{font-size:clamp(1.7rem,4.5vw,2.5rem);margin:26px 0 6px;letter-spacing:-.02em;line-height:1.1}
+p{line-height:1.55}
+.lead{color:var(--muted);margin:0;max-width:640px}
+main{display:grid;grid-template-columns:1.35fr minmax(230px,1fr);gap:18px;margin-top:22px}
+section,aside{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:clamp(16px,3vw,24px);box-shadow:var(--shadow)}
+label{display:block;font-weight:800;margin:0 0 8px}
+input,select{width:100%;min-height:46px;font:inherit;padding:11px 12px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;margin-bottom:16px}
+input:focus,select:focus{outline:2px solid rgba(255,106,61,.35);border-color:var(--accent)}
+button{border-radius:10px;border:1px solid var(--line);padding:11px 15px;font:inherit;font-weight:800;cursor:pointer;color:var(--ink);background:#fff;min-height:44px}
+button:hover:not(:disabled){border-color:var(--ink)}
+button[type=submit]{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:#fff;box-shadow:0 4px 12px rgba(255,106,61,.3)}
+button:disabled{opacity:.5;cursor:default}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.note{color:var(--muted);font-size:.88rem}
+#status:empty{display:none}
+#status{color:var(--ink);font-weight:700;overflow-wrap:anywhere;background:#fff4ef;border:1px solid #ffd9c9;border-radius:10px;padding:9px 12px}
+aside{text-align:center}
+aside h2{font-size:1.02rem;margin:0 0 14px}
+canvas{display:block;width:min(100%,250px);height:auto;margin:0 auto;border-radius:13px;background:#fff0d7;border:1px solid var(--line)}
+.gallery{margin-top:18px}
+.gallery h2{margin:0 0 4px;font-size:1.15rem}
+.gallery img{display:block;width:min(100%,760px);height:auto;margin:14px auto;border-radius:12px}
+.gallery a{color:var(--accent);font-weight:800}
+.models{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.models button{text-align:left;font-weight:700;padding:10px 12px;min-height:0}
+.models button b{display:block;font-weight:800}
+.models button small{color:var(--muted);font-weight:600}
+.models button.on{border-color:var(--accent);background:#fff4ef}
+footer{margin:18px 0 6px;border-top:1px solid var(--line);padding-top:12px}
+/* Dentro del taller (iframe): sin encabezado propio */
+.embed header{display:none}
+.embed .wrap{padding-top:0}
+.embed h1,.embed .lead{display:none}
+.embed main{margin-top:0}
+@media(max-width:700px){main{grid-template-columns:1fr;gap:14px}h1{margin-top:18px}}

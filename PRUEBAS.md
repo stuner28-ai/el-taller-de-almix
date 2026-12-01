@@ -125,3 +125,10 @@ Lo que ya se probó en el navegador está funcionando. Esta lista es lo que solo
 - [ ] Imprimir una caja con tapa deslizante y ajustar la holgura si queda dura o floja.
 - [ ] Tapa con imanes: comprobar que entran los imanes de 6 x 2 mm.
 - [ ] Compartimientos de distintos tamaños (2,1,1) y filas con distinta cantidad (3,2).
+
+## Tags NFC + QR (Negocio → 🏷 Tags NFC + QR, o tags-nfc-qr/)
+Probado: el QR de los 10 archivos (tapa, prueba, 7 tags, placa con sus 7 tapas) se decodifica a la URL cargada; las piezas son las mismas que en las plantillas; vista móvil y escritorio.
+- [ ] Imprimir la prueba de encastre y ver que el sticker NFC de 25 mm entre bien.
+- [ ] Imprimir una tapa: QR oscuro + fondo claro, escanearlo con el celular.
+- [ ] Grabar el sticker con la app de NFC (registro URL, pegar lo copiado) y acercar el celular.
+- [ ] Abrir la placa en Snapmaker Orca y revisar que asigne bien los colores.
