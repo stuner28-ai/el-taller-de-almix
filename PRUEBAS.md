@@ -174,3 +174,7 @@ Probado: las 7 descargas responden y son 3MF válidos (fachada, mostrador, mesa 
 Probado: las 6 descargas responden y son 3MF válidos (campo, arcos, marcador, conos, Mora capitana, uniones reutilizadas); enlaces desde la Tanda 01 («Más ambientes para la casa»), la Tanda 02 y Universo Mixos; la ficha de Mora capitana ahora tiene foto y descarga; vista móvil.
 - [ ] Imprimir el campo con las líneas hacia arriba y el marcador acostado; probar las lengüetas.
 - [ ] Mora capitana en Snapmaker Orca: colores y primeras capas.
+
+## El campamento de Nilo · Tanda 04 (la-casa-de-los-mixos/tanda-04/)
+Probado: las 6 descargas responden y son 3MF válidos (carpa, fogón, mirador nuevos; Nilo, base y uniones compartidos con la Tanda 01); enlaces desde la Tanda 01, las otras tandas y Universo Mixos; vista móvil.
+- [ ] Imprimir la carpa apoyada en el extremo triangular y el mirador en dos piezas; pegar la baranda.
