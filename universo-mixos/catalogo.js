@@ -258,5 +258,32 @@ const MIXO_CATALOGO = [
     "medidas": [
       90
     ]
+  },
+  {
+    "id": "mixo-clasico",
+    "nombre": "Mixo clásico",
+    "tipo": "figura",
+    "tanda": "09",
+    "descripcion": "Pañuelo azul y patas libres.",
+    "colores": ["#5a3327", "#ffefd4", "#d9572e", "#2451ad"],
+    "medidas": [90]
+  },
+  {
+    "id": "mora-escaladora",
+    "nombre": "Mora escaladora",
+    "tipo": "figura",
+    "tanda": "09",
+    "descripcion": "Vincha violeta, mochila y cuerda enrollada.",
+    "colores": ["#5a3327", "#ffefd4", "#d9572e", "#8150a5"],
+    "medidas": [90]
+  },
+  {
+    "id": "uma-pastelera",
+    "nombre": "Uma pastelera",
+    "tipo": "figura",
+    "tanda": "09",
+    "descripcion": "Rodete, delantal rosa y bandeja con dos pastelitos.",
+    "colores": ["#5a3327", "#ffefd4", "#d9572e", "#d76899"],
+    "medidas": [90]
   }
 ];

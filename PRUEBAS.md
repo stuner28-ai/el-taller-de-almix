@@ -197,3 +197,8 @@ Probado: las 6 descargas responden y son 3MF válidos (toldo, mostrador, cajones
 Probado: las 5 descargas responden y son 3MF válidos (estantería, sillón, carrito; base y uniones compartidas); enlaces desde la Tanda 01, las otras tandas y Universo Mixos; vista móvil.
 - [ ] biblioteca.jpg tiene las mismas fallas de render que la estación (cartel cortado «…OTECA», vetas): reemplazar por foto o render nuevo.
 - [ ] Estantería acostada con los lomos arriba; probar las lengüetas. Carrito invertido.
+
+## Tanda 09 · Tres figuras (Universo Mixos → Figuras de 90 mm)
+Probado: Mixo clásico, Mora escaladora y Uma pastelera aparecen con etiqueta «Nueva · Tanda 09», foto y descarga (3MF válidos); cada ficha de Mixo, Mora y Uma en «La familia» lista sus figuras con enlace; vista móvil.
+- [ ] Imprimir las tres; revisar soportes bajo el hocico, los brazos y la bandeja de Uma.
+- [ ] Registrar material total, tiempo real y acabado del rostro para fijar precio; sacar fotos de producto.
