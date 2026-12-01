@@ -178,3 +178,7 @@ Probado: las 6 descargas responden y son 3MF válidos (campo, arcos, marcador, c
 ## El campamento de Nilo · Tanda 04 (la-casa-de-los-mixos/tanda-04/)
 Probado: las 6 descargas responden y son 3MF válidos (carpa, fogón, mirador nuevos; Nilo, base y uniones compartidos con la Tanda 01); enlaces desde la Tanda 01, las otras tandas y Universo Mixos; vista móvil.
 - [ ] Imprimir la carpa apoyada en el extremo triangular y el mirador en dos piezas; pegar la baranda.
+
+## La matera de Mixo · Tanda 05 (la-casa-de-los-mixos/tanda-05/)
+Probado: las 6 descargas responden y son 3MF válidos (panel, mesa y banquetas, termo y mate nuevos; Mixo matero en su ficha de Universo Mixos; base y uniones compartidas); la ficha de Mixo matero ahora tiene foto y descarga; menú cruzado entre las cinco tandas; vista móvil.
+- [ ] Imprimir el panel acostado y probar las lengüetas; revisar en el laminador las capas de la bombilla.
