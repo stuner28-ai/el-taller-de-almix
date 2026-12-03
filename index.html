@@ -8420,12 +8420,22 @@ function cotCostos() {
     <div class="box" style="margin-top:14px"><h3>Cobro y presentación</h3>
       <div class="three">${F('payFee', 'Recargo Mercado Pago / tarjeta', 0.1, '%')}${F('tax', 'Impuestos', 1, '%')}${F('roundTo', 'Redondear el total a', 1, cur + ' (0 = no)')}</div>
       <div class="three">${F('senaPct', 'Seña', 1, '%')}${F('validez', 'Validez del presupuesto', 1, 'días')}<div class="fld"><label class="l">Chip NFC <em>${cur} que cobrás por sticker</em></label><input type="number" min="0" step="any" id="cotNfc" value="${+(store.get('nfcChip') || 0)}"></div></div>
-      <p class="note">Descuentos por cantidad: se usan los de Catálogo y tienda (ahora: ${esc(store.get('catalogTiers') || '5:10, 10:15')}).</p></div>`;
+      <p class="note">Descuentos por cantidad: se usan los de Catálogo y tienda (ahora: ${esc(store.get('catalogTiers') || '5:10, 10:15')}).</p></div>
+    <div class="cot-savebar"><span id="cotSaveSt">Cambiá lo que necesites y tocá Guardar.</span><button class="btn acc" id="cotSaveBtn">💾 Guardar costos</button></div>`;
   B.oninput = e => { const t = e.target;
     if (t.dataset.pp) { const all = store.get('printProf') || {}; all[Settings.printer] = { ...(all[Settings.printer] || {}), [t.dataset.pp]: +t.value }; store.set('printProf', all); return; }
     if (t.dataset.q) { const cur = Object.assign({}, store.get('quote') || {}); cur[t.dataset.q] = +t.value; store.set('quote', cur); }
     if (t.id === 'cotNfc') store.set('nfcChip', Math.max(0, +t.value || 0));
-    ej(true); };
+    ej(true); const st = $('#cotSaveSt'); if (st) { st.textContent = '✓ Guardado al escribir'; st.className = 'ok'; } };
+  $('#cotSaveBtn').onclick = () => { // guarda todo lo que está en pantalla (por si algún cambio no se registró)
+    const cur = Object.assign({}, store.get('quote') || {}), all = store.get('printProf') || {}, pr = { ...(all[Settings.printer] || {}) };
+    B.querySelectorAll('[data-q]').forEach(i => { if (i.value !== '') cur[i.dataset.q] = +i.value; });
+    B.querySelectorAll('[data-pp]').forEach(i => { if (i.value !== '') pr[i.dataset.pp] = +i.value; });
+    store.set('quote', cur); all[Settings.printer] = pr; store.set('printProf', all); const n = $('#cotNfc'); if (n) store.set('nfcChip', Math.max(0, +n.value || 0));
+    const vivos = (store.get('cotizaciones') || []).filter(x => ['borrador', 'enviado'].includes(x.estado || 'borrador')).filter(x => { try { return Math.abs(cotCalc({ ...x, lineas: x.lineas || [] }).total - (+x.total || 0)) >= 1; } catch { return false; } }).length;
+    ej(true); const st = $('#cotSaveSt'); if (st) { st.textContent = '✓ Costos guardados'; st.className = 'ok'; }
+    toast('💾 Costos guardados' + (vivos ? ` · ${vivos} presupuesto${vivos > 1 ? 's' : ''} guardado${vivos > 1 ? 's' : ''} para actualizar en «Guardados»` : ''));
+  };
   const ej = guardado => { const el = $('#cotEj'); if (!el) return; const q2 = cotCfg(), r = cotCalcLinea(cotLinea({ gramos: 50, horas: 2, medido: true }), q2), red = +q2.roundTo || 0, pv = red > 0 ? Math.ceil(r.calculado / red) * red : Math.round(r.calculado);
     el.innerHTML = `<b>🧮 Así quedan tus costos</b>${guardado ? ' <span class="cot-ok">✓ guardado</span>' : ''}<p>Una pieza de <b>50 g</b> y <b>2 h</b>: costo <b>${money(r.costo)}</b> → precio <b>${money(pv)}</b> (ganancia ${+q2.margin || 0}%)</p><small>Filamento ${money(r.mat)} · luz ${money(r.elec)} · máquina ${money(r.dep)} · fallos ${money(r.fallos)} · mano de obra ${money(r.labor)} · empaque ${money(r.empaque)}. Se actualiza al cambiar cualquier valor, y los presupuestos abiertos usan estos costos.</small>`; };
   ej(false);
@@ -8490,6 +8500,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .cot-cu{flex-basis:100%;color:var(--muted);font-size:12px}
 .cot-gan{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}.cot-gan .fld{flex:0 0 190px}.cot-ganb{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:10px}
 .cot-cst summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}.cot-cst summary small{color:var(--muted)}.cot-cstg{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:4px 10px}.cot-cst .fld.own input{border-color:var(--accent);background:rgba(255,106,61,.06)}.cot-cstb{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.cot-savebar{position:sticky;bottom:10px;z-index:5;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin-top:14px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.18)}.cot-savebar span{color:var(--muted);font-size:13.5px}.cot-savebar span.ok{color:#1a8f5a;font-weight:700}body.dark .cot-savebar span.ok{color:#5fd39a}@media (max-width:860px){.cot-savebar .btn{flex:1 1 100%;justify-content:center}}
 .cot-ej{border-left:5px solid #2a9d8f;margin-bottom:14px}.cot-ej p{margin:6px 0 4px}.cot-ej small{color:var(--muted)}.cot-ok{color:#1a8f5a;font-weight:700;font-size:13px}
 .cot-upd{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;border-left:5px solid #f4a261;margin-bottom:10px}.cot-hoy{color:var(--muted)}.cot-hoy .btn{padding:2px 8px;margin-left:4px}
 .cot-add{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
