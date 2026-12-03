@@ -365,10 +365,10 @@ function b3dDialogoCosto(m) {
           <div class="b3sug">${B3D_TAM().map(([n, g, h]) => `<button type="button" class="chip" data-b3tam="${g},${h}">${n} ≈ ${g} g · ${b3dHoras(h)}</button>`).join('')}</div>`}
       <div class="b3cin"><label>Gramos<input type="number" id="b3cg" min="0" step="1" value="${st.g || ''}"></label><label>Horas<input type="number" id="b3ch" min="0" step="0.1" value="${st.h || ''}"></label><label>Cantidad<input type="number" id="b3cn" min="1" step="1" value="${st.cant}"></label></div>
       ${r ? `<div class="b3cres">${fila('Filamento (' + Math.round(r.g) + ' g)', money(r.mat))}${fila('Luz', money(r.elec))}${fila('Desgaste de la impresora', money(r.dep))}${fila('Fallos', money(r.fallos))}${fila('Mano de obra', money(r.labor))}${r.empaque ? fila('Empaque', money(r.empaque)) : ''}
-        ${fila('<b>Costo por unidad</b>', '<b>' + money(r.costo) + '</b>', 'tot')}${fila(`Precio sugerido (margen ${r.margen}%)`, '<b>' + money(r.unit) + '</b>', 'ok')}${fila('Ganancia por unidad', money(r.unit - r.costo))}
+        ${fila('<b>Costo por unidad</b>', '<b>' + money(r.costo) + '</b>', 'tot')}${fila(`Precio sugerido (margen ${r.margen}%)`, '<b>' + money(r.unit) + '</b>', 'ok')}${fila('Ganancia por unidad', money(r.unit - r.costo))}${typeof mlFilaPrecios === 'function' ? mlFilaPrecios(r.unit, true) : ''}
         ${st.cant > 1 ? fila(`<b>Total × ${r.n}</b>`, `<b>${money(r.unit * r.n)}</b> <small>(costo ${money(r.costoTotal)})</small>`, 'tot') : ''}</div>` : '<p class="note">Completá gramos y horas para ver el costo.</p>'}
       <p class="note" style="margin:8px 0 0">Calculado con <b>Mis costos</b> del cotizador${b3dEsU1() ? ` y tu ${esc(printer().name)}${b3dU1Id() ? ' (precio de Administración → Impresoras)' : ''}` : ''}. ${st.perfiles.length ? (st.ajustar ? `Es una estimación: para el dato exacto, abrí el archivo en ${esc(printer().slicer || 'tu laminador')}.` : 'Gramos y tiempo tal como se publicaron, para la impresora del autor.') : `Para el dato exacto, laminalo en ${esc(printer().slicer || 'tu laminador')}.`}</p>
-      <div class="b3cbtn"><a class="btn ghost sm" href="#/quote" id="b3cmis">⚙ Mis costos</a><span><button type="button" class="btn ghost sm" id="b3cadd"${r ? '' : ' disabled'}>➕ Agregar al presupuesto</button> <button class="btn acc sm">Listo</button></span></div></form>`;
+      <div class="b3cbtn"><a class="btn ghost sm" href="#/quote" id="b3cmis">⚙ Mis costos</a><span><button type="button" class="btn ghost sm" id="b3cpub"${r ? '' : ' disabled'}>📝 Publicación ML</button> <button type="button" class="btn ghost sm" id="b3cadd"${r ? '' : ' disabled'}>➕ Agregar al presupuesto</button> <button class="btn acc sm">Listo</button></span></div></form>`;
     d.querySelectorAll('[name="b3pf"]').forEach(i => i.onchange = () => { usar(+i.value); pintar(); });
     if ($('#b3caj')) $('#b3caj').onchange = e => { st.ajustar = e.target.checked; usar(st.sel); pintar(); };
     d.querySelectorAll('[data-b3tam]').forEach(b => b.onclick = () => { [st.g, st.h] = b.dataset.b3tam.split(',').map(Number); pintar(); });
@@ -377,6 +377,7 @@ function b3dDialogoCosto(m) {
     $('#b3cmis').onclick = () => { cotTab = 'costos'; d.close(); };
     d.querySelectorAll('[data-cot-prom]').forEach(b => b.onclick = () => { cotCargarPromedios(); toast('📍 Promedios en pesos cargados en Mis costos'); usar(st.sel); pintar(); });
     d.querySelectorAll('[data-cot-costos]').forEach(a => a.onclick = () => d.close());
+    $('#b3cpub').onclick = () => { const r = b3dCalc(st.g, st.h, st.cant), p = st.perfiles[st.sel]; mlPublicacion({ nombre: m.titulo, traducir: true, neto: r.unit, gramos: st.g, horas: st.h, colores: p ? p.colores : 1, url: m.url }); };
     $('#b3cadd').onclick = () => {
       COT.lineas.push(cotLinea({ nombre: m.titulo.slice(0, 80), cant: st.cant, gramos: Math.round(st.g), horas: Math.floor(st.h), mins: Math.round((st.h % 1) * 60), medido: true, impresora: b3dEsU1() ? b3dU1Id() : '', notas: m.url }));
       cotGuardarBorrador(); d.close(); toast('➕ Agregado al presupuesto del cotizador'); location.hash = '#/quote';
