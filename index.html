@@ -9510,6 +9510,7 @@ renderCatalog = function () {
 const CANALES = [['directo', 'Venta directa / WhatsApp'], ['ml_clasica', 'Mercado Libre · Clásica'], ['ml_premium', 'Mercado Libre · Premium'], ['tienda', 'Tienda online'], ['otro', 'Otro']];
 ORDER_FIELDS.splice(Math.max(0, ORDER_FIELDS.findIndex(f => f.k === 'notas')), 0,
   { k: 'canal', label: 'Dónde se vendió', t: 'sel', opts: CANALES, v: 'directo', half: true },
+  { k: 'envioCosto', label: 'Envío que pagaste vos (0 = lo pagó el cliente)', t: 'num', half: true },
   { k: 'gramosUsados', label: 'Gramos usados de verdad (0 = no sé)', t: 'num', half: true },
   { k: 'horasReal', label: 'Horas reales de impresión (0 = no sé)', t: 'num', half: true });
 // al marcar impreso, guarda cuánto tardó de verdad (antes se perdía)
@@ -9521,9 +9522,9 @@ function gananciaReal(o, q = cotCfg(), porH = mjPorHora(q)) {
   const sp = (store.get('spools') || []).find(s => s.id === o.spool), porG = (sp && +sp.precio > 0 && +sp.total > 0 ? sp.precio / (sp.total / 1000) : +q.kgPrice || 0) / 1000;
   const extraG = +o.gramosUsados > 0 && +o.gramos > 0 ? +o.gramosUsados - +o.gramos : 0, fallaG = +o.gramosFalla || 0;
   const extraH = +o.horasReal > 0 && +o.horas > 0 ? +o.horasReal - +o.horas : 0;
-  let com = 0; if (/^ml_/.test(o.canal || '') && typeof mlCargos === 'function') { const n = Math.max(1, +o.cant || 1); com = mlCargos(precio / n, o.canal === 'ml_premium' ? 'premium' : 'clasica').total * n; }
-  const fil = extraG * porG, falla = fallaG * porG, tiempo = extraH * porH, real = est + fil + falla + tiempo + com;
-  return { precio, est, real, gEst: precio - est, gReal: precio - real, fil, falla, tiempo, com, medido: !!(extraG || fallaG || extraH || com) };
+  let com = +o.comML > 0 ? +o.comML : 0; if (!com && /^ml_/.test(o.canal || '') && typeof mlCargos === 'function') { const n = Math.max(1, +o.cant || 1); com = mlCargos(precio / n, o.canal === 'ml_premium' ? 'premium' : 'clasica').total * n; }
+  const envio = Math.max(0, +o.envioCosto || 0), fil = extraG * porG, falla = fallaG * porG, tiempo = extraH * porH, real = est + fil + falla + tiempo + com + envio;
+  return { precio, est, real, gEst: precio - est, gReal: precio - real, fil, falla, tiempo, com, envio, medido: !!(extraG || fallaG || extraH || com || envio) };
 }
 const _mjStats = renderStats;
 renderStats = function () {
@@ -9536,10 +9537,10 @@ renderStats = function () {
   const grupo = f => { const m = {}; for (const x of L) { const k = f(x.o) || '—'; m[k] = m[k] || { n: 0, e: 0, r: 0 }; m[k].n++; m[k].e += x.g.gEst; m[k].r += x.g.gReal; } return Object.entries(m).sort((a, b) => b[1].r - a[1].r); };
   const fila = ([k, v]) => { const d = v.e ? Math.round((v.r - v.e) / Math.abs(v.e) * 100) : 0; return `<tr><td>${esc(k)}</td><td>${v.n}</td><td style="text-align:right">${money(v.e)}</td><td style="text-align:right"><b>${money(v.r)}</b></td><td style="text-align:right;color:${d < -10 ? '#e63946' : d < 0 ? '#b85c00' : '#2a9d8f'};font-weight:700">${d > 0 ? '+' : ''}${d}%</td></tr>`; };
   const cab = t => `<tr class="mj-cab"><td>${t}</td><td>Ped.</td><td style="text-align:right">Presupuestada</td><td style="text-align:right">Real</td><td></td></tr>`;
-  const se = sum(L, x => x.g.fil), sf = sum(L, x => x.g.falla), st = sum(L, x => x.g.tiempo), sc = sum(L, x => x.g.com), medidos = L.filter(x => x.g.medido).length;
+  const se = sum(L, x => x.g.fil), sf = sum(L, x => x.g.falla), st = sum(L, x => x.g.tiempo), sc = sum(L, x => x.g.com), sv = sum(L, x => x.g.envio), medidos = L.filter(x => x.g.medido).length;
   const canal = k => (CANALES.find(c => c[0] === k) || [0, k === '—' || !k ? 'Sin indicar' : k])[1];
   box.innerHTML = `<h3>🎯 Ganancia real contra presupuestada <small class="note">últimos 6 meses · ${L.length} pedido${L.length > 1 ? 's' : ''}</small></h3>
-    <div class="cards4" style="margin:8px 0 12px"><div class="stat"><small>Presupuestaste ganar</small><b>${money(gE)}</b></div><div class="stat"><small>Ganaste de verdad</small><b style="color:${pct < 90 ? '#e63946' : '#2a9d8f'}">${money(gR)}</b></div><div class="stat"><small>Te quedó</small><b>${pct}%</b></div><div class="stat"><small>Se fue en</small><b style="font-size:13px;line-height:1.35;font-weight:700">${[se > 0 && `filamento de más ${money(se)}`, sf > 0 && `fallas ${money(sf)}`, st > 0 && `tiempo de más ${money(st)}`, sc > 0 && `comisión ML ${money(sc)}`].filter(Boolean).join('<br>') || 'Nada: salió como lo calculaste'}</b></div></div>
+    <div class="cards4" style="margin:8px 0 12px"><div class="stat"><small>Presupuestaste ganar</small><b>${money(gE)}</b></div><div class="stat"><small>Ganaste de verdad</small><b style="color:${pct < 90 ? '#e63946' : '#2a9d8f'}">${money(gR)}</b></div><div class="stat"><small>Te quedó</small><b>${pct}%</b></div><div class="stat"><small>Se fue en</small><b style="font-size:13px;line-height:1.35;font-weight:700">${[se > 0 && `filamento de más ${money(se)}`, sf > 0 && `fallas ${money(sf)}`, st > 0 && `tiempo de más ${money(st)}`, sc > 0 && `comisión ML ${money(sc)}`, sv > 0 && `envíos ${money(sv)}`].filter(Boolean).join('<br>') || 'Nada: salió como lo calculaste'}</b></div></div>
     <div class="qgrid" style="grid-template-columns:1fr 1fr"><table class="tbl" style="box-shadow:none">${cab('Producto')}${grupo(o => o.producto).slice(0, 8).map(fila).join('')}</table><table class="tbl" style="box-shadow:none">${cab('Dónde se vendió')}${grupo(o => o.canal).map(([k, v]) => fila([canal(k), v])).join('')}</table></div>
     <p class="note">${medidos < L.length ? `${L.length - medidos} pedido${L.length - medidos > 1 ? 's' : ''} sin datos reales todavía (cuentan como presupuestados). ` : ''}El tiempo real se guarda al marcar «Impreso» en ☀ Hoy después de «▶ Empezar»; los gramos, al elegir el carrete; las fallas, con «Falló». Para Mercado Libre indicá en el pedido «Dónde se vendió».</p>`;
   $('#stats').appendChild(box);
@@ -9596,14 +9597,13 @@ renderPlan = function () {
       <div class="pl-ctl"><input type="number" step="0.5" min="0" data-ph="${o.id}" value="${o.horas || ''}" placeholder="horas"><select data-pf="${o.id}"><option value="">Automática${x.auto ? ' (' + esc(f) + ')' : ''}</option>${P.fleet.map(y => `<option value="${esc(y)}"${!x.auto && y === f ? ' selected' : ''}>${esc(y)}</option>`).join('')}</select></div>
       <small class="pl-fin">${+o.horas ? (x.late ? '⚠ No llega: termina ' : 'Listo aprox. ') + fecha(x.fin) : 'Cargá las horas de impresión'}</small></div>`; }).join('') || '<p class="note">Sin trabajos.</p>'}</div>`).join('');
   $('#plan').innerHTML = `<div class="hero"><div><h1>Planificador</h1><p>Lo que falta imprimir, ordenado por fecha de entrega y repartido entre tus impresoras (lo que no tiene impresora va a la que se libera primero). Cuenta lo que ya se está imprimiendo.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="note">Horas de impresión por día <input type="number" id="plH" min="1" max="24" value="${P.hpd}" style="width:60px;border:1px solid var(--line);border-radius:8px;padding:5px"></label>${(store.get('impresoras') || []).length ? '' : '<button class="btn ghost" id="plFleet">🖨 Mis impresoras</button>'}<button class="btn ghost" id="plIcs">📅 Exportar calendario</button></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="note">Horas de impresión por día <input type="number" id="plH" min="1" max="24" value="${P.hpd}" style="width:60px;border:1px solid var(--line);border-radius:8px;padding:5px"></label><a class="btn ghost" href="#/admin/impresoras">🖨 Mis impresoras</a><button class="btn ghost" id="plIcs">📅 Exportar calendario</button></div></div>
     ${P.total ? `<div class="box pl-res${P.late.length ? ' warn' : ''}">${P.late.length ? `⚠ <b>${P.late.length} pedido${P.late.length > 1 ? 's' : ''} no llega${P.late.length > 1 ? 'n' : ''} a tiempo</b>: ${P.late.slice(0, 4).map(x => esc(x.o.cliente || x.o.producto)).join(', ')}. ${consejo}` : `✔ Con ${P.hpd} h por día llegás con todo.`}${P.sinHoras ? ` <small class="note">${P.sinHoras} sin horas cargadas: no cuentan.</small>` : ''}</div>` : ''}
     <div class="pl-cols">${cols}</div>`;
   const all = ordersAll(), save = () => { saveList('orders', all); renderPlan(); };
   $('#plH').onchange = e => { store.set('planHours', Math.max(1, Math.min(24, +e.target.value || 10))); renderPlan(); };
   $('#plan').querySelectorAll('[data-ph]').forEach(i => i.onchange = () => { const o = all.find(x => x.id === i.dataset.ph); if (o) { o.horas = +i.value || 0; save(); } });
   $('#plan').querySelectorAll('[data-pf]').forEach(s => s.onchange = () => { const o = all.find(x => x.id === s.dataset.pf); if (o) { o.impresora = s.value; save(); } });
-  const fl = $('#plFleet'); if (fl) fl.onclick = async () => { const r = await formDialog('Mis impresoras', [{ k: 'f', label: 'Una por línea (ej: U1, K1 con CFS, K1 Max)', t: 'area', v: printerNames().join('\n') }]); if (r) { store.set('fleet', r.f.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 8)); renderPlan(); } };
   $('#plIcs').onclick = () => download(new Blob([icsFor(all.filter(o => !['entregado', 'cancelado'].includes(o.estado)))], { type: 'text/calendar' }), `entregas_${slug(Settings.brand)}.ics`);
 };
 
@@ -9636,6 +9636,298 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .pl-ctl{display:flex;gap:6px;align-items:center;margin-top:6px}.pl-ctl input{width:70px;border:1px solid var(--line);border-radius:8px;padding:4px;background:var(--bg);color:var(--ink)}.pl-ctl select{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:4px;background:var(--bg);color:var(--ink)}
 .pl-fin{color:var(--muted);font-weight:700}.pl-it.late .pl-fin{color:#e63946}
 </style>`);
+/* ============================== MEJORAS DEL TALLER (2) ==============================
+   1) Seguimiento de presupuestos enviados: a los N días sin respuesta, recordatorio por WhatsApp desde el Inicio.
+   2) Monotributo: ventas de los últimos 12 meses contra el tope de tu categoría (en Caja y aviso en el Inicio).
+   3) Resumen de la semana en el Inicio (abierto los lunes). */
+
+const diasDesde = f => f ? Math.floor((Date.now() - new Date(f + 'T12:00')) / 864e5) : 0;
+const waNum = t => { t = String(t || '').replace(/\D/g, ''); return t ? (t.length <= 10 ? '549' + t : t) : ''; };
+
+/* ---------- 1) Seguimiento de presupuestos ---------- */
+const segCfg = () => ({ dias: 3, ...(store.get('cotSeguir') || {}) });
+function presupuestosASeguir() {
+  const n = segCfg().dias; return (store.get('cotizaciones') || []).filter(x => x.estado === 'enviado' && !x.noSeguir && diasDesde(x.actualizado || x.creado) >= n && (!x.recordado || diasDesde(x.recordado) >= 7) && (+x.recordatorios || 0) < 2);
+}
+const segTexto = x => `¡Hola${x.cliente ? ' ' + x.cliente : ''}! ¿Pudiste ver el presupuesto ${x.num || ''} por ${money(+x.total || 0)}? Si querés cambiamos algo (colores, cantidad, medidas) o lo ajustamos a tu fecha. ¡Quedo atento! — ${Settings.brand}`;
+function segMarcar(num, campo) {
+  const l = store.get('cotizaciones') || [], x = l.find(y => y.num === num); if (!x) return;
+  if (campo === 'recordado') { x.recordado = today(); x.recordatorios = (+x.recordatorios || 0) + 1; } else x.noSeguir = 1;
+  saveList('cotizaciones', l);
+}
+
+/* ---------- 2) Monotributo ---------- */
+const MONO_CATS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'];
+const monoCfg = () => ({ cat: '', tope: 0, extra: 0, ...(store.get('monotributo') || {}) });
+function monoEstado() {
+  const c = monoCfg(), desde = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
+  const ventas = (store.get('orders') || []).filter(o => o.estado !== 'cancelado' && orderDate(o) >= desde && orderDate(o) <= today()).reduce((a, o) => a + (+o.precio || 0), 0);
+  const total = ventas + (+c.extra || 0), pct = +c.tope > 0 ? total / c.tope * 100 : 0;
+  return { ...c, ventas, total, pct, falta: Math.max(0, (+c.tope || 0) - total), nivel: !(+c.tope > 0) ? '' : pct >= 100 ? 'pasado' : pct >= 80 ? 'cerca' : 'ok' };
+}
+function monoBox() {
+  const m = monoEstado(), color = m.nivel === 'pasado' ? '#e63946' : m.nivel === 'cerca' ? '#e9a23b' : '#2a9d8f';
+  return `<div class="box mono-box"><h3>🧾 Monotributo <small class="note">ventas de los últimos 12 meses</small></h3>
+    <div class="mono-cfg"><div class="fld"><label class="l">Tu categoría</label><select data-mono="cat"><option value="">—</option>${MONO_CATS.map(k => `<option${k === m.cat ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      <div class="fld"><label class="l">Tope anual de tu categoría <em>${esc(Settings.currency)}</em></label><input type="number" min="0" step="100000" data-mono="tope" value="${+m.tope || ''}" placeholder="ej. 10000000"></div>
+      <div class="fld"><label class="l">Ventas fuera del taller <em>últimos 12 meses</em></label><input type="number" min="0" step="1000" data-mono="extra" value="${+m.extra || ''}" placeholder="0"></div></div>
+    ${+m.tope > 0 ? `<div class="mono-bar"><span style="width:${Math.min(100, m.pct).toFixed(1)}%;background:${color}"></span></div>
+      <p style="margin:6px 0 0"><b>${money(m.total)}</b> de ${money(m.tope)} · <b style="color:${color}">${Math.round(m.pct)}%</b> ${m.nivel === 'pasado' ? '⚠ Te pasaste del tope: consultá a tu contador para recategorizarte.' : m.nivel === 'cerca' ? `⚠ Te quedan ${money(m.falta)} antes del tope.` : `· te quedan ${money(m.falta)}.`}</p>` : '<p class="note" style="margin:6px 0 0">Cargá el tope anual de tu categoría y te aviso cuando te acerques.</p>'}
+    <p class="note" style="margin:6px 0 0">Suma los pedidos no cancelados de los últimos 12 meses (hasta hoy, a la fecha de entrega) más lo que cargues aparte. Los topes cambian dos veces por año: <a href="https://www.afip.gob.ar/monotributo/categorias.asp" target="_blank" rel="noopener">ver los de ARCA ↗</a>. Es una guía: lo que vale es lo que facturaste.</p></div>`;
+}
+const _msCaja = renderCaja;
+renderCaja = function () {
+  _msCaja(); const C = $('#caja'), h = C && C.querySelector('.hero'); if (!h) return;
+  h.insertAdjacentHTML('afterend', monoBox());
+  C.querySelector('.mono-box').addEventListener('change', e => { const k = e.target.dataset.mono; if (!k) return; const c = monoCfg(); c[k] = k === 'cat' ? e.target.value : Math.max(0, +e.target.value || 0); store.set('monotributo', c); renderCaja(); });
+};
+
+/* ---------- 3) Resumen de la semana ---------- */
+function resumenSemana() {
+  const hoy = today(), d7 = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10), d14 = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
+  const os = (store.get('orders') || []).filter(o => o.estado !== 'cancelado'), en = (a, b) => os.filter(o => { const f = orderDate(o); return f > a && f <= b; });
+  const sem = en(d7, hoy), ant = en(d14, d7), suma = l => l.reduce((a, o) => a + (+o.precio || 0), 0);
+  const q = cotCfg(), porH = typeof mjPorHora === 'function' ? mjPorHora(q) : 0;
+  const gan = sem.reduce((a, o) => { const g = typeof gananciaReal === 'function' ? gananciaReal(o, q, porH) : null; return a + (g ? g.gReal : (+o.precio || 0) - (+o.costo || 0)); }, 0);
+  const act = os.filter(o => o.estado !== 'entregado'), porCobrar = act.reduce((a, o) => a + Math.max(0, (+o.precio || 0) - (+o.sena || 0)), 0);
+  const enviados = (store.get('cotizaciones') || []).filter(c => c.estado === 'enviado'), compras = typeof shoppingList === 'function' ? shoppingList() : [];
+  return { ventas: suma(sem), antes: suma(ant), n: sem.length, gan, porCobrar, deben: act.filter(o => (+o.precio || 0) > (+o.sena || 0)).length, enviados: enviados.length, compras, mono: monoEstado() };
+}
+function resumenHTML() {
+  const r = resumenSemana(), dif = r.antes ? Math.round((r.ventas - r.antes) / r.antes * 100) : null, lunes = new Date().getDay() === 1;
+  return `<details class="box in-sem"${lunes ? ' open' : ''}><summary>📅 Resumen de la semana <small class="note">últimos 7 días${lunes ? ' · ¡buen lunes!' : ''}</small></summary>
+    <div class="cards4" style="margin-top:10px"><div class="stat"><small>Vendiste</small><b>${money(r.ventas)}</b><small>${r.n} pedido${r.n === 1 ? '' : 's'}${dif !== null ? ` · ${dif >= 0 ? '▲' : '▼'} ${Math.abs(dif)}% vs. la anterior` : ''}</small></div>
+      <div class="stat"><small>Ganaste</small><b>${money(r.gan)}</b><small>con fallas, envíos y comisiones</small></div>
+      <div class="stat"><small>Te deben</small><b>${money(r.porCobrar)}</b><small>${r.deben} pedido${r.deben === 1 ? '' : 's'}</small></div>
+      <div class="stat"><small>Presupuestos sin respuesta</small><b>${r.enviados}</b><small><a href="#/quote" data-in-hist>ver</a></small></div></div>
+    <p style="margin:10px 0 0">${r.compras.length ? `🛒 Para comprar: ${r.compras.slice(0, 5).map(c => esc(c.txt)).join(', ')}${r.compras.length > 5 ? '…' : ''} · <a href="#/admin/compras">lista de compras</a>` : '🛒 No hace falta comprar nada.'}
+    ${r.mono.nivel ? `<br>🧾 Monotributo: ${Math.round(r.mono.pct)}% del tope${r.mono.nivel !== 'ok' ? ' ⚠' : ''} · <a href="#/caja">ver</a>` : ''}</p></details>`;
+}
+
+/* ---------- Inicio: seguimiento y resumen ---------- */
+const _msInicio = renderInicio;
+renderInicio = function () {
+  _msInicio();
+  const P = $('#inicio'), A = P && P.querySelector('.in-avisos'); if (!A) return;
+  const seg = presupuestosASeguir(), m = monoEstado(), extra = [];
+  if (m.nivel === 'pasado' || m.nivel === 'cerca') extra.push(`🧾 Monotributo: llevás el <b>${Math.round(m.pct)}%</b> del tope de tu categoría${m.nivel === 'pasado' ? ' (te pasaste)' : ''}: <a href="#/caja">ver</a>`);
+  if (extra.length) { if (A.classList.contains('ok')) { A.classList.remove('ok'); A.innerHTML = '<a href="#/hoy">Ver el día completo →</a>'; } A.insertAdjacentHTML('afterbegin', extra.map(x => `<div>${x}</div>`).join('')); }
+  if (seg.length) A.insertAdjacentHTML('afterend', `<div class="box in-seg"><h3>💬 Presupuestos para recordar <small class="note">enviados hace ${segCfg().dias} días o más, sin respuesta</small></h3>
+    ${seg.slice(0, 6).map(x => `<div class="in-segit"><span><b>${esc(x.cliente || 'Sin nombre')}</b> · ${esc(x.num || '')} · ${money(+x.total || 0)} <small class="note">hace ${diasDesde(x.actualizado || x.creado)} días${x.recordatorios ? ' · ya le recordaste 1 vez' : ''}</small></span>
+      <span>${waNum(x.contacto) ? `<a class="btn acc sm" href="https://wa.me/${waNum(x.contacto)}?text=${encodeURIComponent(segTexto(x))}" target="_blank" rel="noopener" data-segr="${esc(x.num)}">💬 Recordar</a>` : `<button type="button" class="btn ghost sm" data-segc="${esc(x.num)}">📋 Copiar mensaje</button>`} <button type="button" class="btn ghost sm" data-segn="${esc(x.num)}" title="No volver a mostrarlo">No insistir</button></span></div>`).join('')}
+    <p class="note" style="margin:6px 0 0">Si te respondió, cambiá el estado en el historial de presupuestos. Días para recordar: <input type="number" min="1" max="30" value="${segCfg().dias}" data-segd style="width:52px;border:1px solid var(--line);border-radius:8px;padding:3px;background:var(--bg);color:var(--ink)"></p></div>`);
+  const S = P.querySelector('.in-seg');
+  if (S) S.addEventListener('click', e => { const t = e.target.closest('[data-segr],[data-segc],[data-segn]'); if (!t) return;
+    if (t.dataset.segr) { segMarcar(t.dataset.segr, 'recordado'); setTimeout(renderInicio, 400); }
+    if (t.dataset.segc) { const x = seg.find(y => y.num === t.dataset.segc); navigator.clipboard?.writeText(segTexto(x)).then(() => toast('Mensaje copiado ✔')); segMarcar(t.dataset.segc, 'recordado'); renderInicio(); }
+    if (t.dataset.segn) { segMarcar(t.dataset.segn, 'no'); renderInicio(); } });
+  if (S) S.querySelector('[data-segd]').onchange = e => { store.set('cotSeguir', { ...segCfg(), dias: Math.max(1, Math.min(30, +e.target.value || 3)) }); renderInicio(); };
+  const ult = P.querySelector('.in-ult'); if (ult) ult.insertAdjacentHTML('beforebegin', resumenHTML());
+  const det = P.querySelector('.in-sem [data-in-hist]'); if (det) det.onclick = () => setTimeout(() => { const b = document.querySelector('[data-ctab="historial"]'); if (b) b.click(); }, 120);
+};
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+.mono-box{margin:14px 0}.mono-box h3{margin:0 0 8px}.mono-cfg{display:grid;grid-template-columns:110px 1fr 1fr;gap:8px}@media (max-width:700px){.mono-cfg{grid-template-columns:1fr}}
+.mono-cfg select,.mono-cfg input{width:100%;box-sizing:border-box;padding:8px 9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
+.mono-bar{height:12px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:10px}.mono-bar span{display:block;height:100%;border-radius:99px}
+.in-seg{margin-top:12px}.in-seg h3{margin:0 0 6px}.in-segit{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.in-sem{margin:16px 0}.in-sem summary{cursor:pointer;font-weight:800;font-size:16px}.in-sem .stat small{display:block}
+</style>`);
+/* ============================== ORDEN DEL TALLER ==============================
+   1) Filamentos en un solo lugar: «🧵 Filamentos» abre Administración → Filamentos (con el aviso de poco stock y si alcanza).
+   2) Menú a tu medida: elegís qué secciones del menú Negocio se ven (también en el Inicio).
+   3) Espacio del navegador: cuánto ocupan los datos y las fotos del catálogo, y «Optimizar fotos» para achicarlas. */
+
+/* ---------- 1) Filamentos ---------- */
+renderSpools = function () { location.replace('#/admin/filamentos'); };
+const _ordAdmin = renderAdmin;
+renderAdmin = function (tab) {
+  _ordAdmin(tab);
+  if (tab !== 'filamentos') return; const B = $('#admBody'); if (!B) return;
+  const al = store.get('spoolAlert') ?? 150;
+  B.insertAdjacentHTML('afterbegin', `${typeof mjFilBox === 'function' ? mjFilBox() : ''}<div class="ord-al note">Avisarme cuando a un carrete le queden menos de <input type="number" min="0" step="10" value="${al}" id="ordAl"> g (pasa a la lista de compras).</div>`);
+  $('#ordAl').onchange = e => { store.set('spoolAlert', Math.max(0, +e.target.value || 0)); renderAdmin('filamentos'); };
+};
+
+/* ---------- 2) Menú a tu medida ---------- */
+const menuOculto = () => new Set(store.get('menuOculto') || []);
+const menuClave = b => b.dataset.go || b.id;
+function menuAplicar() {
+  const oc = menuOculto();
+  document.querySelectorAll('#dd .ddm .navbtn').forEach(b => { const k = menuClave(b); if (k && k !== 'ordMenu') b.classList.toggle('ord-oc', oc.has(k)); });
+  // grupos del menú (etapas del recorrido) que quedaron sin nada visible
+  document.querySelectorAll('#dd .ddm .ddg').forEach(g => g.classList.toggle('ord-oc', ![...g.querySelectorAll('.navbtn')].some(b => !b.classList.contains('ord-oc'))));
+}
+function menuElegir() {
+  let d = $('#ordMenuDlg'); if (!d) { document.body.insertAdjacentHTML('beforeend', '<dialog id="ordMenuDlg" class="b3dlg mldlg"></dialog>'); d = $('#ordMenuDlg'); }
+  const oc = menuOculto(), items = [...document.querySelectorAll('#dd .ddm .navbtn')].filter(b => menuClave(b) && b.id !== 'ordMenu');
+  d.innerHTML = `<form method="dialog"><h3 style="margin:0 0 2px">☰ Mi menú</h3><p class="note" style="margin:0 0 10px">Destildá lo que no usás: deja de verse en el menú Negocio y en el Inicio. No se borra nada y lo volvés a mostrar cuando quieras.</p>
+    <div class="ord-list">${items.map(b => `<label class="chk"><input type="checkbox" data-mk="${esc(menuClave(b))}"${oc.has(menuClave(b)) ? '' : ' checked'}> ${esc(b.textContent.trim())}</label>`).join('')}</div>
+    <div class="b3cbtn"><button type="button" class="btn ghost sm" data-mtodo>Mostrar todo</button><button class="btn acc sm">Listo</button></div></form>`;
+  d.onchange = e => { const k = e.target.dataset.mk; if (!k) return; const s = menuOculto(); if (e.target.checked) s.delete(k); else s.add(k); store.set('menuOculto', [...s]); menuAplicar(); };
+  d.onclick = e => { if (e.target.closest('[data-mtodo]')) { store.set('menuOculto', []); menuAplicar(); menuElegir(); } };
+  d.onclose = () => { if (location.hash === '#/inicio') renderInicio(); };
+  if (!d.open) d.showModal();
+}
+(function menuIniciar() {
+  const m = document.querySelector('#dd .ddm'); if (!m) return;
+  if (!$('#ordMenu')) m.insertAdjacentHTML('beforeend', '<button class="navbtn" id="ordMenu" type="button">☰ Elegir qué se ve</button>');
+  $('#ordMenu').onclick = e => { e.stopPropagation(); $('#dd').classList.remove('open'); menuElegir(); };
+  menuAplicar(); setTimeout(menuAplicar, 0); // después de que el recorrido ordene el menú
+})();
+const _ordInicio = renderInicio;
+renderInicio = function () {
+  _ordInicio(); const oc = menuOculto(); if (!oc.size) return;
+  document.querySelectorAll('#inicio .in-link[data-in]').forEach(a => { if (oc.has(a.dataset.in)) a.remove(); });
+};
+
+/* ---------- 3) Espacio del navegador y fotos ---------- */
+const LS_TOPE = 5 * 1024 * 1024; // los navegadores dan unos 5 millones de letras por sitio
+function espacioUso() {
+  let tot = 0; const por = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), n = k.length + (localStorage.getItem(k) || '').length; tot += n; por[k] = n; }
+  const fotos = (store.get('catalog') || []).reduce((a, p) => a + (p.img ? p.img.length : 0), 0);
+  return { tot, pct: tot / LS_TOPE * 100, fotos, mayores: Object.entries(por).sort((a, b) => b[1] - a[1]).slice(0, 3) };
+}
+const mb = n => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' MB';
+async function optimizarFotos(max = 560, cal = 0.72) {
+  const l = store.get('catalog') || []; let antes = 0, despues = 0, n = 0;
+  for (const p of l) {
+    if (!p.img || !/^data:image\//.test(p.img)) continue; antes += p.img.length;
+    try {
+      const im = await fbCargarImg(p.img), k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
+      cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k); const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0, cv.width, cv.height);
+      const c = cv.toDataURL('image/jpeg', cal); if (c.length < p.img.length * 0.95) { p.img = c; n++; } // solo si achica de verdad
+    } catch { }
+    despues += p.img.length;
+  }
+  if (n) saveList('catalog', l); return { n, antes, despues };
+}
+const _ordCatalog = renderCatalog;
+renderCatalog = function () {
+  _ordCatalog(); const C = $('#catalog'), h = C && C.querySelector('.hero'); if (!h) return;
+  const e = espacioUso(); if (e.pct < 40 && !e.fotos) return;
+  const nivel = e.pct >= 85 ? 'mal' : e.pct >= 65 ? 'cerca' : '';
+  C.insertAdjacentHTML('beforeend', `<div class="box ord-esp ${nivel}"><b>💾 Espacio del navegador:</b> ${mb(e.tot)} de unos ${mb(LS_TOPE)} (${Math.round(e.pct)}%)${e.fotos ? ` · fotos del catálogo ${mb(e.fotos)}` : ''}.
+    ${nivel ? `<b>${nivel === 'mal' ? '⚠ Casi lleno: si se llena no se guardan cambios.' : 'Se está llenando.'}</b>` : ''} ${e.fotos ? '<button class="btn ghost sm" id="ordOpt">🗜 Optimizar fotos</button>' : ''}
+    <small class="note" style="display:block;margin-top:4px">Achica las fotos del catálogo (560 px, buena calidad para la tienda) sin perder las que ya están chicas. Tu respaldo en la nube y Drive no cambia.</small></div>`);
+  const b = $('#ordOpt'); if (b) b.onclick = async () => { b.disabled = true; b.textContent = 'Optimizando…'; const r = await optimizarFotos(); toast(r.n ? `${r.n} foto${r.n > 1 ? 's' : ''} optimizada${r.n > 1 ? 's' : ''}: ${mb(r.antes)} → ${mb(r.despues)} ✔` : 'Las fotos ya estaban livianas ✔'); renderCatalog(); };
+};
+// aviso general si se está llenando (una vez por día)
+setTimeout(() => { if (typeof CUSTOMER !== 'undefined' && CUSTOMER) return; const e = espacioUso(); if (e.pct >= 85 && store.get('espAviso') !== today()) { store.set('espAviso', today()); toast(`⚠ El espacio del navegador está al ${Math.round(e.pct)}%: entrá a Catálogo → «Optimizar fotos»`, true); } }, 4000);
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+.ord-oc{display:none!important}
+.ord-al{margin:0 0 12px}.ord-al input{width:70px;border:1px solid var(--line);border-radius:8px;padding:4px;background:var(--bg);color:var(--ink)}
+.ord-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 12px;max-height:55vh;overflow:auto}
+.ord-esp{margin-top:16px;font-size:14px}.ord-esp.cerca{border-color:#e9a23b}.ord-esp.mal{border-color:#e63946;background:rgba(230,57,70,.06)}
+</style>`);
+/* ============================== VENTAS DE MERCADO LIBRE → PEDIDOS ==============================
+   Conectás tu cuenta de Mercado Libre una vez (te pide permiso en la página de ML) y con «Traer ventas» cada venta
+   entra como pedido, sin duplicarse, con el canal (Clásica/Premium) y la comisión real que cobró ML.
+   La conexión queda guardada en tu Supabase con una clave al azar de este taller (se guarda solo su huella). */
+
+function mlClave() {
+  let c = store.get('mlClave');
+  if (!c || c.length < 24) { const a = new Uint8Array(20); crypto.getRandomValues(a); c = [...a].map(x => x.toString(16).padStart(2, '0')).join(''); store.set('mlClave', c); }
+  return c;
+}
+async function mlPost(modo, body = {}) {
+  const r = await fetch(ML_URL + '?modo=' + modo, { method: 'POST', headers: { apikey: SYNC_DEFAULT.key, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  return r.json().catch(() => ({ ok: false, error: 'Respuesta inválida (' + r.status + ')' }));
+}
+const mlVentasCfg = () => store.get('mlVentas') || {};
+
+async function mlConectar() {
+  const a = new Uint8Array(12); crypto.getRandomValues(a); const st = [...a].map(x => x.toString(16).padStart(2, '0')).join('');
+  store.set('mlState', st);
+  const d = await mlPost('authurl', { state: st });
+  if (!d.ok) return toast(d.error || 'No pude abrir Mercado Libre', true);
+  location.href = d.url;
+}
+
+// a la vuelta de Mercado Libre: ?code=...&state=...
+(async function mlVuelta() {
+  if (typeof CUSTOMER !== 'undefined' && CUSTOMER) return;
+  const p = new URLSearchParams(location.search), code = p.get('code'), st = p.get('state');
+  if (!code) return;
+  history.replaceState(null, '', location.pathname + '?taller=1#/orders');
+  if (!st || st !== store.get('mlState')) return toast('La conexión con Mercado Libre no coincide: probá de nuevo desde Pedidos', true);
+  store.set('mlState', '');
+  toast('Conectando Mercado Libre…');
+  const d = await mlPost('conectar', { clave: mlClave(), code });
+  if (!d.ok) return toast('Mercado Libre: ' + (d.error || 'no se pudo conectar'), true);
+  store.set('mlVentas', { ...mlVentasCfg(), conectado: true, usuario: d.usuario || '', renovable: !!d.renovable });
+  toast(`Mercado Libre conectado${d.usuario ? ' (' + d.usuario + ')' : ''} ✔`);
+  mlTraerVentas();
+})();
+
+function mlVentaAPedido(v) {
+  const items = v.items || [], cant = items.reduce((a, i) => a + (+i.cant || 0), 0) || 1;
+  const com = Math.round(items.reduce((a, i) => a + (+i.cargo || 0) * (+i.cant || 1), 0));
+  const entregado = (v.tags || []).includes('delivered');
+  return {
+    id: uid(), mlId: String(v.id), creado: String(v.fecha || today()).slice(0, 10),
+    cliente: v.comprador ? 'ML · ' + v.comprador : 'Comprador de Mercado Libre', contacto: '',
+    producto: items.map(i => i.titulo + (i.variacion ? ' (' + i.variacion + ')' : '') + (items.length > 1 ? ' ×' + i.cant : '')).join(' + ') || 'Venta de Mercado Libre',
+    cant, precio: Math.round(+v.total || 0), sena: Math.round(+v.total || 0), // en ML ya está cobrado
+    canal: items.some(i => i.tipo === 'gold_pro') ? 'ml_premium' : 'ml_clasica', comML: com,
+    estado: entregado ? 'entregado' : 'pendiente', entregado: entregado ? String(v.cerrada || v.fecha).slice(0, 10) : undefined,
+    entrega: '', notas: 'Mercado Libre #' + v.id + (v.pack ? ' · carrito ' + v.pack : ''),
+  };
+}
+
+async function mlTraerVentas(btn) {
+  const c = mlVentasCfg(), hace = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  const desde = c.ultima && c.ultima > hace(60) ? new Date(new Date(c.ultima).getTime() - 3 * 864e5).toISOString().slice(0, 10) : hace(30);
+  if (btn) { btn.disabled = true; btn.textContent = 'Trayendo…'; }
+  try {
+    const d = await mlPost('ventas', { clave: mlClave(), desde });
+    if (!d.ok) { if (d.conectado === false) store.set('mlVentas', { ...c, conectado: false }); toast('Mercado Libre: ' + (d.error || 'no respondió'), true); return; }
+    const orders = store.get('orders') || [], porId = new Map(orders.filter(o => o.mlId).map(o => [o.mlId, o]));
+    let nuevas = 0, cambios = 0;
+    for (const v of d.ventas || []) {
+      const ya = porId.get(String(v.id));
+      if (ya) {
+        if (['entregado', 'cancelado'].includes(ya.estado)) continue;
+        if (v.estado === 'cancelled') { ya.estado = 'cancelado'; cambios++; }
+        else if ((v.tags || []).includes('delivered')) { ya.estado = 'entregado'; ya.entregado = String(v.cerrada || today()).slice(0, 10); cambios++; }
+        continue;
+      }
+      if (v.estado === 'cancelled' || v.estado === 'invalid') continue;
+      orders.push(mlVentaAPedido(v)); nuevas++;
+    }
+    if ((nuevas || cambios) && !saveList('orders', orders)) return;
+    store.set('mlVentas', { ...c, conectado: true, usuario: d.usuario || c.usuario || '', ultima: today() });
+    toast(nuevas || cambios ? `${nuevas ? nuevas + ' venta' + (nuevas > 1 ? 's' : '') + ' nueva' + (nuevas > 1 ? 's' : '') : ''}${nuevas && cambios ? ' y ' : ''}${cambios ? cambios + ' actualizada' + (cambios > 1 ? 's' : '') : ''} de Mercado Libre ✔` : 'No hay ventas nuevas en Mercado Libre ✔');
+    if (location.hash.startsWith('#/orders')) renderOrders();
+  } catch (e) { toast('No pude hablar con Mercado Libre: ' + e.message, true); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = '🛒 Ventas ML'; } }
+}
+
+function mlVentasDlg() {
+  let d = $('#mlvDlg'); if (!d) { document.body.insertAdjacentHTML('beforeend', '<dialog id="mlvDlg" class="b3dlg mldlg"></dialog>'); d = $('#mlvDlg'); }
+  const c = mlVentasCfg();
+  d.innerHTML = `<form method="dialog"><h3 style="margin:0 0 6px">🛒 Ventas de Mercado Libre</h3>
+    ${c.conectado ? `<p style="margin:0 0 8px">Conectado${c.usuario ? ' como <b>' + esc(c.usuario) + '</b>' : ''}.${c.ultima ? ' Última vez: ' + c.ultima.split('-').reverse().join('/') + '.' : ''}</p>
+      <p class="note" style="margin:0 0 10px">Cada venta entra como pedido (una sola vez), con el canal y la comisión real que te cobró ML. Si después se entrega o se cancela en ML, se actualiza acá.</p>
+      <div class="b3cbtn"><button type="button" class="btn ghost sm" data-mlvx>Desconectar</button><button type="button" class="btn acc sm" data-mlvt>Traer ventas ahora</button></div>`
+    : `<p class="note" style="margin:0 0 10px">Conectá tu cuenta una sola vez: te lleva a Mercado Libre para que des permiso y volvés solo. Después, con un toque, tus ventas aparecen en Pedidos.</p>
+      <p class="note" style="margin:0 0 10px">En tu app de developers.mercadolibre.com.ar tienen que estar tildados los permisos de <b>Ventas (lectura)</b> y <b>acceso offline</b> (para que no tengas que volver a conectar cada 6 horas).</p>
+      <div class="b3cbtn"><button class="btn ghost sm">Ahora no</button><button type="button" class="btn acc sm" data-mlvc>Conectar Mercado Libre</button></div>`}</form>`;
+  d.onclick = async e => {
+    if (e.target.closest('[data-mlvc]')) { e.target.disabled = true; mlConectar(); }
+    else if (e.target.closest('[data-mlvt]')) { d.close(); mlTraerVentas($('#oML')); }
+    else if (e.target.closest('[data-mlvx]')) { if (!confirm('¿Desconectar Mercado Libre? Los pedidos ya traídos quedan.')) return; await mlPost('desconectar', { clave: mlClave() }); store.set('mlVentas', { ...mlVentasCfg(), conectado: false }); d.close(); toast('Mercado Libre desconectado'); }
+  };
+  if (!d.open) d.showModal();
+}
+
+const _mlvOrders = renderOrders;
+renderOrders = function () {
+  _mlvOrders(); const h = $('#orders .hero > div:last-child'); if (!h || $('#oML')) return;
+  h.insertAdjacentHTML('afterbegin', '<button class="btn ghost" id="oML" title="Traer tus ventas de Mercado Libre">🛒 Ventas ML</button>');
+  $('#oML').onclick = mlVentasDlg;
+};
 /* ============================== INICIO ============================== */
 for (const t of TOOLS) { const v = I18N_TOOLS[t.id]; if (v) { I18N_DICT[t.name] = [v[0], v[2]]; I18N_DICT[t.desc] = [v[1], v[3]]; } }
 applyBrand(); fillPrinterSelects(); renderLoadedSwatches(); applyTheme(); $('#langSel').value = Settings.lang || 'es'; route(); if (!store.get('tourDone') && !CUSTOMER) setTimeout(() => openTour(0), 900); if (Settings.lang && Settings.lang !== 'es') translateAll();

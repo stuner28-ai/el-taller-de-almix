@@ -125,6 +125,7 @@ renderCatalog = function () {
 const CANALES = [['directo', 'Venta directa / WhatsApp'], ['ml_clasica', 'Mercado Libre · Clásica'], ['ml_premium', 'Mercado Libre · Premium'], ['tienda', 'Tienda online'], ['otro', 'Otro']];
 ORDER_FIELDS.splice(Math.max(0, ORDER_FIELDS.findIndex(f => f.k === 'notas')), 0,
   { k: 'canal', label: 'Dónde se vendió', t: 'sel', opts: CANALES, v: 'directo', half: true },
+  { k: 'envioCosto', label: 'Envío que pagaste vos (0 = lo pagó el cliente)', t: 'num', half: true },
   { k: 'gramosUsados', label: 'Gramos usados de verdad (0 = no sé)', t: 'num', half: true },
   { k: 'horasReal', label: 'Horas reales de impresión (0 = no sé)', t: 'num', half: true });
 // al marcar impreso, guarda cuánto tardó de verdad (antes se perdía)
@@ -136,9 +137,9 @@ function gananciaReal(o, q = cotCfg(), porH = mjPorHora(q)) {
   const sp = (store.get('spools') || []).find(s => s.id === o.spool), porG = (sp && +sp.precio > 0 && +sp.total > 0 ? sp.precio / (sp.total / 1000) : +q.kgPrice || 0) / 1000;
   const extraG = +o.gramosUsados > 0 && +o.gramos > 0 ? +o.gramosUsados - +o.gramos : 0, fallaG = +o.gramosFalla || 0;
   const extraH = +o.horasReal > 0 && +o.horas > 0 ? +o.horasReal - +o.horas : 0;
-  let com = 0; if (/^ml_/.test(o.canal || '') && typeof mlCargos === 'function') { const n = Math.max(1, +o.cant || 1); com = mlCargos(precio / n, o.canal === 'ml_premium' ? 'premium' : 'clasica').total * n; }
-  const fil = extraG * porG, falla = fallaG * porG, tiempo = extraH * porH, real = est + fil + falla + tiempo + com;
-  return { precio, est, real, gEst: precio - est, gReal: precio - real, fil, falla, tiempo, com, medido: !!(extraG || fallaG || extraH || com) };
+  let com = +o.comML > 0 ? +o.comML : 0; if (!com && /^ml_/.test(o.canal || '') && typeof mlCargos === 'function') { const n = Math.max(1, +o.cant || 1); com = mlCargos(precio / n, o.canal === 'ml_premium' ? 'premium' : 'clasica').total * n; }
+  const envio = Math.max(0, +o.envioCosto || 0), fil = extraG * porG, falla = fallaG * porG, tiempo = extraH * porH, real = est + fil + falla + tiempo + com + envio;
+  return { precio, est, real, gEst: precio - est, gReal: precio - real, fil, falla, tiempo, com, envio, medido: !!(extraG || fallaG || extraH || com || envio) };
 }
 const _mjStats = renderStats;
 renderStats = function () {
@@ -151,10 +152,10 @@ renderStats = function () {
   const grupo = f => { const m = {}; for (const x of L) { const k = f(x.o) || '—'; m[k] = m[k] || { n: 0, e: 0, r: 0 }; m[k].n++; m[k].e += x.g.gEst; m[k].r += x.g.gReal; } return Object.entries(m).sort((a, b) => b[1].r - a[1].r); };
   const fila = ([k, v]) => { const d = v.e ? Math.round((v.r - v.e) / Math.abs(v.e) * 100) : 0; return `<tr><td>${esc(k)}</td><td>${v.n}</td><td style="text-align:right">${money(v.e)}</td><td style="text-align:right"><b>${money(v.r)}</b></td><td style="text-align:right;color:${d < -10 ? '#e63946' : d < 0 ? '#b85c00' : '#2a9d8f'};font-weight:700">${d > 0 ? '+' : ''}${d}%</td></tr>`; };
   const cab = t => `<tr class="mj-cab"><td>${t}</td><td>Ped.</td><td style="text-align:right">Presupuestada</td><td style="text-align:right">Real</td><td></td></tr>`;
-  const se = sum(L, x => x.g.fil), sf = sum(L, x => x.g.falla), st = sum(L, x => x.g.tiempo), sc = sum(L, x => x.g.com), medidos = L.filter(x => x.g.medido).length;
+  const se = sum(L, x => x.g.fil), sf = sum(L, x => x.g.falla), st = sum(L, x => x.g.tiempo), sc = sum(L, x => x.g.com), sv = sum(L, x => x.g.envio), medidos = L.filter(x => x.g.medido).length;
   const canal = k => (CANALES.find(c => c[0] === k) || [0, k === '—' || !k ? 'Sin indicar' : k])[1];
   box.innerHTML = `<h3>🎯 Ganancia real contra presupuestada <small class="note">últimos 6 meses · ${L.length} pedido${L.length > 1 ? 's' : ''}</small></h3>
-    <div class="cards4" style="margin:8px 0 12px"><div class="stat"><small>Presupuestaste ganar</small><b>${money(gE)}</b></div><div class="stat"><small>Ganaste de verdad</small><b style="color:${pct < 90 ? '#e63946' : '#2a9d8f'}">${money(gR)}</b></div><div class="stat"><small>Te quedó</small><b>${pct}%</b></div><div class="stat"><small>Se fue en</small><b style="font-size:13px;line-height:1.35;font-weight:700">${[se > 0 && `filamento de más ${money(se)}`, sf > 0 && `fallas ${money(sf)}`, st > 0 && `tiempo de más ${money(st)}`, sc > 0 && `comisión ML ${money(sc)}`].filter(Boolean).join('<br>') || 'Nada: salió como lo calculaste'}</b></div></div>
+    <div class="cards4" style="margin:8px 0 12px"><div class="stat"><small>Presupuestaste ganar</small><b>${money(gE)}</b></div><div class="stat"><small>Ganaste de verdad</small><b style="color:${pct < 90 ? '#e63946' : '#2a9d8f'}">${money(gR)}</b></div><div class="stat"><small>Te quedó</small><b>${pct}%</b></div><div class="stat"><small>Se fue en</small><b style="font-size:13px;line-height:1.35;font-weight:700">${[se > 0 && `filamento de más ${money(se)}`, sf > 0 && `fallas ${money(sf)}`, st > 0 && `tiempo de más ${money(st)}`, sc > 0 && `comisión ML ${money(sc)}`, sv > 0 && `envíos ${money(sv)}`].filter(Boolean).join('<br>') || 'Nada: salió como lo calculaste'}</b></div></div>
     <div class="qgrid" style="grid-template-columns:1fr 1fr"><table class="tbl" style="box-shadow:none">${cab('Producto')}${grupo(o => o.producto).slice(0, 8).map(fila).join('')}</table><table class="tbl" style="box-shadow:none">${cab('Dónde se vendió')}${grupo(o => o.canal).map(([k, v]) => fila([canal(k), v])).join('')}</table></div>
     <p class="note">${medidos < L.length ? `${L.length - medidos} pedido${L.length - medidos > 1 ? 's' : ''} sin datos reales todavía (cuentan como presupuestados). ` : ''}El tiempo real se guarda al marcar «Impreso» en ☀ Hoy después de «▶ Empezar»; los gramos, al elegir el carrete; las fallas, con «Falló». Para Mercado Libre indicá en el pedido «Dónde se vendió».</p>`;
   $('#stats').appendChild(box);
@@ -211,14 +212,13 @@ renderPlan = function () {
       <div class="pl-ctl"><input type="number" step="0.5" min="0" data-ph="${o.id}" value="${o.horas || ''}" placeholder="horas"><select data-pf="${o.id}"><option value="">Automática${x.auto ? ' (' + esc(f) + ')' : ''}</option>${P.fleet.map(y => `<option value="${esc(y)}"${!x.auto && y === f ? ' selected' : ''}>${esc(y)}</option>`).join('')}</select></div>
       <small class="pl-fin">${+o.horas ? (x.late ? '⚠ No llega: termina ' : 'Listo aprox. ') + fecha(x.fin) : 'Cargá las horas de impresión'}</small></div>`; }).join('') || '<p class="note">Sin trabajos.</p>'}</div>`).join('');
   $('#plan').innerHTML = `<div class="hero"><div><h1>Planificador</h1><p>Lo que falta imprimir, ordenado por fecha de entrega y repartido entre tus impresoras (lo que no tiene impresora va a la que se libera primero). Cuenta lo que ya se está imprimiendo.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="note">Horas de impresión por día <input type="number" id="plH" min="1" max="24" value="${P.hpd}" style="width:60px;border:1px solid var(--line);border-radius:8px;padding:5px"></label>${(store.get('impresoras') || []).length ? '' : '<button class="btn ghost" id="plFleet">🖨 Mis impresoras</button>'}<button class="btn ghost" id="plIcs">📅 Exportar calendario</button></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="note">Horas de impresión por día <input type="number" id="plH" min="1" max="24" value="${P.hpd}" style="width:60px;border:1px solid var(--line);border-radius:8px;padding:5px"></label><a class="btn ghost" href="#/admin/impresoras">🖨 Mis impresoras</a><button class="btn ghost" id="plIcs">📅 Exportar calendario</button></div></div>
     ${P.total ? `<div class="box pl-res${P.late.length ? ' warn' : ''}">${P.late.length ? `⚠ <b>${P.late.length} pedido${P.late.length > 1 ? 's' : ''} no llega${P.late.length > 1 ? 'n' : ''} a tiempo</b>: ${P.late.slice(0, 4).map(x => esc(x.o.cliente || x.o.producto)).join(', ')}. ${consejo}` : `✔ Con ${P.hpd} h por día llegás con todo.`}${P.sinHoras ? ` <small class="note">${P.sinHoras} sin horas cargadas: no cuentan.</small>` : ''}</div>` : ''}
     <div class="pl-cols">${cols}</div>`;
   const all = ordersAll(), save = () => { saveList('orders', all); renderPlan(); };
   $('#plH').onchange = e => { store.set('planHours', Math.max(1, Math.min(24, +e.target.value || 10))); renderPlan(); };
   $('#plan').querySelectorAll('[data-ph]').forEach(i => i.onchange = () => { const o = all.find(x => x.id === i.dataset.ph); if (o) { o.horas = +i.value || 0; save(); } });
   $('#plan').querySelectorAll('[data-pf]').forEach(s => s.onchange = () => { const o = all.find(x => x.id === s.dataset.pf); if (o) { o.impresora = s.value; save(); } });
-  const fl = $('#plFleet'); if (fl) fl.onclick = async () => { const r = await formDialog('Mis impresoras', [{ k: 'f', label: 'Una por línea (ej: U1, K1 con CFS, K1 Max)', t: 'area', v: printerNames().join('\n') }]); if (r) { store.set('fleet', r.f.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 8)); renderPlan(); } };
   $('#plIcs').onclick = () => download(new Blob([icsFor(all.filter(o => !['entregado', 'cancelado'].includes(o.estado)))], { type: 'text/calendar' }), `entregas_${slug(Settings.brand)}.ics`);
 };
 
