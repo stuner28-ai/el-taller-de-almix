@@ -250,7 +250,9 @@ $('#setSave').addEventListener('click', () => {
 });
 
 /* ============================== COTIZADOR ============================== */
-function quoteDefaults() { return { name: 'Pedido', grams: 50, hours: 3, mins: 0, qty: 1, kgPrice: 20, watts: 150, kwh: 0.15, printer: 600, life: 5000, maint: 5, fail: 10, labor: 15, rate: 10, post: 0, pack: 0.5, margin: 60, tax: 0, fill: 45, gph: 18 }; }
+// Valores de referencia en pesos argentinos (dic. 2026, aproximados): se usan solo si no cargaste los tuyos en «Mis costos».
+const PESOS_REF = { kgPrice: 25000, kwh: 180, printer: 1600000, rate: 6000, designRate: 8000, pack: 600, post: 0, roundTo: 100 };
+function quoteDefaults() { return { name: 'Pedido', grams: 50, hours: 3, mins: 0, qty: 1, kgPrice: PESOS_REF.kgPrice, watts: 150, kwh: PESOS_REF.kwh, printer: PESOS_REF.printer, life: 5000, maint: 5, fail: 10, labor: 15, rate: PESOS_REF.rate, post: 0, pack: PESOS_REF.pack, margin: 60, tax: 0, fill: 45, gph: 18 }; }
 function renderQuote() {
   const q = Object.assign(quoteDefaults(), store.get('quote') || {}), cur = Settings.currency;
   const pp = printProfile(), PF = (k, label, step, suf) => `<div class="fld"><label class="l">${label} <em>${suf}</em></label><input type="number" data-pp="${k}" step="${step}" value="${pp[k]}"></div>`;
@@ -287,7 +289,7 @@ function renderQuote() {
     const mat = v('grams') / 1000 * v('kgPrice'), elec = v('watts') / 1000 * h * v('kwh'), dep = (v('printer') / Math.max(1, v('life'))) * h * (1 + v('maint') / 100);
     const machine = (mat + elec + dep) * (1 + v('fail') / 100), labor = v('labor') / 60 * v('rate'), extra = v('post') + v('pack');
     const cost = machine + labor + extra, price = cost * (1 + v('margin') / 100), final = price * (1 + v('tax') / 100);
-    const m = x => cur + ' ' + x.toLocaleString('es', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const m = x => cur + ' ' + fmtPesos(x);
     $('#qres').innerHTML = `<h3>${String(q.name).replace(/</g, '&lt;') || 'Pedido'}</h3><p class="sub">Precio sugerido por unidad</p>
       <div class="price-big">${m(final)}</div><p class="note">${n > 1 ? `Total ${n} unidades: <b>${m(final * n)}</b>` : '&nbsp;'}</p>
       <div class="res-row"><span>Filamento (${v('grams')} g)</span><span>${m(mat)}</span></div>

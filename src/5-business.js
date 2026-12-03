@@ -5,7 +5,8 @@ tool({ id: 'catalogo', name: 'Catálogo para clientes', cat: 'negocio', emo: '�
 tool({ id: 'filamentos', name: 'Inventario de filamentos', cat: 'negocio', emo: '🧵', grad: ['#d4fc79', '#6aa84f'], tags: ['Nuevo'], desc: 'Controla cuánto queda de cada carrete y recibe aviso para recomprar.', link: 'spools' });
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const money = x => Settings.currency + ' ' + (+x || 0).toLocaleString('es', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtPesos = x => { x = +x || 0; const c = Math.abs(x) < 100 && x % 1 ? 2 : 0; return x.toLocaleString('es-AR', { minimumFractionDigits: c, maximumFractionDigits: c }); }; // pesos: 12.345 · centavos solo en montos chicos
+const money = x => Settings.currency + ' ' + fmtPesos(x);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const today = () => new Date().toISOString().slice(0, 10);
 function saveList(k, v) { try { store.set(k, v); return true; } catch (e) { toast('Sin espacio en el navegador: usa imágenes más pequeñas o borra productos', true); return false; } }
@@ -169,7 +170,7 @@ function catalogHTML(list) {
     <div id="sum"></div><input id="nm" placeholder="Tu nombre"><input id="nt" placeholder="Notas: colores, nombres a personalizar, fecha…"><button class="send" id="send">Enviar pedido por WhatsApp</button><p class="mut">Te respondemos para confirmar detalles, envío y forma de pago.</p></div></div>
   <footer>Precios sujetos a cambios · ${new Date().toLocaleDateString('es')}</footer>
   <script>const D=${JSON.stringify(data).replace(/</g, '\\u003c')};const cart={},qs={};const $=s=>document.querySelector(s);
-  const m=x=>D.cur+' '+x.toLocaleString('es',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const m=x=>{const c=Math.abs(x)<100&&x%1?2:0;return D.cur+' '+x.toLocaleString('es-AR',{minimumFractionDigits:c,maximumFractionDigits:c});};
   document.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.chips button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.p').forEach(p=>p.style.display=!b.dataset.c||p.dataset.cat===b.dataset.c?'':'none')});
   document.addEventListener('click',e=>{const t=e.target;if(t.dataset.p||t.dataset.m){const id=t.dataset.p||t.dataset.m;qs[id]=Math.max(1,(qs[id]||1)+(t.dataset.p?1:-1));$('#q_'+id).textContent=qs[id];}
   if(t.dataset.add){const id=t.dataset.add;cart[id]=(cart[id]||0)+(qs[id]||1);qs[id]=1;$('#q_'+id).textContent=1;draw();t.textContent='¡Agregado!';setTimeout(()=>t.textContent='Agregar',900);}

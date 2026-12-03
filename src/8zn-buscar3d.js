@@ -355,7 +355,7 @@ function b3dDialogoCosto(m) {
   const usar = i => { const p = st.perfiles[i]; if (p) { st.sel = i; st.a = b3dAdaptar(p, m.repo); st.g = st.ajustar ? st.a.gramos : p.gramos; st.h = st.ajustar ? st.a.horas : p.horas; } };
   const pintar = () => {
     const r = st.g > 0 && st.h > 0 ? b3dCalc(st.g, st.h, st.cant) : null, fila = (a, b, c = '') => `<div class="res-row ${c}"><span>${a}</span><span>${b}</span></div>`;
-    d.innerHTML = `<form method="dialog"><h3 style="margin:0 0 2px">💲 Costo de impresión</h3><p class="note" style="margin:0 0 10px">${esc(m.titulo)} · ${esc(rn)}</p>
+    d.innerHTML = `<form method="dialog"><h3 style="margin:0 0 2px">💲 Costo de impresión</h3><p class="note" style="margin:0 0 10px">${esc(m.titulo)} · ${esc(rn)}</p>${cotAvisoPesos(false)}
       ${st.cargando ? '<p class="note"><span class="b3spin"></span> Buscando los perfiles publicados…</p>' : ''}
       ${st.perfiles.length ? `<div class="b3perf"><b>Perfil publicado en ${esc(rn)}</b>${st.perfiles.map((p, i) => { const a = b3dAdaptar(p, m.repo); return `<label class="chk"><input type="radio" name="b3pf" value="${i}"${i === st.sel ? ' checked' : ''}> <span>${esc(p.titulo)}<small>${esc(a.origen.nombre)} · ${p.gramos} g · ${b3dHoras(p.horas)}${p.colores > 1 ? ` · ${p.colores} colores` : ''}${a.cambio ? ` → <b>U1 ≈ ${a.gramos} g · ${b3dHoras(a.horas)}</b>` : ''}</small></span></label>`; }).join('')}</div>
         ${b3dEsU1() ? `<label class="chk b3aj"><input type="checkbox" id="b3caj"${st.ajustar ? ' checked' : ''}> Ajustar a mi U1${st.a && st.a.notas.length ? `<small>${st.a.notas.map(esc).join(' · ')}</small>` : `<small>${st.a && st.a.origen.sinPurga ? 'Este perfil ya es para la U1.' : 'Este perfil es para una impresora parecida: se usa casi igual.'}</small>`}</label>` : ''}`
@@ -372,7 +372,8 @@ function b3dDialogoCosto(m) {
     d.querySelectorAll('[data-b3tam]').forEach(b => b.onclick = () => { [st.g, st.h] = b.dataset.b3tam.split(',').map(Number); pintar(); });
     const num = (id, k, min) => { const el = $(id); el.onchange = () => { st[k] = Math.max(min, +el.value || 0); pintar(); const n = $(id); n.focus(); }; };
     num('#b3cg', 'g', 0); num('#b3ch', 'h', 0); num('#b3cn', 'cant', 1);
-    $('#b3cmis').onclick = () => d.close();
+    $('#b3cmis').onclick = () => { cotTab = 'costos'; d.close(); };
+    d.querySelectorAll('[data-cot-costos]').forEach(a => a.onclick = () => d.close());
     $('#b3cadd').onclick = () => {
       COT.lineas.push(cotLinea({ nombre: m.titulo.slice(0, 80), cant: st.cant, gramos: Math.round(st.g), horas: Math.floor(st.h), mins: Math.round((st.h % 1) * 60), medido: true, impresora: b3dEsU1() ? b3dU1Id() : '', notas: m.url }));
       cotGuardarBorrador(); d.close(); toast('➕ Agregado al presupuesto del cotizador'); location.hash = '#/quote';

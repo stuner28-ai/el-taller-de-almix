@@ -3,7 +3,7 @@
    Presupuestos con varias líneas (manual, catálogo, archivo STL/3MF o el diseño abierto),
    costos reales por carrete, impresora e insumos, condiciones del pedido, entrega estimada,
    PDF / WhatsApp, guardar, convertir en pedidos, precio al catálogo e historial. */
-const COT_DEF = { hoursDay: 10, designRate: 15, payFee: 0, roundTo: 0, validez: 15, senaPct: 50, purgePct: 0 };
+const COT_DEF = { hoursDay: 10, designRate: PESOS_REF.designRate, payFee: 0, roundTo: PESOS_REF.roundTo, validez: 15, senaPct: 50, purgePct: 0 };
 const cotCfg = () => Object.assign(quoteDefaults(), COT_DEF, store.get('quote') || {});
 const cotNueva = () => ({ num: '', cliente: '', contacto: '', notas: '', desc: 0, envio: 0, pago: 'efectivo', lineas: [], creado: today() });
 let COT = store.get('cotizacion') || cotNueva();
@@ -263,16 +263,16 @@ function cotCostos() {
   const B = $('#cotBody'), q = cotCfg(), pp = printProfile(), cur = esc(Settings.currency);
   const F = (k, label, step = 1, suf = '') => `<div class="fld"><label class="l">${label}${suf ? ` <em>${suf}</em>` : ''}</label><input type="number" min="0" data-q="${k}" step="${step}" value="${q[k]}"></div>`;
   const PF = (k, label, step, suf) => `<div class="fld"><label class="l">${label} <em>${suf}</em></label><input type="number" min="0" data-pp="${k}" step="${step}" value="${pp[k]}"></div>`;
-  B.innerHTML = `<div class="box"><h3>Material, máquina y energía</h3><p class="sub">Si elegís un carrete o una impresora en el presupuesto, se usan su precio real (Administración). Si no, estos valores.</p>
-      <div class="three">${F('kgPrice', 'Filamento genérico', 0.5, cur + '/kg')}${F('kwh', 'Electricidad', 0.01, cur + '/kWh')}${F('fill', 'Material efectivo al estimar archivos', 1, '% del volumen')}</div>
-      <div class="three">${F('printer', 'Precio impresora genérica', 10, cur)}${F('life', 'Vida útil', 100, 'horas')}${F('maint', 'Mantenimiento', 1, '% extra')}</div>
+  B.innerHTML = `${cotAvisoPesos(true)}<div class="box"><h3>Material, máquina y energía</h3><p class="sub">Si elegís un carrete o una impresora en el presupuesto, se usan su precio real (Administración). Si no, estos valores.</p>
+      <div class="three">${F('kgPrice', 'Filamento genérico', 100, cur + '/kg')}${F('kwh', 'Electricidad', 1, cur + '/kWh')}${F('fill', 'Material efectivo al estimar archivos', 1, '% del volumen')}</div>
+      <div class="three">${F('printer', 'Precio impresora genérica', 1000, cur)}${F('life', 'Vida útil', 100, 'horas')}${F('maint', 'Mantenimiento', 1, '% extra')}</div>
       <div class="three">${F('fail', 'Tasa de fallos', 1, '%')}${F('purgePct', 'Purga extra fija', 1, '% del filamento')}${F('hoursDay', 'Horas de impresión por día', 1, 'por impresora')}</div></div>
     <div class="box" style="margin-top:14px"><h3>Perfil de tu impresora · ${esc(printer().name)}</h3><p class="sub">Tiempo y purga por cada cambio de color.</p>
       <div class="two">${PF('gph', 'Velocidad media', 1, 'g/hora')}${PF('watts', 'Consumo medio', 5, 'W')}</div>
       ${printer().colors > 1 ? `<div class="two">${PF('swap', 'Tiempo por cambio de color', 1, 'segundos')}${PF('purge', 'Purga por cambio', 0.05, 'g')}</div>` : ''}</div>
     <div class="box" style="margin-top:14px"><h3>Tu trabajo y tu ganancia</h3>
-      <div class="three">${F('labor', 'Mano de obra', 1, 'min por pieza')}${F('rate', 'Tu tarifa', 0.5, cur + '/hora')}${F('designRate', 'Diseño a medida', 0.5, cur + '/hora')}</div>
-      <div class="three">${F('pack', 'Empaque', 0.1, cur + ' por pieza')}${F('post', 'Otros insumos fijos', 0.1, cur + ' por pieza')}${F('margin', 'Margen de ganancia', 1, '%')}</div></div>
+      <div class="three">${F('labor', 'Mano de obra', 1, 'min por pieza')}${F('rate', 'Tu tarifa', 100, cur + '/hora')}${F('designRate', 'Diseño a medida', 100, cur + '/hora')}</div>
+      <div class="three">${F('pack', 'Empaque', 10, cur + ' por pieza')}${F('post', 'Otros insumos fijos', 10, cur + ' por pieza')}${F('margin', 'Margen de ganancia', 1, '%')}</div></div>
     <div class="box" style="margin-top:14px"><h3>Cobro y presentación</h3>
       <div class="three">${F('payFee', 'Recargo Mercado Pago / tarjeta', 0.1, '%')}${F('tax', 'Impuestos', 1, '%')}${F('roundTo', 'Redondear el total a', 1, cur + ' (0 = no)')}</div>
       <div class="three">${F('senaPct', 'Seña', 1, '%')}${F('validez', 'Validez del presupuesto', 1, 'días')}<div class="fld"><label class="l">Chip NFC <em>${cur} que cobrás por sticker</em></label><input type="number" min="0" step="any" id="cotNfc" value="${+(store.get('nfcChip') || 0)}"></div></div>
@@ -281,11 +281,44 @@ function cotCostos() {
     if (t.dataset.pp) { const all = store.get('printProf') || {}; all[Settings.printer] = { ...(all[Settings.printer] || {}), [t.dataset.pp]: +t.value }; store.set('printProf', all); return; }
     if (t.dataset.q) { const cur = Object.assign({}, store.get('quote') || {}); cur[t.dataset.q] = +t.value; store.set('quote', cur); }
     if (t.id === 'cotNfc') store.set('nfcChip', Math.max(0, +t.value || 0)); };
+  cotAvisoPesosEventos(B);
 }
+
+/* --- ¿Los costos están en dólares? (precio del kilo de filamento por debajo de $ 1.000) --- */
+const cotEnDolares = () => { const q = cotCfg(); return +q.kgPrice > 0 && +q.kgPrice < 1000; };
+function cotAvisoPesos(conBotones) {
+  if (!cotEnDolares()) return '';
+  const q = cotCfg();
+  return `<div class="box cot-usd"><b>⚠ Tus costos parecen estar en dólares</b> (filamento a ${esc(Settings.currency)} ${fmtPesos(q.kgPrice)} el kilo). Los precios se muestran en pesos, así que conviene pasarlos.
+    ${conBotones ? `<div class="cot-usdb"><button class="btn acc sm" id="cotUsdConv">💱 Convertir con el valor del dólar</button><button class="btn ghost sm" id="cotUsdRef">Usar valores de referencia en pesos</button></div>` : '<br><a href="#/quote" data-cot-costos>Pasalos a pesos en Mis costos →</a>'}</div>`;
+}
+function cotAvisoPesosEventos(B) {
+  const conv = B.querySelector('#cotUsdConv'), ref = B.querySelector('#cotUsdRef'); if (!conv) return;
+  const campos = ['kgPrice', 'kwh', 'printer', 'rate', 'designRate', 'pack', 'post'];
+  conv.onclick = () => {
+    const r = prompt('¿A cuántos pesos está el dólar? (el que uses para comprar filamento y repuestos)', ''); if (r == null) return;
+    const tc = +String(r).replace(/\./g, '').replace(',', '.'); if (!(tc > 1)) return toast('Poné un valor válido, por ejemplo 1450', true);
+    const sp = (store.get('spools') || []), im = (store.get('impresoras') || []), ins = (store.get('insumos') || []);
+    const nSp = sp.filter(s => +s.precio > 0 && +s.precio < 1000).length, nIm = im.filter(p => +p.precio > 0 && +p.precio < 20000).length, nIn = ins.filter(i => +i.costo > 0 && +i.costo < 100).length;
+    if (!confirm(`Se van a multiplicar por ${fmtPesos(tc)}:\n• Mis costos (filamento, luz, impresora, tarifas, empaque)${nSp ? `\n• ${nSp} carrete(s) con precio en dólares` : ''}${nIm ? `\n• ${nIm} impresora(s)` : ''}${nIn ? `\n• ${nIn} insumo(s)` : ''}\n\nLos precios del catálogo y los presupuestos guardados no se tocan.`)) return;
+    const q = cotCfg(), cur = Object.assign({}, store.get('quote') || {}); for (const k of campos) cur[k] = Math.round((+q[k] || 0) * tc); if (!(+cur.roundTo > 0)) cur.roundTo = PESOS_REF.roundTo; store.set('quote', cur);
+    store.set('spools', sp.map(s => +s.precio > 0 && +s.precio < 1000 ? { ...s, precio: Math.round(s.precio * tc) } : s));
+    store.set('impresoras', im.map(p => +p.precio > 0 && +p.precio < 20000 ? { ...p, precio: Math.round(p.precio * tc) } : p));
+    store.set('insumos', ins.map(i => +i.costo > 0 && +i.costo < 100 ? { ...i, costo: Math.round(i.costo * tc) } : i));
+    toast('💱 Costos pasados a pesos'); renderQuote();
+  };
+  ref.onclick = () => {
+    if (!confirm('Se cargan valores de referencia en pesos (aproximados, dic. 2026):\n• Filamento $ 25.000/kg · Luz $ 180/kWh · Impresora $ 1.600.000\n• Tu tarifa $ 6.000/h · Diseño $ 8.000/h · Empaque $ 600\n\nDespués ajustalos con tus precios reales.')) return;
+    const cur = Object.assign({}, store.get('quote') || {}); for (const k of Object.keys(PESOS_REF)) cur[k] = PESOS_REF[k]; store.set('quote', cur);
+    toast('Valores de referencia en pesos cargados'); renderQuote();
+  };
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-cot-costos]')) { cotTab = 'costos'; } }, true);
 
 /* --- estilos del cotizador --- */
 document.head.insertAdjacentHTML('beforeend', `<style>
 .cot-tabs{display:flex;gap:6px;flex-wrap:wrap;align-self:flex-end}
+.cot-usd{border-left:5px solid #f4a261;margin-bottom:14px}.cot-usdb{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .qgrid.cot{grid-template-columns:minmax(0,1fr) 360px;align-items:start}
 .cot-res{position:sticky;top:76px}
 .cot-add{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
