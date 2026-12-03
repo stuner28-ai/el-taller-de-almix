@@ -8122,7 +8122,8 @@ renderCatalog = function () {
 const COT_DEF = { hoursDay: 10, designRate: PESOS_REF.designRate, payFee: 0, roundTo: PESOS_REF.roundTo, validez: 15, senaPct: 50, purgePct: 0 };
 const cotCfg = () => Object.assign(quoteDefaults(), COT_DEF, store.get('quote') || {});
 const cotMargenPropio = (c = COT) => c && c.margen !== undefined && c.margen !== null && c.margen !== '' && isFinite(+c.margen);
-const cotCfgDe = (c = COT) => { const q = cotCfg(); if (cotMargenPropio(c)) q.margin = +c.margen; return q; }; // la ganancia de este presupuesto, o la de Mis costos
+const cotCfgDe = (c = COT) => { const q = cotCfg(); if (c && c.costos) for (const [k, v] of Object.entries(c.costos)) if (v !== '' && isFinite(+v)) q[k] = +v; if (cotMargenPropio(c)) q.margin = +c.margen; return q; }; // costos y ganancia de este presupuesto, o los de Mis costos
+const COT_EDIT = [['kgPrice', 'Filamento', '/kg', 100], ['kwh', 'Luz', '/kWh', 1], ['printer', 'Impresora', '', 10000], ['rate', 'Tu tarifa', '/hora', 100], ['labor', 'Mano de obra', 'min por pieza', 1], ['pack', 'Empaque', 'por pieza', 10], ['fail', 'Fallos', '%', 1]];
 const cotNueva = () => ({ num: '', cliente: '', contacto: '', notas: '', desc: 0, envio: 0, pago: 'efectivo', lineas: [], creado: today() });
 let COT = store.get('cotizacion') || cotNueva();
 let cotTab = 'nuevo';
@@ -8201,7 +8202,7 @@ function cotEditor() {
         <button class="ibtn" data-ldup="${l.id}" title="Duplicar">⧉</button><button class="ibtn" data-ldel="${l.id}" title="Quitar">🗑</button></div>
       <div class="cot-modo"><span>Gramos y tiempo de impresión:</span><label><input type="radio" name="cm_${l.id}" data-lmodo="${l.id}" value=""${l.total ? '' : ' checked'}> de cada pieza</label><label><input type="radio" name="cm_${l.id}" data-lmodo="${l.id}" value="1"${l.total ? ' checked' : ''}> total de la impresión <small>(todas las piezas, como lo da el laminador)</small></label></div>
       <div class="cot-g4">${N(l, 'cant', 'Cantidad')}${N(l, 'gramos', 'Filamento', 1, l.total ? 'g en total' : 'g c/u')}${N(l, 'horas', 'Tiempo', 1, l.total ? 'h en total' : 'h c/u')}${N(l, 'mins', '&nbsp;', 1, 'min')}</div>
-      <div class="cot-g3"><div class="fld"><label class="l">Carrete</label><select data-lid="${l.id}" data-lk="spool">${opt('', `Genérico (${money(q.kgPrice)}/kg)`, !l.spool)}${spools.map(s => opt(s.id, `${s.material} ${s.marca || ''} ${s.nombre || ''} · ${Math.round(+s.resto || 0)} g`.replace(/\s+/g, ' '), s.id === l.spool)).join('')}</select></div>
+      <div class="cot-g3"><div class="fld"><label class="l">Carrete</label><select data-lid="${l.id}" data-lk="spool">${opt('', 'Genérico (precio de 🧮 Costos)', !l.spool)}${spools.map(s => opt(s.id, `${s.material} ${s.marca || ''} ${s.nombre || ''} · ${Math.round(+s.resto || 0)} g`.replace(/\s+/g, ' '), s.id === l.spool)).join('')}</select></div>
         <div class="fld"><label class="l">Impresora</label><select data-lid="${l.id}" data-lk="impresora">${opt('', 'Según mis costos', !l.impresora)}${prn.map(p => opt(p.id, p.nombre + (+p.precio ? '' : ' (sin precio)'), p.id === l.impresora)).join('')}</select></div>
         ${N(l, 'cambios', 'Cambios de color', 1, 'por pieza')}</div>
       <details class="cot-mas"${(l.insumos || []).length || +l.postMin || +l.diseno || +l.precioFijo ? ' open' : ''}><summary>Insumos, terminación, diseño y precio fijo</summary>
@@ -8222,6 +8223,10 @@ function cotEditor() {
           <div class="cot-ganb">${[30, 50, 80, 100, 150].map(p => `<button type="button" class="chip${cotMargenPropio() && +COT.margen === p ? ' on' : ''}" data-cgan="${p}">${p}%</button>`).join('')}<button type="button" class="chip${cotMargenPropio() ? '' : ' on'}" data-cgan="">La de Mis costos (${+q.margin || 0}%)</button></div></div>
         <div class="fld"><label class="l">Notas para el cliente</label><textarea data-ck="notas" rows="2" placeholder="Colores, fecha del evento, aclaraciones…">${esc(COT.notas)}</textarea></div>
       </div>
+      <details class="box cot-cst"${COT.costos && Object.keys(COT.costos).length ? ' open' : ''}><summary><b>🧮 Costos de este presupuesto</b> <small>${COT.costos && Object.keys(COT.costos).length ? 'cambiados acá' : 'los de Mis costos'} · tocá para editarlos</small></summary>
+        <p class="sub">Cambialos y el precio se recalcula al instante. Solo afectan este presupuesto, salvo que los guardes como Mis costos.</p>
+        <div class="cot-cstg">${COT_EDIT.map(([k, n, u, st]) => { const own = COT.costos && COT.costos[k] !== undefined; return `<div class="fld${own ? ' own' : ''}"><label class="l">${n} <em>${u.startsWith('/') || u === '' ? esc(Settings.currency) + u : u}</em></label><input type="number" min="0" step="${st}" data-cst="${k}" value="${own ? +COT.costos[k] : +q[k] || 0}"></div>`; }).join('')}</div>
+        <div class="cot-cstb"><button type="button" class="btn ghost sm" data-cstsave>💾 Guardar como Mis costos</button><button type="button" class="btn ghost sm" data-cstreset>↺ Volver a Mis costos</button></div></details>
       <div class="cot-add">
         <button class="btn" id="cotAddM">＋ Pieza manual</button><button class="btn ghost" id="cotAddC">🛍 Del catálogo</button>
         <label class="btn ghost" style="cursor:pointer">📐 Desde STL / 3MF<input type="file" id="cotAddF" accept=".stl,.3mf" multiple hidden></label>
@@ -8233,6 +8238,7 @@ function cotEditor() {
   const redraw = () => { cotGuardarBorrador(); cotResumen(); };
   B.oninput = B.onchange = e => {
     const t = e.target;
+    if (t.dataset.cst) { COT.costos = COT.costos || {}; if (t.value === '') delete COT.costos[t.dataset.cst]; else COT.costos[t.dataset.cst] = +t.value; t.closest('.fld').classList.add('own'); const sm = B.querySelector('.cot-cst summary small'); if (sm) sm.textContent = 'cambiados acá · tocá para editarlos'; return redraw(); }
     if (t.dataset.ck === 'margen') { if (t.value === '') delete COT.margen; else COT.margen = +t.value; B.querySelectorAll('[data-cgan]').forEach(b => b.classList.toggle('on', b.dataset.cgan === (t.value === '' ? '' : String(+t.value)))); return redraw(); }
     if (t.dataset.ck) { COT[t.dataset.ck] = t.type === 'number' ? +t.value : t.value; if (t.dataset.ck === 'cliente' && !COT.contacto) { const o = (store.get('orders') || []).filter(x => x.cliente === t.value && x.contacto).pop(); if (o) { COT.contacto = o.contacto; const c = B.querySelector('[data-ck=contacto]'); if (c) c.value = o.contacto; } } return redraw(); }
     if (t.dataset.lid) { const l = COT.lineas.find(x => x.id === t.dataset.lid); if (!l) return; l[t.dataset.lk] = t.type === 'number' ? +t.value : t.value; if (['gramos', 'horas', 'mins'].includes(t.dataset.lk) && (+l.gramos > 0) && (+l.horas > 0 || +l.mins > 0)) l.medido = true; return redraw(); }
@@ -8243,6 +8249,8 @@ function cotEditor() {
   B.onclick = async e => {
     const t = e.target.closest('button'); if (!t) return;
     const d = t.dataset;
+    if (d.cstsave !== undefined) { if (!COT.costos || !Object.keys(COT.costos).length) return toast('No cambiaste ningún costo en este presupuesto'); const cur = Object.assign({}, store.get('quote') || {}, COT.costos); store.set('quote', cur); delete COT.costos; cotGuardarBorrador(); toast('💾 Guardados en Mis costos: se usan en los presupuestos nuevos'); return cotEditor(); }
+    if (d.cstreset !== undefined) { delete COT.costos; cotGuardarBorrador(); toast('↺ Volvió a usar Mis costos'); return cotEditor(); }
     if (d.cgan !== undefined) { if (d.cgan === '') delete COT.margen; else COT.margen = +d.cgan; const i = B.querySelector('[data-ck=margen]'); if (i) i.value = d.cgan; B.querySelectorAll('[data-cgan]').forEach(b => b.classList.toggle('on', b === t)); return redraw(); }
     if (d.ldel) { COT.lineas = COT.lineas.filter(x => x.id !== d.ldel); cotGuardarBorrador(); return cotEditor(); }
     if (d.ldup) { const i = COT.lineas.findIndex(x => x.id === d.ldup); COT.lineas.splice(i + 1, 0, { ...JSON.parse(JSON.stringify(COT.lineas[i])), id: uid() }); cotGuardarBorrador(); return cotEditor(); }
@@ -8258,7 +8266,7 @@ function cotEditor() {
 
 function cotResumen() {
   const R = $('#cotRes'); if (!R) return; const c = cotCalc(), q = c.q, ent = cotEntrega(c.horas), fil = cotFilamento(c.L);
-  for (const { l, r } of c.L) { const el = $('#lr_' + l.id); if (el) el.innerHTML = `<span>${r.n} × <b>${money(r.unit)}</b>${r.fijo ? ' <small>(precio fijo)</small>' : ''}${r.diseno ? ` + diseño ${money(r.diseno)}` : ''}</span><span>Costo ${money(r.costo)} c/u · <b>${money(r.total)}</b></span>${l.total && r.n > 1 ? `<span class="cot-cu">≈ ${Math.round(r.g)} g y ${b3dHorasTxt(r.h)} por pieza</span>` : ''}${!l.medido ? `<span class="cot-alerta">⚠ Completá gramos y tiempo (los da tu laminador) para que ${r.fijo ? 'el costo sea real' : 'el costo y el precio sean reales'}</span>` : r.fijo && r.calculado > r.unit ? `<span class="cot-alerta">⚠ El precio fijo está por debajo del calculado (${money(r.calculado)})</span>` : ''}`; }
+  for (const { l, r } of c.L) { const el = $('#lr_' + l.id); if (el) el.innerHTML = `<span>${r.n} × <b>${money(r.unit)}</b>${r.fijo ? ' <small>(precio fijo)</small>' : ''}${r.diseno ? ` + diseño ${money(r.diseno)}` : ''}</span><span>Costo ${money(r.costo)} c/u · <b>${money(r.total)}</b></span><span class="cot-cu">Por pieza: filamento ${money(r.mat)} · luz ${money(r.elec)} · máquina ${money(r.dep)} · fallos ${money(r.fallos)} · mano de obra ${money(r.labor)}${r.insumos ? ' · insumos ' + money(r.insumos) : ''} · empaque ${money(r.empaque)}</span>${l.total && r.n > 1 ? `<span class="cot-cu">≈ ${Math.round(r.g)} g y ${b3dHorasTxt(r.h)} por pieza</span>` : ''}${!l.medido ? `<span class="cot-alerta">⚠ Completá gramos y tiempo (los da tu laminador) para que ${r.fijo ? 'el costo sea real' : 'el costo y el precio sean reales'}</span>` : r.fijo && r.calculado > r.unit ? `<span class="cot-alerta">⚠ El precio fijo está por debajo del calculado (${money(r.calculado)})</span>` : ''}`; }
   const fila = (a, b, cls = '') => `<div class="res-row ${cls}"><span>${a}</span><span>${b}</span></div>`;
   R.innerHTML = `<h3>${esc(COT.cliente || 'Presupuesto')}</h3><p class="sub">${c.unidades} pieza${c.unidades === 1 ? '' : 's'} · ${COT.lineas.length} producto${COT.lineas.length === 1 ? '' : 's'} · ganancia ${+q.margin || 0}%${cotMargenPropio() ? ' (de este presupuesto)' : ''}</p>
     <div class="price-big">${money(c.total)}</div>
@@ -8374,13 +8382,20 @@ function cotHistorial() {
   B.innerHTML = `<div class="cot-kpis box" style="margin-bottom:14px"><div><small>Presupuestos</small><b>${list.length}</b></div><div><small>Aceptados</small><b>${acep.length}</b></div><div><small>Tasa de aceptación</small><b>${cerr.length ? Math.round(acep.length / cerr.length * 100) + '%' : '—'}</b></div><div><small>Vendido por presupuesto</small><b>${money(acep.reduce((a, x) => a + (+x.total || 0), 0))}</b></div></div>
     <input id="chq" placeholder="Buscar por cliente o número…" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px">
     <div id="chl">${list.length ? '' : '<div class="box" style="text-align:center;color:var(--muted)">Todavía no guardaste presupuestos.</div>'}</div>`;
-  const pinta = () => { const t = $('#chq').value.trim().toLowerCase(); $('#chl').innerHTML = list.filter(x => !t || `${x.num} ${x.cliente}`.toLowerCase().includes(t)).map(x => `<div class="box cot-h"><div><b>${esc(x.num)}</b> · ${esc(x.cliente || 'Sin cliente')}<br><small class="note">${(x.lineas || []).length} producto(s) · ${esc(x.actualizado || x.creado || '')}${vencido(x) ? ' · <b style="color:#c0392b">vencido</b>' : ''}</small></div>
+  const hoy = x => { try { return cotCalc({ ...x, lineas: x.lineas || [] }); } catch { return null; } };
+  const cambia = x => { if (!['borrador', 'enviado'].includes(x.estado || 'borrador')) return null; const c = hoy(x); return c && Math.abs(c.total - (+x.total || 0)) >= 1 ? c : null; };
+  const actualizar = x => { const c = hoy(x); x.total = c.total; x.costo = c.costo; x.ganancia = c.ganancia; x.actualizado = today(); };
+  const nCambian = list.filter(cambia).length;
+  if (nCambian) $('#chl').insertAdjacentHTML('beforebegin', `<div class="box cot-upd"><span>↻ ${nCambian} presupuesto${nCambian > 1 ? 's' : ''} sin cerrar ${nCambian > 1 ? 'tienen' : 'tiene'} otro precio con tus costos de hoy.</span><button class="btn acc sm" data-hupall>Actualizar ${nCambian > 1 ? 'todos' : ''}</button></div>`);
+  const pinta = () => { const t = $('#chq').value.trim().toLowerCase(); $('#chl').innerHTML = list.filter(x => !t || `${x.num} ${x.cliente}`.toLowerCase().includes(t)).map(x => { const c = cambia(x); return `<div class="box cot-h"><div><b>${esc(x.num)}</b> · ${esc(x.cliente || 'Sin cliente')}<br><small class="note">${(x.lineas || []).length} producto(s) · ${esc(x.actualizado || x.creado || '')}${vencido(x) ? ' · <b style="color:#c0392b">vencido</b>' : ''}</small>${c ? `<br><small class="cot-hoy">Con tus costos de hoy: <b>${money(c.total)}</b> <button class="btn ghost sm" data-hup="${esc(x.num)}">↻ Actualizar</button></small>` : ''}</div>
       <b>${money(x.total)}</b><select data-hest="${esc(x.num)}">${EST.map(([v, t]) => `<option value="${v}"${x.estado === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
-      <div class="cot-hb"><button class="btn ghost sm" data-hab="${esc(x.num)}">Abrir</button><button class="btn ghost sm" data-hdu="${esc(x.num)}">Duplicar</button><button class="ibtn" data-hdel="${esc(x.num)}">🗑</button></div></div>`).join(''); };
+      <div class="cot-hb"><button class="btn ghost sm" data-hab="${esc(x.num)}">Abrir</button><button class="btn ghost sm" data-hdu="${esc(x.num)}">Duplicar</button><button class="ibtn" data-hdel="${esc(x.num)}">🗑</button></div></div>`; }).join(''); };
   if (list.length) pinta(); $('#chq').oninput = pinta;
   B.onchange = e => { const s = e.target.closest('[data-hest]'); if (!s) return; const x = list.find(y => y.num === s.dataset.hest); x.estado = s.value; x.actualizado = today(); saveList('cotizaciones', list); };
   B.onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.hab || d.hdu) { const x = list.find(y => y.num === (d.hab || d.hdu)); COT = JSON.parse(JSON.stringify(x)); delete COT.total; delete COT.costo; delete COT.ganancia; if (d.hdu) { COT.num = ''; COT.estado = 'borrador'; COT.creado = today(); COT.lineas.forEach(l => l.id = uid()); } cotGuardarBorrador(); cotTab = 'nuevo'; renderQuote(); }
+    if (d.hup) { const x = list.find(y => y.num === d.hup); actualizar(x); saveList('cotizaciones', list); toast(`↻ ${x.num}: ahora ${money(x.total)}`); return renderQuote(); }
+    if (d.hupall !== undefined) { const xs = list.filter(cambia); xs.forEach(actualizar); saveList('cotizaciones', list); toast(`↻ ${xs.length} presupuesto${xs.length > 1 ? 's' : ''} actualizado${xs.length > 1 ? 's' : ''}`); return renderQuote(); }
     if (d.hdel && confirm('¿Borrar este presupuesto guardado?')) { saveList('cotizaciones', list.filter(y => y.num !== d.hdel)); renderQuote(); } };
 }
 
@@ -8389,7 +8404,7 @@ function cotCostos() {
   const B = $('#cotBody'), q = cotCfg(), pp = printProfile(), cur = esc(Settings.currency);
   const F = (k, label, step = 1, suf = '') => `<div class="fld"><label class="l">${label}${suf ? ` <em>${suf}</em>` : ''}</label><input type="number" min="0" data-q="${k}" step="${step}" value="${q[k]}"></div>`;
   const PF = (k, label, step, suf) => `<div class="fld"><label class="l">${label} <em>${suf}</em></label><input type="number" min="0" data-pp="${k}" step="${step}" value="${pp[k]}"></div>`;
-  B.innerHTML = `${cotAvisoPesos(true)}<div class="box cot-prom"><h3>📍 Promedios de referencia · diciembre 2026</h3><p class="sub">Precios promedio en Argentina, para Guernica (Buenos Aires). Cargalos y después ajustá lo que pagás vos.</p>
+  B.innerHTML = `${cotAvisoPesos(true)}<div class="box cot-ej" id="cotEj"></div><div class="box cot-prom"><h3>📍 Promedios de referencia · diciembre 2026</h3><p class="sub">Precios promedio en Argentina, para Guernica (Buenos Aires). Cargalos y después ajustá lo que pagás vos.</p>
       <div class="cot-promg">${PESOS_REF_INFO.map(([k, n, u, d]) => `<div><b>${n}</b><span>${money(PESOS_REF[k])}${u}</span><small>${d}${+q[k] === PESOS_REF[k] ? ' · <em>✓ cargado</em>' : ` · tenés ${money(q[k])}`}</small></div>`).join('')}</div>
       <button class="btn acc sm" id="cotPromBtn">Cargar estos promedios</button></div>
     <div class="box" style="margin-top:14px"><h3>Material, máquina y energía</h3><p class="sub">Si elegís un carrete o una impresora en el presupuesto, se usan su precio real (Administración). Si no, estos valores.</p>
@@ -8409,7 +8424,11 @@ function cotCostos() {
   B.oninput = e => { const t = e.target;
     if (t.dataset.pp) { const all = store.get('printProf') || {}; all[Settings.printer] = { ...(all[Settings.printer] || {}), [t.dataset.pp]: +t.value }; store.set('printProf', all); return; }
     if (t.dataset.q) { const cur = Object.assign({}, store.get('quote') || {}); cur[t.dataset.q] = +t.value; store.set('quote', cur); }
-    if (t.id === 'cotNfc') store.set('nfcChip', Math.max(0, +t.value || 0)); };
+    if (t.id === 'cotNfc') store.set('nfcChip', Math.max(0, +t.value || 0));
+    ej(true); };
+  const ej = guardado => { const el = $('#cotEj'); if (!el) return; const q2 = cotCfg(), r = cotCalcLinea(cotLinea({ gramos: 50, horas: 2, medido: true }), q2), red = +q2.roundTo || 0, pv = red > 0 ? Math.ceil(r.calculado / red) * red : Math.round(r.calculado);
+    el.innerHTML = `<b>🧮 Así quedan tus costos</b>${guardado ? ' <span class="cot-ok">✓ guardado</span>' : ''}<p>Una pieza de <b>50 g</b> y <b>2 h</b>: costo <b>${money(r.costo)}</b> → precio <b>${money(pv)}</b> (ganancia ${+q2.margin || 0}%)</p><small>Filamento ${money(r.mat)} · luz ${money(r.elec)} · máquina ${money(r.dep)} · fallos ${money(r.fallos)} · mano de obra ${money(r.labor)} · empaque ${money(r.empaque)}. Se actualiza al cambiar cualquier valor, y los presupuestos abiertos usan estos costos.</small>`; };
+  ej(false);
   cotAvisoPesosEventos(B);
 }
 
@@ -8470,6 +8489,9 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .cot-modo{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-size:13px;margin:0 0 6px}.cot-modo>span{font-weight:700;color:var(--muted)}.cot-modo label{display:flex;gap:5px;align-items:center;cursor:pointer}.cot-modo small{color:var(--muted)}
 .cot-cu{flex-basis:100%;color:var(--muted);font-size:12px}
 .cot-gan{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}.cot-gan .fld{flex:0 0 190px}.cot-ganb{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:10px}
+.cot-cst summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}.cot-cst summary small{color:var(--muted)}.cot-cstg{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:4px 10px}.cot-cst .fld.own input{border-color:var(--accent);background:rgba(255,106,61,.06)}.cot-cstb{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.cot-ej{border-left:5px solid #2a9d8f;margin-bottom:14px}.cot-ej p{margin:6px 0 4px}.cot-ej small{color:var(--muted)}.cot-ok{color:#1a8f5a;font-weight:700;font-size:13px}
+.cot-upd{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;border-left:5px solid #f4a261;margin-bottom:10px}.cot-hoy{color:var(--muted)}.cot-hoy .btn{padding:2px 8px;margin-left:4px}
 .cot-add{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
 .cot-l{margin-bottom:12px}
 .cot-lh{display:flex;gap:8px;align-items:center;margin-bottom:8px}
