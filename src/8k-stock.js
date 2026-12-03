@@ -26,7 +26,7 @@ const _saveListStock = saveList;
 saveList = function (k, v) {
   if (k !== 'orders') return _saveListStock(k, v);
   const prev = new Map((store.get('orders') || []).map(o => [o.id, o.estado])), ok = _saveListStock(k, v); if (!ok) return ok;
-  const done = (v || []).filter(o => o.estado === 'entregado' && prev.has(o.id) && prev.get(o.id) !== 'entregado');
+  const done = (v || []).filter(o => o.estado === 'entregado' && !o.stockDesc && prev.has(o.id) && prev.get(o.id) !== 'entregado'); // stockDesc: ya descontado al venderse en ML
   if (done.length) setTimeout(() => {
     const cat = store.get('catalog') || []; let changed = false;
     for (const o of done) {
