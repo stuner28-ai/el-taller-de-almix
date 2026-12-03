@@ -373,6 +373,7 @@ function b3dDialogoCosto(m) {
     const num = (id, k, min) => { const el = $(id); el.onchange = () => { st[k] = Math.max(min, +el.value || 0); pintar(); const n = $(id); n.focus(); }; };
     num('#b3cg', 'g', 0); num('#b3ch', 'h', 0); num('#b3cn', 'cant', 1);
     $('#b3cmis').onclick = () => { cotTab = 'costos'; d.close(); };
+    d.querySelectorAll('[data-cot-prom]').forEach(b => b.onclick = () => { cotCargarPromedios(); toast('📍 Promedios en pesos cargados en Mis costos'); usar(st.sel); pintar(); });
     d.querySelectorAll('[data-cot-costos]').forEach(a => a.onclick = () => d.close());
     $('#b3cadd').onclick = () => {
       COT.lineas.push(cotLinea({ nombre: m.titulo.slice(0, 80), cant: st.cant, gramos: Math.round(st.g), horas: Math.floor(st.h), mins: Math.round((st.h % 1) * 60), medido: true, impresora: b3dEsU1() ? b3dU1Id() : '', notas: m.url }));
@@ -437,6 +438,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .b3cdlg .b3cin{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.b3cdlg .b3cin label{display:flex;flex-direction:column;font-size:12.5px;font-weight:700;color:var(--muted);gap:3px}.b3cdlg .b3cin input{width:100%}
 .b3cdlg .b3cres .res-row{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line);font-size:14px}.b3cdlg .b3cres .tot{border-bottom:1px solid var(--line)}.b3cdlg .b3cres .ok span:last-child{color:#1a8f5a}
 .b3cdlg .b3aj{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px;padding:8px 10px;border-radius:10px;background:#effaf3;font-weight:700}.b3cdlg .b3aj small{flex:1 1 100%;font-weight:400;color:var(--muted)}
+body.dark #buscar3d .b3cost{background:rgba(42,157,143,.14);border-color:rgba(42,157,143,.45);color:#a8e6c4}body.dark #buscar3d .b3cost small{color:#86c9a4}body.dark #buscar3d .b3cost.q{background:transparent;border-color:var(--line);color:var(--muted)}
+body.dark .b3cdlg .b3aj{background:rgba(42,157,143,.16);color:var(--ink)}body.dark .b3cdlg .b3cres .ok span:last-child{color:#5fd39a}
 .b3cdlg .b3cbtn{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:12px}
 #buscar3d .b3carpetas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 #buscar3d .b3cp{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:8px 12px;font:inherit;font-weight:700;cursor:pointer;display:inline-flex;gap:6px;align-items:center}

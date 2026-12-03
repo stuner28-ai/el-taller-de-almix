@@ -287,16 +287,26 @@ function cotCostos() {
   cotAvisoPesosEventos(B);
 }
 
+/* --- Los valores de ejemplo viejos (en dólares) se pasan solos a los promedios en pesos.
+   La pantalla vieja del cotizador guardaba todos los valores juntos, así que un 20 en el kilo de filamento
+   (o 0,15 la luz, 600 la impresora…) es el ejemplo de antes, no un precio cargado a propósito. --- */
+function cotCargarPromedios() { const cur = Object.assign({}, store.get('quote') || {}); for (const k of Object.keys(PESOS_REF)) cur[k] = PESOS_REF[k]; store.set('quote', cur); }
+(function cotMigrarEjemplosViejos() {
+  const VIEJOS = { kgPrice: 20, kwh: 0.15, printer: 600, rate: 10, pack: 0.5, designRate: 15 }, cur = store.get('quote'); if (!cur || CUSTOMER) return;
+  let n = 0; for (const [k, v] of Object.entries(VIEJOS)) if (k in cur && +cur[k] === v) { cur[k] = PESOS_REF[k]; n++; }
+  if (!n) return; if (!(+cur.roundTo > 0)) cur.roundTo = PESOS_REF.roundTo; store.set('quote', cur);
+  setTimeout(() => toast(`💱 Mis costos: pasé a pesos ${n === 1 ? '1 valor de ejemplo' : n + ' valores de ejemplo'} que estaban en dólares`), 1500);
+})();
 /* --- ¿Los costos están en dólares? (precio del kilo de filamento por debajo de $ 1.000) --- */
 const cotEnDolares = () => { const q = cotCfg(); return +q.kgPrice > 0 && +q.kgPrice < 1000; };
 function cotAvisoPesos(conBotones) {
   if (!cotEnDolares()) return '';
   const q = cotCfg();
   return `<div class="box cot-usd"><b>⚠ Tus costos parecen estar en dólares</b> (filamento a ${esc(Settings.currency)} ${fmtPesos(q.kgPrice)} el kilo). Los precios se muestran en pesos, así que conviene pasarlos.
-    ${conBotones ? `<div class="cot-usdb"><button class="btn acc sm" id="cotUsdConv">💱 Convertir con el valor del dólar</button><button class="btn ghost sm" id="cotUsdRef">Usar valores de referencia en pesos</button></div>` : '<br><a href="#/quote" data-cot-costos>Pasalos a pesos en Mis costos →</a>'}</div>`;
+    ${conBotones ? `<div class="cot-usdb"><button class="btn acc sm" id="cotUsdConv">💱 Convertir con el valor del dólar</button><button class="btn ghost sm" id="cotUsdRef">Usar valores de referencia en pesos</button></div>` : '<div class="cot-usdb"><button type="button" class="btn acc sm" data-cot-prom>📍 Cargar promedios en pesos</button><a href="#/quote" data-cot-costos>Revisar Mis costos →</a></div>'}</div>`;
 }
 function cotAvisoPesosEventos(B) {
-  const prom = B.querySelector('#cotPromBtn'), cargarRef = () => { const cur = Object.assign({}, store.get('quote') || {}); for (const k of Object.keys(PESOS_REF)) cur[k] = PESOS_REF[k]; store.set('quote', cur); toast('📍 Promedios cargados en Mis costos'); renderQuote(); };
+  const prom = B.querySelector('#cotPromBtn'), cargarRef = () => { cotCargarPromedios(); toast('📍 Promedios cargados en Mis costos'); renderQuote(); };
   const txtRef = PESOS_REF_INFO.map(([k, n, u]) => `• ${n}: ${money(PESOS_REF[k])}${u}`).join('\n');
   if (prom) prom.onclick = () => { if (confirm(`Se reemplazan estos valores de Mis costos:
 ${txtRef}
@@ -327,7 +337,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-cot-costos
 /* --- estilos del cotizador --- */
 document.head.insertAdjacentHTML('beforeend', `<style>
 .cot-tabs{display:flex;gap:6px;flex-wrap:wrap;align-self:flex-end}
-.cot-usd{border-left:5px solid #f4a261;margin-bottom:14px}
+.cot-usd{border-left:5px solid #f4a261;margin-bottom:14px}.cot-usd a{color:var(--accent);font-weight:700}.cot-usdb{align-items:center}
 .cot-promg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:10px 0 12px}.cot-promg>div{display:flex;flex-direction:column;padding:8px 10px;border:1px solid var(--line);border-radius:10px}.cot-promg span{font-weight:800;font-size:16px}.cot-promg small{color:var(--muted);font-size:12px}.cot-promg em{color:#1a8f5a;font-style:normal;font-weight:700}.cot-usdb{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .qgrid.cot{grid-template-columns:minmax(0,1fr) 360px;align-items:start}
 .cot-res{position:sticky;top:76px}
