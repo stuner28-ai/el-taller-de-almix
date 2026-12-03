@@ -8463,16 +8463,34 @@ function b3dTerminos(q) {
   return [...new Set([q.trim(), en, ...(trad.length === 1 && alt.length ? alt.map(a => (a + (quedan ? ' ' + quedan : '')).trim()) : [])])].slice(0, 4);
 }
 
-/* ---------- Mi biblioteca (en el navegador, se conserva al recargar) ---------- */
-const b3dLib = () => Object.assign({ favs: {}, listas: [] }, store.get('b3d') || {});
+/* ---------- Mi biblioteca (en el navegador, se conserva al recargar) ----------
+   favs: los favoritos. listas: las carpetas con nombre propio; un favorito puede estar en varias carpetas o en ninguna. */
+function b3dLib() {
+  const l = Object.assign({ favs: {}, listas: [] }, store.get('b3d') || {});
+  for (const x of l.listas) for (const [k, m] of Object.entries(x.items)) if (!l.favs[k]) l.favs[k] = { ...m }; // lo que está en una carpeta es favorito
+  return l;
+}
 const b3dSave = l => store.set('b3d', l);
 const b3dKey = m => m.repo + '|' + m.id;
 const b3dLimpio = m => ({ repo: m.repo, id: m.id, titulo: m.titulo, url: m.url, img: m.img || '', formatos: m.formatos || [], formatoSeguro: !!m.formatoSeguro, gratis: m.gratis ?? null, local: !!m.local });
+const B3D_SUGERIDAS = ['Hogar y deco', 'Regalos', 'Souvenirs', 'Para vender', 'Navidad', 'Llaveros', 'Repuestos', 'Ideas'];
 function b3dToggleFav(m) {
   const l = b3dLib(), k = b3dKey(m);
-  if (l.favs[k]) { delete l.favs[k]; toast('Quitado de favoritos'); } else { l.favs[k] = { ...b3dLimpio(m), guardado: Date.now() }; toast('⭐ Guardado en Mi biblioteca → Favoritos'); }
+  if (l.favs[k]) {
+    delete l.favs[k]; let n = 0; for (const x of l.listas) if (x.items[k]) { delete x.items[k]; n++; }
+    toast(n ? `Quitado de favoritos y de ${n === 1 ? '1 carpeta' : n + ' carpetas'}` : 'Quitado de favoritos');
+  } else { l.favs[k] = { ...b3dLimpio(m), guardado: Date.now() }; toast('⭐ Guardado en favoritos. Tocá 📁 para ponerlo en una carpeta'); }
   b3dSave(l); return !!l.favs[k];
 }
+/* Crea una carpeta (sin repetir nombre). Si se pasa un modelo, lo guarda adentro. Devuelve la carpeta o null. */
+function b3dCrearCarpeta(nombre, m) {
+  nombre = String(nombre || '').trim().slice(0, 60); if (!nombre) { toast('Poné un nombre para la carpeta', true); return null; }
+  const L = b3dLib(); if (L.listas.some(x => b3dNorm(x.nombre) === b3dNorm(nombre))) { toast('Ya tenés una carpeta con ese nombre', true); return null; }
+  const c = { id: uid(), nombre, creada: Date.now(), items: {} };
+  if (m) { const k = b3dKey(m); c.items[k] = { ...b3dLimpio(m), guardado: Date.now() }; if (!L.favs[k]) L.favs[k] = { ...c.items[k] }; }
+  L.listas.push(c); b3dSave(L); toast(m ? `📁 Carpeta «${nombre}» creada con este modelo` : `📁 Carpeta «${nombre}» creada`); return c;
+}
+const b3dOrden = l => [...l.listas].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
 
 /* ---------- Estado de la pantalla ---------- */
 const B3D = { tab: 'buscar', sub: 'favoritos', q: '', terms: [], repo: 'all', formato: 'ambos', gratis: false, res: [], estado: [], local: false, busy: false, token: 0, lista: null };
@@ -8485,25 +8503,25 @@ function b3dPasa(m) {
   return true;
 }
 function b3dCard(m) {
-  const k = b3dKey(m), l = b3dLib(), fav = !!l.favs[k], enListas = l.listas.filter(x => x.items[k]).length; b3dIdx.set(k, m);
-  const rn = m.local ? 'Mi catálogo' : (B3D_REPOS[m.repo] || [m.repo])[0];
+  const k = b3dKey(m), l = b3dLib(), fav = !!l.favs[k], enCarpetas = l.listas.filter(x => x.items[k]).length; b3dIdx.set(k, m);
+  const rn = m.local ? 'Mi catálogo' : (B3D_REPOS[m.repo] || [m.repo])[0], enCarpeta = B3D.tab === 'biblioteca' && B3D.sub === 'carpeta' && B3D.lista;
   return `<article class="b3c" data-k="${esc(k)}">
     <a class="b3img" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${m.img ? `<img src="${esc(m.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span>🧊</span></a>
     <div class="b3b"><b class="b3t" title="${esc(m.titulo)}">${esc(m.titulo)}</b>
       <div class="b3tags"><span class="b3r">${esc(rn)}</span><span class="b3f${m.formatos && m.formatos.length ? '' : ' q'}">${esc(b3dFormato(m))}</span>${m.gratis === true ? '<span class="b3g">Gratis</span>' : m.gratis === false ? '<span class="b3p">De pago</span>' : ''}</div>
       <div class="b3a"><a class="btn acc sm" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">Ver ficha y descargar ↗</a>
         <button class="btn ghost sm b3fav${fav ? ' on' : ''}" data-b3="fav" title="${fav ? 'Quitar de favoritos' : 'Guardar en favoritos'}">${fav ? '★' : '☆'}</button>
-        <button class="btn ghost sm" data-b3="lista" title="Guardar en una lista">🗂${enListas ? ' ' + enListas : ''}</button>${B3D.tab === 'biblioteca' && B3D.sub === 'listas' && B3D.lista ? '<button class="btn ghost sm" data-b3="quitar" title="Quitar de esta lista">✕</button>' : ''}</div></div></article>`;
+        <button class="btn ghost sm" data-b3="lista" title="Guardar en carpetas">📁${enCarpetas ? ' ' + enCarpetas : ''}</button>${enCarpeta ? '<button class="btn ghost sm" data-b3="quitar" title="Quitar de esta carpeta">✕</button>' : ''}</div></div></article>`;
 }
 
 function renderBuscar3D(sub) {
   const P = $('#buscar3d');
-  if (sub) { const [t, s] = sub.split('/'); if (t === 'biblioteca') { B3D.tab = 'biblioteca'; if (s) B3D.sub = s; } else B3D.tab = 'buscar'; }
+  if (sub) { const [t, s, id] = sub.split('/'); if (t === 'biblioteca') { B3D.tab = 'biblioteca'; if (s === 'carpeta' && id) { B3D.sub = 'carpeta'; B3D.lista = id; } else if (s) B3D.sub = s === 'sin' ? 'sin' : 'favoritos'; } else B3D.tab = 'buscar'; }
   const l = b3dLib(), nf = Object.keys(l.favs).length;
   P.innerHTML = `<div class="hero"><div><h1>🔎 Capa 3D · Modelos para imprimir</h1><p>Buscá STL y 3MF en MakerWorld, Printables, Thingiverse, Cults3D y más, desde un solo campo y en español. Guardá lo que te guste en <b>Mi biblioteca</b>. Solo lo ves vos, en tu taller.</p></div></div>
-    <div class="chips b3tabs"><button class="chip${B3D.tab === 'buscar' ? ' on' : ''}" data-b3tab="buscar">🔎 Buscar</button><button class="chip${B3D.tab === 'biblioteca' ? ' on' : ''}" data-b3tab="biblioteca">📚 Mi biblioteca <small>(${nf} ⭐ · ${l.listas.length} 🗂)</small></button></div>
+    <div class="chips b3tabs"><button class="chip${B3D.tab === 'buscar' ? ' on' : ''}" data-b3tab="buscar">🔎 Buscar</button><button class="chip${B3D.tab === 'biblioteca' ? ' on' : ''}" data-b3tab="biblioteca">📚 Mi biblioteca <small>(${nf} ⭐ · ${l.listas.length} 📁)</small></button></div>
     <div id="b3body"></div>`;
-  P.querySelectorAll('[data-b3tab]').forEach(b => b.onclick = () => { location.hash = b.dataset.b3tab === 'buscar' ? '#/buscar3d' : '#/biblioteca/' + B3D.sub; });
+  P.querySelectorAll('[data-b3tab]').forEach(b => b.onclick = () => { location.hash = b.dataset.b3tab === 'buscar' ? '#/buscar3d' : '#/biblioteca/' + (B3D.sub === 'carpeta' && B3D.lista ? 'carpeta/' + B3D.lista : B3D.sub); });
   if (B3D.tab === 'buscar') b3dRenderBuscar(); else b3dRenderBiblioteca();
 }
 
@@ -8612,36 +8630,57 @@ async function b3dBuscar(q) {
   B3D.busy = false; b3dPintar();
 }
 
-/* ---------- Mi biblioteca ---------- */
+/* ---------- Mi biblioteca: favoritos y carpetas ---------- */
 function b3dRenderBiblioteca() {
-  const l = b3dLib(), favs = Object.values(l.favs).sort((a, b) => (b.guardado || 0) - (a.guardado || 0));
-  if (B3D.lista && !l.listas.some(x => x.id === B3D.lista)) B3D.lista = null;
-  const lista = l.listas.find(x => x.id === B3D.lista);
-  $('#b3body').innerHTML = `<div class="chips"><button class="chip${B3D.sub === 'favoritos' ? ' on' : ''}" data-b3sub="favoritos">⭐ Favoritos (${favs.length})</button><button class="chip${B3D.sub === 'listas' ? ' on' : ''}" data-b3sub="listas">🗂 Listas (${l.listas.length})</button></div>
-    ${B3D.sub === 'favoritos' ? (favs.length ? `<div class="b3grid">${favs.map(b3dCard).join('')}</div>` : '<div class="box">Todavía no guardaste favoritos. Buscá un modelo y tocá ☆ en su tarjeta.</div>')
-      : `<div class="box b3listas"><form id="b3nueva" class="b3nueva"><input id="b3nn" placeholder="Nombre de la lista nueva (ej.: Ideas para Navidad)" maxlength="60" required><button class="btn acc sm">＋ Crear lista</button></form>
-        ${l.listas.length ? `<div class="b3ll">${l.listas.map(x => `<span class="b3li${x.id === B3D.lista ? ' on' : ''}"><button type="button" data-b3l="${x.id}">🗂 ${esc(x.nombre)} <small>(${Object.keys(x.items).length})</small></button><button type="button" data-b3del="${x.id}" title="Eliminar la lista">🗑</button></span>`).join('')}</div>` : '<p class="note" style="margin:8px 0 0">Creá tu primera lista para agrupar modelos (un mismo modelo puede estar en varias).</p>'}</div>
-        ${lista ? `<h3 style="margin:16px 0 8px">🗂 ${esc(lista.nombre)}</h3>${Object.keys(lista.items).length ? `<div class="b3grid">${Object.values(lista.items).map(b3dCard).join('')}</div>` : '<div class="box">Esta lista está vacía. Desde los resultados, tocá 🗂 en un modelo para sumarlo.</div>'}` : ''}`}`;
-  $('#b3body').querySelectorAll('[data-b3sub]').forEach(b => b.onclick = () => location.hash = '#/biblioteca/' + b.dataset.b3sub);
+  const l = b3dLib(), porFecha = (a, b) => (b.guardado || 0) - (a.guardado || 0), favs = Object.values(l.favs).sort(porFecha);
+  if (B3D.sub === 'carpeta' && !l.listas.some(x => x.id === B3D.lista)) { B3D.sub = 'favoritos'; B3D.lista = null; }
+  const car = B3D.sub === 'carpeta' ? l.listas.find(x => x.id === B3D.lista) : null;
+  const sin = favs.filter(m => !l.listas.some(x => x.items[b3dKey(m)]));
+  const items = car ? Object.values(car.items).sort(porFecha) : B3D.sub === 'sin' ? sin : favs;
+  const libres = B3D_SUGERIDAS.filter(n => !l.listas.some(x => b3dNorm(x.nombre) === b3dNorm(n)));
+  $('#b3body').innerHTML = `<div class="b3carpetas">
+      <button class="b3cp${B3D.sub === 'favoritos' ? ' on' : ''}" data-b3go="favoritos">⭐ Todos <small>${favs.length}</small></button>
+      <button class="b3cp${B3D.sub === 'sin' ? ' on' : ''}" data-b3go="sin">📂 Sin carpeta <small>${sin.length}</small></button>
+      ${b3dOrden(l).map(x => `<button class="b3cp${car && car.id === x.id ? ' on' : ''}" data-b3go="carpeta/${x.id}">📁 ${esc(x.nombre)} <small>${Object.keys(x.items).length}</small></button>`).join('')}
+      <button class="b3cp nueva" id="b3nuevaBtn">＋ Nueva carpeta</button>
+    </div>
+    <form id="b3nueva" class="box b3nueva hidden" autocomplete="off"><input id="b3nn" placeholder="Nombre de la carpeta (ej.: Macetas, Regalos de 15, Para vender)" maxlength="60"><button class="btn acc sm">Crear carpeta</button>
+      ${libres.length ? `<div class="b3sug">Ideas: ${libres.map(n => `<button type="button" class="chip" data-b3sug="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}</form>
+    ${car ? `<div class="b3cabecera"><h3>📁 ${esc(car.nombre)}</h3><span><button class="btn ghost sm" id="b3ren">✏️ Cambiar nombre</button><button class="btn ghost sm" id="b3del">🗑 Eliminar carpeta</button></span></div>` : ''}
+    ${items.length ? `<div class="b3grid">${items.map(b3dCard).join('')}</div>`
+      : `<div class="box">${car ? 'Esta carpeta está vacía. En una tarjeta tocá <b>📁</b> y marcá esta carpeta.' : B3D.sub === 'sin' ? 'Todos tus favoritos están en alguna carpeta. 👌' : 'Todavía no guardaste favoritos. Buscá un modelo y tocá <b>☆</b> en su tarjeta; con <b>📁</b> lo ponés en una carpeta.'}</div>`}`;
+  $('#b3body').querySelectorAll('[data-b3go]').forEach(b => b.onclick = () => location.hash = '#/biblioteca/' + b.dataset.b3go);
   const f = $('#b3nueva');
-  if (f) {
-    f.onsubmit = e => { e.preventDefault(); const n = $('#b3nn').value.trim(); if (!n) return; const L = b3dLib(); if (L.listas.some(x => b3dNorm(x.nombre) === b3dNorm(n))) return toast('Ya tenés una lista con ese nombre', true); const id = uid(); L.listas.push({ id, nombre: n, creada: Date.now(), items: {} }); b3dSave(L); B3D.lista = id; toast('Lista creada'); renderBuscar3D(); };
-    $('#b3body').querySelectorAll('[data-b3l]').forEach(b => b.onclick = () => { B3D.lista = b.dataset.b3l; b3dRenderBiblioteca(); });
-    $('#b3body').querySelectorAll('[data-b3del]').forEach(b => b.onclick = () => { const L = b3dLib(), x = L.listas.find(y => y.id === b.dataset.b3del); if (!x || !confirm(`¿Eliminar la lista «${x.nombre}»? Los modelos siguen en sus otras listas y en favoritos.`)) return; L.listas = L.listas.filter(y => y !== x); b3dSave(L); if (B3D.lista === x.id) B3D.lista = null; toast('Lista eliminada'); renderBuscar3D(); });
+  $('#b3nuevaBtn').onclick = () => { f.classList.toggle('hidden'); if (!f.classList.contains('hidden')) $('#b3nn').focus(); };
+  const crear = n => { const c = b3dCrearCarpeta(n); if (c) location.hash = '#/biblioteca/carpeta/' + c.id; };
+  f.onsubmit = e => { e.preventDefault(); crear($('#b3nn').value); };
+  f.querySelectorAll('[data-b3sug]').forEach(b => b.onclick = () => crear(b.dataset.b3sug));
+  if (car) {
+    $('#b3ren').onclick = () => { const n = prompt('Nuevo nombre de la carpeta', car.nombre); if (n == null) return; const v = n.trim().slice(0, 60); if (!v) return toast('El nombre no puede quedar vacío', true); const L = b3dLib(); if (L.listas.some(x => x.id !== car.id && b3dNorm(x.nombre) === b3dNorm(v))) return toast('Ya tenés una carpeta con ese nombre', true); L.listas.find(x => x.id === car.id).nombre = v; b3dSave(L); toast('Carpeta renombrada'); renderBuscar3D(); };
+    $('#b3del').onclick = () => { if (!confirm(`¿Eliminar la carpeta «${car.nombre}»? Los modelos siguen en tus favoritos.`)) return; const L = b3dLib(); L.listas = L.listas.filter(x => x.id !== car.id); b3dSave(L); toast('Carpeta eliminada'); location.hash = '#/biblioteca/favoritos'; };
   }
 }
 
-/* Diálogo: elegir en qué listas está un modelo (o crear una nueva) */
+/* Diálogo: elegir en qué carpetas va un modelo (o crear una nueva). Guardarlo en una carpeta también lo marca como favorito. */
 function b3dDialogoListas(m) {
   let d = $('#b3dlg'); if (!d) { document.body.insertAdjacentHTML('beforeend', '<dialog id="b3dlg" class="b3dlg"></dialog>'); d = $('#b3dlg'); }
   const k = b3dKey(m), pintar = () => {
-    const l = b3dLib();
-    d.innerHTML = `<form method="dialog"><h3 style="margin:0 0 4px">🗂 Guardar en listas</h3><p class="note" style="margin:0 0 10px">${esc(m.titulo)}</p>
-      <div class="b3chk">${l.listas.map(x => `<label class="chk"><input type="checkbox" data-b3in="${x.id}"${x.items[k] ? ' checked' : ''}> ${esc(x.nombre)} <small>(${Object.keys(x.items).length})</small></label>`).join('') || '<p class="note">Todavía no tenés listas.</p>'}</div>
-      <div class="b3nueva" style="margin-top:10px"><input id="b3dn" placeholder="Lista nueva…" maxlength="60"><button type="button" class="btn ghost sm" id="b3dnb">＋ Crear y guardar</button></div>
+    const l = b3dLib(), libres = B3D_SUGERIDAS.filter(n => !l.listas.some(x => b3dNorm(x.nombre) === b3dNorm(n))).slice(0, 5);
+    d.innerHTML = `<form method="dialog"><h3 style="margin:0 0 4px">📁 Guardar en carpetas</h3><p class="note" style="margin:0 0 10px">${esc(m.titulo)}</p>
+      <div class="b3chk">${b3dOrden(l).map(x => `<label class="chk"><input type="checkbox" data-b3in="${x.id}"${x.items[k] ? ' checked' : ''}> 📁 ${esc(x.nombre)} <small>(${Object.keys(x.items).length})</small></label>`).join('') || '<p class="note" style="margin:0">Todavía no tenés carpetas. Creá la primera:</p>'}</div>
+      <div class="b3nueva" style="margin-top:10px"><input id="b3dn" placeholder="Carpeta nueva…" maxlength="60"><button type="button" class="btn ghost sm" id="b3dnb">＋ Crear y guardar</button></div>
+      ${libres.length ? `<div class="b3sug">${libres.map(n => `<button type="button" class="chip" data-b3dsug="${esc(n)}">＋ ${esc(n)}</button>`).join('')}</div>` : ''}
       <div style="text-align:right;margin-top:12px"><button class="btn acc">Listo</button></div></form>`;
-    d.querySelectorAll('[data-b3in]').forEach(i => i.onchange = () => { const L = b3dLib(), x = L.listas.find(y => y.id === i.dataset.b3in); if (!x) return; if (i.checked) x.items[k] = { ...b3dLimpio(m), guardado: Date.now() }; else delete x.items[k]; b3dSave(L); toast(i.checked ? 'Guardado en «' + x.nombre + '»' : 'Quitado de «' + x.nombre + '»'); });
-    $('#b3dnb').onclick = () => { const n = $('#b3dn').value.trim(); if (!n) return toast('Poné un nombre para la lista', true); const L = b3dLib(); if (L.listas.some(x => b3dNorm(x.nombre) === b3dNorm(n))) return toast('Ya tenés una lista con ese nombre', true); L.listas.push({ id: uid(), nombre: n, creada: Date.now(), items: { [k]: { ...b3dLimpio(m), guardado: Date.now() } } }); b3dSave(L); toast('Lista «' + n + '» creada con este modelo'); pintar(); };
+    d.querySelectorAll('[data-b3in]').forEach(i => i.onchange = () => {
+      const L = b3dLib(), x = L.listas.find(y => y.id === i.dataset.b3in); if (!x) return;
+      if (i.checked) { x.items[k] = { ...b3dLimpio(m), guardado: Date.now() }; if (!L.favs[k]) L.favs[k] = { ...x.items[k] }; } else delete x.items[k];
+      b3dSave(L); toast(i.checked ? `📁 Guardado en «${x.nombre}»` : `Quitado de «${x.nombre}» (sigue en favoritos)`);
+    });
+    const crear = n => { if (b3dCrearCarpeta(n, m)) pintar(); };
+    $('#b3dnb').onclick = () => crear($('#b3dn').value);
+    $('#b3dn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); crear($('#b3dn').value); } };
+    d.querySelectorAll('[data-b3dsug]').forEach(b => b.onclick = () => crear(b.dataset.b3dsug));
+    d.querySelector('form').onsubmit = e => { e.preventDefault(); d.close(); renderBuscar3D(); };
   };
   pintar(); d.onclose = () => renderBuscar3D(); d.showModal();
 }
@@ -8650,9 +8689,14 @@ document.addEventListener('click', e => {
   const b = e.target.closest('#buscar3d [data-b3]'); if (!b) return;
   const card = b.closest('.b3c'), k = card && card.dataset.k, l = b3dLib();
   const m = b3dIdx.get(k) || l.favs[k] || l.listas.map(x => x.items[k]).find(Boolean); if (!m) return;
-  if (b.dataset.b3 === 'fav') { const on = b3dToggleFav(m); if (B3D.tab === 'biblioteca') return renderBuscar3D(); b.classList.toggle('on', on); b.textContent = on ? '★' : '☆'; b.title = on ? 'Quitar de favoritos' : 'Guardar en favoritos'; const t = $('#buscar3d .b3tabs small'); if (t) { const L = b3dLib(); t.textContent = `(${Object.keys(L.favs).length} ⭐ · ${L.listas.length} 🗂)`; } }
+  if (b.dataset.b3 === 'fav') {
+    const on = b3dToggleFav(m); if (B3D.tab === 'biblioteca') return renderBuscar3D();
+    b.classList.toggle('on', on); b.textContent = on ? '★' : '☆'; b.title = on ? 'Quitar de favoritos' : 'Guardar en favoritos';
+    const L = b3dLib(), c = card.querySelector('[data-b3="lista"]'), n = L.listas.filter(x => x.items[k]).length; if (c) c.textContent = '📁' + (n ? ' ' + n : '');
+    const t = $('#buscar3d .b3tabs small'); if (t) t.textContent = `(${Object.keys(L.favs).length} ⭐ · ${L.listas.length} 📁)`;
+  }
   if (b.dataset.b3 === 'lista') b3dDialogoListas(m);
-  if (b.dataset.b3 === 'quitar') { const L = b3dLib(), x = L.listas.find(y => y.id === B3D.lista); if (x) { delete x.items[k]; b3dSave(L); toast('Quitado de «' + x.nombre + '»'); renderBuscar3D(); } }
+  if (b.dataset.b3 === 'quitar') { const L = b3dLib(), x = L.listas.find(y => y.id === B3D.lista); if (x) { delete x.items[k]; b3dSave(L); toast(`Quitado de «${x.nombre}» (sigue en favoritos)`); renderBuscar3D(); } }
 });
 
 /* Menú Negocio (solo dueño) */
@@ -8681,10 +8725,19 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 #buscar3d .b3t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25;min-height:2.5em}
 #buscar3d .b3tags{display:flex;flex-wrap:wrap;gap:5px}#buscar3d .b3tags span{font-size:11.5px;font-weight:800;border-radius:99px;padding:2px 8px;background:var(--bg);color:var(--muted)}
 #buscar3d .b3tags .b3f{background:#e8f1ff;color:#1f5fbf}#buscar3d .b3tags .b3f.q{background:#fff3e6;color:#b85c00}#buscar3d .b3tags .b3g{background:#e7f8ee;color:#1a7f45}#buscar3d .b3tags .b3p{background:#fdecea;color:#b3261e}
-#buscar3d .b3a{display:flex;gap:6px;margin-top:auto}#buscar3d .b3a .btn{flex:none;padding:8px 10px}#buscar3d .b3a .btn.acc{flex:1 1 auto;min-width:0;justify-content:center;overflow:hidden;text-overflow:ellipsis}
+#buscar3d .b3a{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}#buscar3d .b3a .btn{flex:none;padding:8px 10px}#buscar3d .b3a .btn.acc{flex:1 1 150px;min-width:0;justify-content:center;white-space:nowrap}
 #buscar3d .b3fav.on{color:#e9a400;font-weight:900}
 #buscar3d .b3seguir{margin-top:16px}#buscar3d .b3links{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 #buscar3d .b3nueva,.b3dlg .b3nueva{display:flex;gap:8px;flex-wrap:wrap}#buscar3d .b3nueva input,.b3dlg .b3nueva input{flex:1 1 200px;min-width:0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;background:var(--card);color:var(--ink)}
+#buscar3d .b3carpetas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+#buscar3d .b3cp{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:8px 12px;font:inherit;font-weight:700;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+#buscar3d .b3cp small{background:var(--bg);color:var(--muted);border-radius:99px;padding:1px 7px;font-weight:800}
+#buscar3d .b3cp.on{background:var(--dark);border-color:var(--dark);color:#fff}#buscar3d .b3cp.on small{background:rgba(255,255,255,.18);color:#fff}
+#buscar3d .b3cp.nueva{border-style:dashed;color:var(--accent)}
+#buscar3d #b3nueva{margin:0 0 14px}#buscar3d .b3sug,.b3dlg .b3sug{display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%;margin-top:8px;font-size:13px;color:var(--muted)}
+#buscar3d .b3sug .chip,.b3dlg .b3sug .chip{padding:4px 10px;font-size:12.5px}
+#buscar3d .b3cabecera{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin:0 0 10px}#buscar3d .b3cabecera h3{margin:0}#buscar3d .b3cabecera span{display:flex;gap:6px}
+@media (max-width:860px){#buscar3d .b3carpetas{flex-wrap:nowrap;overflow-x:auto;margin:0 -12px 12px;padding:0 12px 4px}#buscar3d .b3cp{white-space:nowrap}}
 #buscar3d .b3ll{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 #buscar3d .b3li{display:inline-flex;border:1px solid var(--line);border-radius:99px;overflow:hidden}#buscar3d .b3li button{border:0;background:var(--card);color:var(--ink);font:inherit;font-weight:700;padding:6px 12px;cursor:pointer}#buscar3d .b3li button+button{padding:6px 10px;border-left:1px solid var(--line)}
 #buscar3d .b3li.on button:first-child{background:var(--dark);color:#fff}
