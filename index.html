@@ -8713,6 +8713,7 @@ async function b3dLocal(terms) {
 async function b3dBuscar(q) {
   q = String(q || '').trim(); if (!q) { toast('Escribí qué querés buscar', true); return; }
   const tok = ++B3D.token; Object.assign(B3D, { q, terms: b3dTerminos(q), res: [], estado: [], local: false, busy: true });
+  const qi = $('#b3q'); if (qi && qi.value !== q) qi.value = q; // si vino de otro lado (tendencias de ML), que se vea qué se buscó
   const tt = $('#b3terms'); if (tt) tt.innerHTML = B3D.terms.length > 1 ? 'También buscamos: <b>' + B3D.terms.slice(1).map(esc).join('</b>, <b>') + '</b>' : 'Sin equivalentes en inglés para esta búsqueda: se busca tal cual.';
   b3dPintar();
   const vivo = () => tok === B3D.token;
@@ -9148,8 +9149,18 @@ document.head.insertAdjacentHTML('beforeend', `<style>
       el envío a tu cargo y retenciones, para que te quede el precio que calculó el cotizador.
    2) Armar la publicación: título (hasta 60 letras), descripción, ficha técnica y palabras clave, con plantillas.
    3) Qué se vende: tendencias y publicaciones de ML (función «mlvende» de Supabase, con la app gratis del dueño). */
-const ML_DEF = { clasica: 12, premium: 16, ret: 0, envio: 0, envioDesde: 33000, fijos: [[15000, 1115], [25000, 2300], [33000, 2810]] };
+// valores reales de ML (Hogar, medidos con la app el 3/12/2026); «Traer de Mercado Libre» en Mis costos los actualiza por categoría
+const ML_DEF = { clasica: 14, premium: 26.9, ret: 0, envio: 0, envioDesde: 33000, fijos: [[15000, 1330], [24000, 2740], [33000, 3320]], cat: 'MLA1574', fecha: '' };
+(() => { const s = store.get('mlCfg'); if (s && +s.clasica === 12 && +s.premium === 16) { delete s.clasica; delete s.premium; if (JSON.stringify(s.fijos) === '[[15000,1115],[25000,2300],[33000,2810]]') delete s.fijos; store.set('mlCfg', s); } })(); // los de referencia viejos
 const mlCfg = () => { const c = Object.assign({}, ML_DEF, store.get('mlCfg') || {}); c.fijos = (c.fijos || []).filter(f => +f[0] > 0).sort((a, b) => a[0] - b[0]); return c; };
+/* de los puntos medidos por la función (precio → comisión y costo fijo) a la config: tramos «hasta X cobra F» */
+function mlDeTarifas(d) {
+  const P = (d.puntos || []).filter(x => x && x.clasica != null).sort((a, b) => a.p - b.p); if (!P.length) return null;
+  const ref = P.find(x => x.p >= 15000) || P[P.length - 1], fijos = []; let prev = P[0].fijo;
+  for (const x of P.slice(1)) if (x.fijo !== prev) { if (prev > 0) fijos.push([x.p, prev]); prev = x.fijo; }
+  if (prev > 0) fijos.push([1e12, prev]);
+  return { clasica: +ref.clasica, premium: +(ref.premium ?? ref.clasica), fijos };
+}
 const ML_URL = SYNC_DEFAULT.url + '/functions/v1/mlvende';
 
 /* cargos de ML para un precio de publicación P */
@@ -9197,18 +9208,32 @@ cotCostos = function () {
   _mlCostos();
   const B = $('#cotBody'), c = mlCfg(), cur = esc(Settings.currency), bar = B.querySelector('.cot-savebar');
   const F = (k, n, u, st = 0.1) => `<div class="fld"><label class="l">${n} <em>${u}</em></label><input type="number" min="0" step="${st}" data-ml="${k}" value="${+c[k] || 0}"></div>`;
-  const html = `<div class="box ml-cfg" style="margin-top:14px"><h3>🛒 Mercado Libre</h3><p class="sub">Para calcular el precio de publicación. Son valores de referencia 2026 para Argentina: revisá los tuyos en Mercado Libre → Ventas → Facturación (cambian según la categoría).</p>
+  const catN = c.cat ? (ML_CATS.find(x => x[0] === c.cat) || ["", "tu categoría"])[1] : "otras categorías (comisión general)";
+  const html = `<div class="box ml-cfg" style="margin-top:14px"><h3>🛒 Mercado Libre</h3><p class="sub">Para calcular el precio de publicación. ${c.fecha ? `Comisiones reales de <b>${esc(catN)}</b>, traídas de Mercado Libre el ${esc(c.fecha.split('-').reverse().join('/'))}.` : 'Elegí la categoría donde publicás y tocá «Traer de Mercado Libre» para usar las comisiones reales.'}</p>
+      <div class="ml-trae"><select data-mlcatc>${ML_CATS.map(([v, n]) => `<option value="${v}"${v === c.cat ? ' selected' : ''}>${v ? n : 'Otra (comisión general)'}</option>`).join('')}</select><button type="button" class="btn ghost sm" data-mltrae>⬇️ Traer de Mercado Libre</button><span class="note" id="mlTraeSt"></span></div>
       <div class="three">${F('clasica', 'Comisión Clásica', '%')}${F('premium', 'Comisión Premium', '% (con cuotas)')}${F('ret', 'Retenciones / impuestos', '% del precio')}</div>
       <div class="two">${F('envio', 'Envío gratis a tu cargo', cur + ' por venta', 100)}${F('envioDesde', 'Desde un precio de', cur, 1000)}</div>
       <p class="l" style="margin:6px 0 4px"><b>Costo fijo por venta</b> <small class="note">(lo cobra ML en ventas baratas)</small></p>
-      <div class="ml-fijos">${[0, 1, 2].map(i => `<div class="fld"><label class="l">Hasta <em>${cur}</em></label><input type="number" min="0" step="1000" data-mlf="${i}" data-mlk="0" value="${+(c.fijos[i] || [])[0] || 0}"></div><div class="fld"><label class="l">Cobra <em>${cur}</em></label><input type="number" min="0" step="10" data-mlf="${i}" data-mlk="1" value="${+(c.fijos[i] || [])[1] || 0}"></div>`).join('')}</div>
+      <div class="ml-fijos">${[...Array(Math.max(3, c.fijos.length)).keys()].map(i => `<div class="fld"><label class="l">Menos de <em>${cur}</em></label><input type="number" min="0" step="1000" data-mlf="${i}" data-mlk="0" value="${+(c.fijos[i] || [])[0] >= 1e12 ? '' : +(c.fijos[i] || [])[0] || 0}" placeholder="sin tope"></div><div class="fld"><label class="l">Cobra <em>${cur}</em></label><input type="number" min="0" step="10" data-mlf="${i}" data-mlk="1" value="${+(c.fijos[i] || [])[1] || 0}"></div>`).join('')}</div>
       <div id="mlEj"></div></div>`;
   if (bar) bar.insertAdjacentHTML('beforebegin', html); else B.insertAdjacentHTML('beforeend', html);
+  const box = B.querySelector('.ml-cfg');
+  box.querySelector('[data-mlcatc]').onchange = e => { const cfg = Object.assign({}, store.get('mlCfg') || {}); cfg.cat = e.target.value; store.set('mlCfg', cfg); };
+  box.querySelector('[data-mltrae]').onclick = async e => {
+    const b = e.target, st = $('#mlTraeSt'), cat = box.querySelector('[data-mlcatc]').value; b.disabled = true; st.textContent = 'Consultando Mercado Libre…';
+    try {
+      const d = await mlLlamar('modo=tarifas&cat=' + cat), t = d.ok && mlDeTarifas(d);
+      if (d.configurado === false) st.textContent = '⚠ Primero conectá la app de Mercado Libre (🔥 Qué se vende, en el buscador).';
+      else if (!t) st.textContent = '⚠ ' + (d.error || 'Mercado Libre no respondió');
+      else { store.set('mlCfg', { ...(store.get('mlCfg') || {}), ...t, cat, fecha: d.fecha || today() }); cotCostos(); toast(`Comisiones de Mercado Libre: Clásica ${t.clasica}% · Premium ${t.premium}% ✔`); return; }
+    } catch { st.textContent = '⚠ Sin conexión con el servidor'; }
+    b.disabled = false;
+  };
   const ej = () => { const r = cotCalcLinea(cotLinea({ gramos: 50, horas: 2, medido: true }), cotCfg()); $('#mlEj').innerHTML = `<p class="note">Ejemplo, la pieza de 50 g y 2 h (${money(r.calculado)}):</p>` + mlFilaPrecios(r.calculado); };
   B.querySelector('.ml-cfg').addEventListener('input', e => {
     const t = e.target, cfg = Object.assign({}, ML_DEF, store.get('mlCfg') || {}); cfg.fijos = JSON.parse(JSON.stringify(cfg.fijos || ML_DEF.fijos));
     if (t.dataset.ml) cfg[t.dataset.ml] = +t.value;
-    if (t.dataset.mlf) { const i = +t.dataset.mlf; cfg.fijos[i] = cfg.fijos[i] || [0, 0]; cfg.fijos[i][+t.dataset.mlk] = +t.value; }
+    if (t.dataset.mlf) { const i = +t.dataset.mlf; cfg.fijos[i] = cfg.fijos[i] || [0, 0]; cfg.fijos[i][+t.dataset.mlk] = +t.dataset.mlk === 0 && t.value === '' && +cfg.fijos[i][1] > 0 ? 1e12 : +t.value; }
     store.set('mlCfg', cfg); ej(); const st = $('#cotSaveSt'); if (st) { st.textContent = '✓ Guardado al escribir'; st.className = 'ok'; }
   });
   ej();
@@ -9308,7 +9333,9 @@ function mlQueSeVende() {
       <div class="two"><div class="fld"><label class="l">Categoría</label><select data-mlcat>${ML_CATS.map(([v, n]) => `<option value="${v}"${v === st.cat ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
         <div class="fld"><label class="l">O buscá en ML</label><div class="ml-q"><input data-mlq value="${esc(st.q)}" placeholder="llavero, maceta 3d…"><button type="button" class="btn ghost sm" data-mlbus>Ver</button></div></div></div>
       ${st.estado === 'cargando' ? '<p class="note"><span class="b3spin"></span> Consultando Mercado Libre…</p>' : ''}${st.error ? `<p class="note" style="color:#c0392b">⚠ ${esc(st.error)}</p>` : ''}
-      ${st.res.length ? `<div class="ml-res">${st.res.map(x => `<div class="ml-it">${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy">` : '<span></span>'}<div><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.titulo)}</a><small>${money(x.precio)}${x.vendidos ? ` · ${x.vendidos}+ vendidos` : ''}${x.envioGratis ? ' · envío gratis' : ''}</small></div></div>`).join('')}</div>` : ''}
+      ${st.res.length ? `<div class="ml-resbar"><button type="button" class="btn acc sm" data-mlt="${esc(st.q)}">🔎 Buscar modelos 3D de «${esc(st.q)}»</button><a class="btn ghost sm" href="https://listado.mercadolibre.com.ar/${encodeURIComponent(st.q.trim().replace(/\s+/g, '-'))}" target="_blank" rel="noopener">Ver precios en ML ↗</a> <button type="button" class="btn ghost sm" data-mlvolver>← Tendencias</button></div>
+        <div class="ml-res">${st.res.map(x => `<div class="ml-it">${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy">` : '<span></span>'}<div><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.titulo)}</a></div></div>`).join('')}</div>
+        <p class="note">Productos del catálogo de Mercado Libre: sirven para ver qué existe y cómo lo titulan. Los precios y las ventas no los comparte con esta app; miralos con «Ver precios en ML».</p>` : ''}
       ${st.tend.length && !st.res.length ? `<div class="ml-tend">${st.tend.map((t, i) => `<button type="button" class="chip" data-mlt="${esc(t.texto)}"><b>${i + 1}</b> ${esc(t.texto)}</button>`).join('')}</div><p class="note">Tocá una para buscar modelos 3D; no todo se puede imprimir, elegí lo que sí.</p>` : ''}`}
       <div class="b3cbtn"><span></span><button class="btn acc sm">Cerrar</button></div></form>`;
   };
@@ -9316,7 +9343,7 @@ function mlQueSeVende() {
     try { const d2 = await mlLlamar('modo=tendencias' + (st.cat ? '&cat=' + st.cat : '')); if (d2.configurado === false) st.estado = 'sinconf'; else if (!d2.ok) { st.estado = 'error'; st.error = d2.error || 'No respondió'; } else { st.estado = 'ok'; st.tend = d2.tendencias || []; } }
     catch (e) { st.estado = 'error'; st.error = 'Sin conexión con el servidor'; } pintar(); };
   const buscar = async () => { if (!st.q.trim()) return; st.estado = 'cargando'; st.error = ''; pintar();
-    try { const d2 = await mlLlamar('modo=buscar&q=' + encodeURIComponent(st.q)); if (!d2.ok) { st.error = /403|forbidden|unauthorized/i.test(d2.error || '') ? 'Mercado Libre no deja ver publicaciones con esta app (solo tendencias).' : d2.error; st.res = []; } else st.res = d2.resultados || []; }
+    try { const d2 = await mlLlamar('modo=buscar&q=' + encodeURIComponent(st.q)); if (!d2.ok) { st.error = d2.error || 'Mercado Libre no respondió'; st.res = []; } else { st.res = d2.resultados || []; if (!st.res.length) st.error = 'No hay productos de catálogo con esa búsqueda.'; } }
     catch { st.error = 'Sin conexión con el servidor'; } st.estado = 'ok'; pintar(); };
   d.onchange = e => { if (e.target.dataset.mlcat !== undefined) { st.cat = e.target.value; store.set('mlCat', st.cat); cargar(); } };
   d.oninput = e => { if (e.target.dataset.mlq !== undefined) st.q = e.target.value; };
@@ -9324,6 +9351,7 @@ function mlQueSeVende() {
   d.onclick = e => { const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.mlt) buscarModelos(b.dataset.mlt);
     if (b.hasAttribute('data-mlre')) cargar();
+    if (b.hasAttribute('data-mlvolver')) { st.res = []; st.error = ''; pintar(); }
     if (b.hasAttribute('data-mlbus')) buscar(); };
   pintar(); d.showModal(); cargar();
 }
@@ -9348,6 +9376,8 @@ body.dark .ml-pr{background:rgba(255,230,0,.08)}
 .ml-ficha{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px;margin-top:6px}.ml-ficha span{color:var(--muted)}
 .ml-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.ml-tags span{border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:12.5px}
 .ml-hbtn{flex-basis:100%;margin-top:6px}
+.ml-trae{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}.ml-trae select{padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:13.5px}
+.ml-resbar{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .ml-q{display:flex;gap:6px}.ml-q input{flex:1;min-width:0}
 .ml-tend{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.ml-tend .chip b{color:var(--accent);margin-right:2px}
 .ml-res{display:grid;gap:6px;margin-top:10px;max-height:50vh;overflow:auto}.ml-it{display:grid;grid-template-columns:48px 1fr;gap:10px;align-items:center}.ml-it img{width:48px;height:48px;object-fit:cover;border-radius:8px}.ml-it a{color:var(--ink);font-weight:600;font-size:13.5px}.ml-it small{display:block;color:var(--muted)}

@@ -183,6 +183,7 @@ async function b3dLocal(terms) {
 async function b3dBuscar(q) {
   q = String(q || '').trim(); if (!q) { toast('Escribí qué querés buscar', true); return; }
   const tok = ++B3D.token; Object.assign(B3D, { q, terms: b3dTerminos(q), res: [], estado: [], local: false, busy: true });
+  const qi = $('#b3q'); if (qi && qi.value !== q) qi.value = q; // si vino de otro lado (tendencias de ML), que se vea qué se buscó
   const tt = $('#b3terms'); if (tt) tt.innerHTML = B3D.terms.length > 1 ? 'También buscamos: <b>' + B3D.terms.slice(1).map(esc).join('</b>, <b>') + '</b>' : 'Sin equivalentes en inglés para esta búsqueda: se busca tal cual.';
   b3dPintar();
   const vivo = () => tok === B3D.token;
