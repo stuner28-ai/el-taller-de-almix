@@ -9,7 +9,7 @@ function renderCaja() {
   for (const o of orders) { const m = months.find(x => orderDate(o).startsWith(x.key)); if (m) m.ing += +o.precio || 0; }
   for (const g of gastos) { const m = months.find(x => (g.fecha || '').startsWith(x.key)); if (m) m.gas += +g.monto || 0; }
   const mes = months[11], neto = mes.ing - mes.gas, anio = months.reduce((a, m) => a + m.ing - m.gas, 0);
-  const cobrado = orders.reduce((a, o) => a + (o.estado === 'entregado' ? +o.precio || 0 : +o.sena || 0), 0), porCobrar = orders.filter(o => o.estado !== 'entregado').reduce((a, o) => a + (o.precio - (o.sena || 0)), 0);
+  const cobrado = orders.reduce((a, o) => a + (o.estado === 'entregado' && !o.debe ? +o.precio || 0 : +o.sena || 0), 0), porCobrar = orders.filter(o => o.estado !== 'entregado' || o.debe).reduce((a, o) => a + (o.precio - (o.sena || 0)), 0); // debe: entregado sin cobrar el saldo
   const byCat = GASTO_CATS.map(([k, l]) => [l, gastos.filter(g => g.cat === k && (g.fecha || '').startsWith(mes.key)).reduce((a, g) => a + (+g.monto || 0), 0)]).filter(x => x[1] > 0);
   const list = [...gastos].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
   $('#caja').innerHTML = `<div class="hero"><div><h1>Caja</h1><p>Anota tus gastos y mira cuánto te queda de verdad: ventas menos gastos, mes a mes.</p></div>
@@ -46,7 +46,7 @@ const ckey = s => String(s || '').trim().toLowerCase();
 function clientList() {
   const m = new Map();
   for (const o of store.get('orders') || []) { if (!o.cliente) continue; const k = ckey(o.cliente); const c = m.get(k) || { k, nombre: o.cliente, contacto: '', n: 0, total: 0, saldo: 0, ultimo: '', direccion: '', localidad: '' };
-    if (o.estado !== 'cancelado') { c.n += 1; c.total += +o.precio || 0; if (o.estado !== 'entregado') c.saldo += o.precio - (o.sena || 0); }
+    if (o.estado !== 'cancelado') { c.n += 1; c.total += +o.precio || 0; if (o.estado !== 'entregado' || o.debe) c.saldo += o.precio - (o.sena || 0); }
     const d = o.creado || o.entrega || ''; if (d >= c.ultimo) { c.ultimo = d; c.nombre = o.cliente; if (o.contacto) c.contacto = o.contacto; if (o.direccion) c.direccion = o.direccion; if (o.localidad) c.localidad = o.localidad; } else if (!c.contacto && o.contacto) c.contacto = o.contacto;
     m.set(k, c); }
   return [...m.values()];

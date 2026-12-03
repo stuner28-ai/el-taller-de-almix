@@ -97,7 +97,7 @@ async function reciboDlg(id) {
   const cv = await reciboImagen(o), url = cv.toDataURL('image/png'), nombre = `recibo_${slug(o.cliente || 'cliente')}_${today()}.png`;
   const blob = await new Promise(r => cv.toBlob(r, 'image/png')), file = new File([blob], nombre, { type: 'image/png' });
   const puede = navigator.canShare && navigator.canShare({ files: [file] }), tel = (o.contacto || '').replace(/\D/g, '');
-  d.innerHTML = `<form method="dialog"><h3 style="margin:0 0 8px">🧾 Recibo</h3><img src="${url}" alt="Recibo" style="width:100%;max-height:60vh;object-fit:contain;border:1px solid var(--line);border-radius:10px">
+  d.innerHTML = `<form method="dialog"><h3 style="margin:0 0 8px">💵 Recibo</h3><img src="${url}" alt="Recibo" style="width:100%;max-height:60vh;object-fit:contain;border:1px solid var(--line);border-radius:10px">
     <p class="note" style="margin:8px 0">${puede ? '«Compartir» lo manda como imagen (elegí WhatsApp).' : 'Descargalo y adjuntalo en WhatsApp, o mandá el texto.'}</p>
     <div class="b3cbtn">${tel ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/${waNum(tel)}?text=${encodeURIComponent(reciboTexto(o))}">💬 Mandar el texto</a>` : ''}<button type="button" class="btn ghost sm" data-recd>⬇ Descargar</button>${puede ? '<button type="button" class="btn acc sm" data-recs>📤 Compartir</button>' : ''}<button class="btn ghost sm">Cerrar</button></div></form>`;
   d.onclick = async e => {
@@ -108,7 +108,7 @@ async function reciboDlg(id) {
 const _ordRec = renderOrders;
 renderOrders = function () {
   _ordRec();
-  document.querySelectorAll('#orders [data-wam]').forEach(b => { if (!b.previousElementSibling || !b.previousElementSibling.matches('[data-rec]')) b.insertAdjacentHTML('beforebegin', `<button class="ibtn" data-rec="${b.dataset.wam}" title="Recibo de pago para el cliente">🧾</button>`); });
+  document.querySelectorAll('#orders [data-wam]').forEach(b => { if (!b.previousElementSibling || !b.previousElementSibling.matches('[data-rec]')) b.insertAdjacentHTML('beforebegin', `<button class="ibtn" data-rec="${b.dataset.wam}" title="Recibo de pago para el cliente">💵</button>`); });
 };
 document.addEventListener('click', e => { const b = e.target.closest('#orders [data-rec]'); if (b) { e.preventDefault(); reciboDlg(b.dataset.rec); } });
 
