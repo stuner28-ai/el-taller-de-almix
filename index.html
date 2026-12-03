@@ -8485,7 +8485,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 
 /* ---------- Capa 3D: buscador de modelos imprimibles + Mi biblioteca (favoritos y listas) ----------
    Solo del dueño: vive en el menú Negocio (oculto para clientes) y la ruta se atiende después del control de CUSTOMER.
-   Proveedor principal: función "buscar3d" de Supabase (APIs de MakerWorld, Printables y Sketchfab).
+   Proveedor principal: función "buscar3d" de Supabase (APIs de MakerWorld, Printables, Snapmaker Space y Sketchfab).
    Segundo proveedor: la misma función en modo índice web (Brave / DuckDuckGo), de a un repositorio.
    Si los dos fallan: coincidencias del catálogo local y enlaces para seguir buscando. */
 const B3D_URL = SYNC_DEFAULT.url + '/functions/v1/buscar3d';
@@ -8495,9 +8495,10 @@ const B3D_REPOS = {
   myminifactory: ['MyMiniFactory', 'https://www.myminifactory.com/search/?query='], thangs: ['Thangs', 'https://thangs.com/search/'],
   crealitycloud: ['Creality Cloud', 'https://www.crealitycloud.com/search?keyword='], pinshape: ['Pinshape', 'https://pinshape.com/search?q='],
   makeronline: ['MakerOnline', 'https://www.makeronline.com/search?keyword='], shapekit: ['Shapekit', 'https://www.google.com/search?q=site%3Ashapekit.com+'],
+  snapmaker: ['Snapmaker Space', 'https://space.snapmaker.com/en/search/models?keyword='],
   sketchfab: ['Sketchfab', 'https://sketchfab.com/search?type=models&features=downloadable&q='], cgtrader: ['CGTrader', 'https://www.cgtrader.com/3d-print-models?keywords='],
 };
-const B3D_API = ['makerworld', 'printables', 'sketchfab'];
+const B3D_API = ['makerworld', 'printables', 'snapmaker', 'sketchfab'];
 /* Español → inglés para los términos comunes del taller (los repositorios indexan sobre todo en inglés) */
 const B3D_DIC = {
   'maceta': ['planter', 'flower pot'], 'macetero': ['planter', 'flower pot'], 'florero': ['vase'], 'jarron': ['vase'], 'llavero': ['keychain', 'keyring'],
@@ -8587,7 +8588,7 @@ function renderBuscar3D(sub) {
   const P = $('#buscar3d');
   if (sub) { const [t, s, id] = sub.split('/'); if (t === 'biblioteca') { B3D.tab = 'biblioteca'; if (s === 'carpeta' && id) { B3D.sub = 'carpeta'; B3D.lista = id; } else if (s) B3D.sub = s === 'sin' ? 'sin' : 'favoritos'; } else B3D.tab = 'buscar'; }
   const l = b3dLib(), nf = Object.keys(l.favs).length;
-  P.innerHTML = `<div class="hero"><div><h1>🔎 Capa 3D · Modelos para imprimir</h1><p>Buscá STL y 3MF en MakerWorld, Printables, Thingiverse, Cults3D y más, desde un solo campo y en español. Guardá lo que te guste en <b>Mi biblioteca</b>. Solo lo ves vos, en tu taller.</p></div></div>
+  P.innerHTML = `<div class="hero"><div><h1>🔎 Capa 3D · Modelos para imprimir</h1><p>Buscá STL y 3MF en MakerWorld, Printables, Snapmaker Space, Thingiverse, Cults3D y más, desde un solo campo y en español. Guardá lo que te guste en <b>Mi biblioteca</b>. Solo lo ves vos, en tu taller.</p></div></div>
     <div class="chips b3tabs"><button class="chip${B3D.tab === 'buscar' ? ' on' : ''}" data-b3tab="buscar">🔎 Buscar</button><button class="chip${B3D.tab === 'biblioteca' ? ' on' : ''}" data-b3tab="biblioteca">📚 Mi biblioteca <small>(${nf} ⭐ · ${l.listas.length} 📁)</small></button></div>
     <div id="b3body"></div>`;
   P.querySelectorAll('[data-b3tab]').forEach(b => b.onclick = () => { location.hash = b.dataset.b3tab === 'buscar' ? '#/buscar3d' : '#/biblioteca/' + (B3D.sub === 'carpeta' && B3D.lista ? 'carpeta/' + B3D.lista : B3D.sub); });
@@ -8675,13 +8676,13 @@ async function b3dBuscar(q) {
     try {
       const d = await b3dLlamar(B3D.terms, B3D.repo, 'principal'); if (!vivo()) return;
       principalOk = true; b3dSumar(d.resultados);
-      for (const [n, s] of Object.entries(d.fuentes || {})) B3D.estado.push([(B3D_REPOS[n.replace(/\.com$/, '')] || [n])[0], !/^falló/.test(s), s]);
+      for (const [n, s] of Object.entries(d.fuentes || {})) B3D.estado.push([(B3D_REPOS[n.replace(/\.com$/, '').replace(/^space\./, '')] || [n])[0], !/^falló/.test(s), s]);
     } catch (e) { if (!vivo()) return; B3D.estado.push(['Buscador principal', false, e.message]); }
     b3dPintar();
   }
   // 2) segundo proveedor (índice web), de a un repositorio: si el principal falló, trajo pocos, o para los repositorios sin búsqueda directa
-  const pocos = B3D.res.length < 8, webRepos = B3D.repo !== 'all' ? (B3D_API.includes(B3D.repo) && !pocos && principalOk ? [] : [B3D.repo])
-    : (pocos || !principalOk ? Object.keys(B3D_REPOS) : Object.keys(B3D_REPOS).filter(k => !B3D_API.includes(k)));
+  const pocos = B3D.res.length < 8, webRepos = (B3D.repo !== 'all' ? (B3D_API.includes(B3D.repo) && !pocos && principalOk ? [] : [B3D.repo])
+    : (pocos || !principalOk ? Object.keys(B3D_REPOS) : Object.keys(B3D_REPOS).filter(k => !B3D_API.includes(k)))).filter(k => !(k === 'snapmaker' && principalOk)); // Snapmaker ya tiene su API: no gasta cupo del índice web
   let webOk = 0, webFallas = 0;
   for (const r of webRepos) {
     if (!vivo()) return;
@@ -8757,9 +8758,9 @@ function b3dDialogoListas(m) {
 }
 
 /* ---------- Costo de impresión de cada modelo ----------
-   MakerWorld y Printables publican gramos y tiempo de cada perfil: se piden a la función (no usa el cupo del índice web)
+   MakerWorld, Printables y Snapmaker Space publican gramos y tiempo de cada perfil: se piden a la función (no usa el cupo del índice web)
    y se guardan 7 días en el navegador. Los costos salen de «Mis costos» del cotizador (kg, luz, máquina, mano de obra, margen). */
-const B3D_FICHA = ['makerworld', 'printables'];
+const B3D_FICHA = ['makerworld', 'printables', 'snapmaker'];
 const B3D_TAM = () => { const gph = Math.max(1, +printProfile().gph || 20); return [['Chico', 20], ['Mediano', 80], ['Grande', 250]].map(([n, g]) => [n, g, Math.round(g / gph * 10) / 10]); }; // sitios sin datos: horas según los g/h de tu impresora
 /* ---- Adaptar los perfiles publicados a tu impresora (la U1) ----
    Cada perfil viene armado para la impresora del autor. Se detecta cuál es por el nombre y se estima cuánto tardaría en la U1
@@ -8776,6 +8777,7 @@ const B3D_ORIGEN = [ // [patrón, nombre, factor de tiempo en la U1, puntaje par
 ];
 const b3dEsU1 = () => Settings.printer === 'u1';
 function b3dOrigen(p, repo) {
+  if (repo === 'snapmaker') return { nombre: 'Snapmaker U1', f: 1, pts: 100, sinPurga: true }; // Snapmaker Space publica perfiles hechos para la U1
   const t = p.titulo || '', o = B3D_ORIGEN.find(x => x[0].test(t));
   if (o) return { nombre: o[1], f: o[2], pts: o[3], sinPurga: !!o[4] };
   return repo === 'printables' ? { nombre: 'Prusa', f: 0.85, pts: 30 } : { nombre: 'Bambu', f: 1, pts: 55 };
@@ -8793,7 +8795,7 @@ const b3dU1Id = () => (cotImpresoras().find(x => /\bu1\b|snapmaker/i.test((x.nom
 const b3dFichas = (() => { const o = store.get('b3dFichas') || {}, m = new Map(), lim = Date.now() - 7 * 864e5; for (const [k, v] of Object.entries(o)) if (v.t > lim) m.set(k, v); return m; })();
 const b3dPend = new Map(); let b3dCola = [], b3dActivas = 0;
 const b3dHoras = h => { const t = Math.round(h * 60); return t < 60 ? t + ' min' : Math.floor(t / 60) + ' h' + (t % 60 ? ' ' + (t % 60) + ' min' : ''); };
-const b3dIdFicha = m => /^\d+$/.test(m.id) ? m.id : m.repo === 'printables' ? (String(m.url).match(/model\/(\d+)/) || [])[1] || '' : m.repo === 'makerworld' ? (String(m.url).match(/models\/(\d+)/) || [])[1] || '' : '';
+const b3dIdFicha = m => /^\d+$/.test(m.id) ? m.id : /^(printables|snapmaker)$/.test(m.repo) ? (String(m.url).match(/model\/(\d+)/) || [])[1] || '' : m.repo === 'makerworld' ? (String(m.url).match(/models\/(\d+)/) || [])[1] || '' : '';
 function b3dCalc(g, h, cant = 1) {
   const q = cotCfg(), r = cotCalcLinea(cotLinea({ gramos: g, horas: Math.floor(h), mins: Math.round((h % 1) * 60), cant, medido: true, impresora: b3dEsU1() ? b3dU1Id() : '' }), q);
   return { ...r, margen: +q.margin || 0 };
