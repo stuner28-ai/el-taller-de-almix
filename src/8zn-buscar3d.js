@@ -276,20 +276,53 @@ function b3dDialogoListas(m) {
    MakerWorld y Printables publican gramos y tiempo de cada perfil: se piden a la función (no usa el cupo del índice web)
    y se guardan 7 días en el navegador. Los costos salen de «Mis costos» del cotizador (kg, luz, máquina, mano de obra, margen). */
 const B3D_FICHA = ['makerworld', 'printables'];
-const B3D_TAM = [['Chico', 20, 1.2], ['Mediano', 80, 4], ['Grande', 250, 12]]; // gramos y horas aproximados (sitios sin datos)
+const B3D_TAM = () => { const gph = Math.max(1, +printProfile().gph || 20); return [['Chico', 20], ['Mediano', 80], ['Grande', 250]].map(([n, g]) => [n, g, Math.round(g / gph * 10) / 10]); }; // sitios sin datos: horas según los g/h de tu impresora
+/* ---- Adaptar los perfiles publicados a tu impresora (la U1) ----
+   Cada perfil viene armado para la impresora del autor. Se detecta cuál es por el nombre y se estima cuánto tardaría en la U1
+   (CoreXY rápida, 4 cabezales: el multicolor casi no purga ni pierde tiempo en cambios, a diferencia del AMS). */
+const B3D_ORIGEN = [ // [patrón, nombre, factor de tiempo en la U1, puntaje para elegir perfil, multicolor sin purga]
+  [/\bu1\b|snapmaker/i, 'Snapmaker U1', 1, 100, true],
+  [/\bh2[ds]\b|\bx1\s*(c|e|carbon)?\b|\bp1[ps]\b|\bp2s\b/i, 'Bambu CoreXY', 1, 60],
+  [/\ba1\s*-?\s*mini\b/i, 'Bambu A1 mini', 1, 10],
+  [/\ba1\b/i, 'Bambu A1', 1, 50],
+  [/core\s*one|mk4s|\bxl\b/i, 'Prusa MK4S / Core One', 1, 45],
+  [/mk4/i, 'Prusa MK4', 0.85, 35],
+  [/\bmini\b/i, 'Prusa MINI', 0.6, 5],
+  [/mk3|ender|cr-?10|neptune|kobra|anycubic|artillery/i, 'Impresora de cama lenta', 0.6, 20],
+];
+const b3dEsU1 = () => Settings.printer === 'u1';
+function b3dOrigen(p, repo) {
+  const t = p.titulo || '', o = B3D_ORIGEN.find(x => x[0].test(t));
+  if (o) return { nombre: o[1], f: o[2], pts: o[3], sinPurga: !!o[4] };
+  return repo === 'printables' ? { nombre: 'Prusa', f: 0.85, pts: 30 } : { nombre: 'Bambu', f: 1, pts: 55 };
+}
+/* gramos y horas estimados en tu impresora; si no es la U1, se usan tal cual */
+function b3dAdaptar(p, repo) {
+  const o = b3dOrigen(p, repo); if (!b3dEsU1() || o.sinPurga) return { gramos: p.gramos, horas: p.horas, origen: o, cambio: false, notas: [] };
+  let g = p.gramos, h = p.horas * o.f; const notas = [];
+  if (o.f !== 1) notas.push(`la ${printer().name} es más rápida que una ${o.nombre} (≈ ${Math.round((1 - o.f) * 100)}% menos tiempo)`);
+  if (p.colores > 1) { g *= 0.8; h *= 0.8; notas.push(`${p.colores} colores: con los 4 cabezales casi no hay purga ni cambios de filamento (≈ 20% menos filamento y tiempo)`); }
+  g = Math.round(g); h = Math.round(h * 100) / 100;
+  return { gramos: g, horas: h, origen: o, cambio: g !== p.gramos || h !== p.horas, notas };
+}
+const b3dU1Id = () => (cotImpresoras().find(x => /\bu1\b|snapmaker/i.test((x.nombre || '') + ' ' + (x.modelo || ''))) || {}).id || '';
 const b3dFichas = (() => { const o = store.get('b3dFichas') || {}, m = new Map(), lim = Date.now() - 7 * 864e5; for (const [k, v] of Object.entries(o)) if (v.t > lim) m.set(k, v); return m; })();
 const b3dPend = new Map(); let b3dCola = [], b3dActivas = 0;
 const b3dHoras = h => { const t = Math.round(h * 60); return t < 60 ? t + ' min' : Math.floor(t / 60) + ' h' + (t % 60 ? ' ' + (t % 60) + ' min' : ''); };
 const b3dIdFicha = m => /^\d+$/.test(m.id) ? m.id : m.repo === 'printables' ? (String(m.url).match(/model\/(\d+)/) || [])[1] || '' : m.repo === 'makerworld' ? (String(m.url).match(/models\/(\d+)/) || [])[1] || '' : '';
 function b3dCalc(g, h, cant = 1) {
-  const q = cotCfg(), r = cotCalcLinea(cotLinea({ gramos: g, horas: Math.floor(h), mins: Math.round((h % 1) * 60), cant, medido: true }), q);
+  const q = cotCfg(), r = cotCalcLinea(cotLinea({ gramos: g, horas: Math.floor(h), mins: Math.round((h % 1) * 60), cant, medido: true, impresora: b3dEsU1() ? b3dU1Id() : '' }), q);
   return { ...r, margen: +q.margin || 0 };
 }
-const b3dPerfil = f => f && f.p && f.p.length ? (f.p.find(x => x.defecto) || f.p[0]) : null;
+function b3dPerfilIdx(f, repo) {
+  if (!f || !f.p || !f.p.length) return -1; let mejor = 0, pts = -1;
+  f.p.forEach((p, i) => { const s = b3dOrigen(p, repo).pts + (p.defecto ? 3 : 0); if (s > pts) { pts = s; mejor = i; } });
+  return mejor;
+}
 function b3dCostoHTML(m) {
   if (m.local) return '';
-  const k = b3dKey(m), f = b3dFichas.get(k), p = b3dPerfil(f);
-  if (p) { const r = b3dCalc(p.gramos, p.horas); return `<button class="b3cost" data-b3="costo" title="Ver el detalle del costo y elegir otro perfil"><span>💲 Costo <b>${money(r.costo)}</b> · venta <b>${money(r.unit)}</b></span><small>${p.gramos} g · ${b3dHoras(p.horas)}${f.p.length > 1 ? ` · ${f.p.length} perfiles` : ''}</small></button>`; }
+  const k = b3dKey(m), f = b3dFichas.get(k), i = b3dPerfilIdx(f, m.repo);
+  if (i >= 0) { const a = b3dAdaptar(f.p[i], m.repo), r = b3dCalc(a.gramos, a.horas); return `<button class="b3cost" data-b3="costo" title="Ver el detalle del costo y elegir otro perfil"><span>💲 Costo <b>${money(r.costo)}</b> · venta <b>${money(r.unit)}</b></span><small>${b3dEsU1() ? 'En tu U1 ≈ ' : ''}${a.gramos} g · ${b3dHoras(a.horas)}${f.p.length > 1 ? ` · ${f.p.length} perfiles` : ''}</small></button>`; }
   if (B3D_FICHA.includes(m.repo) && b3dIdFicha(m) && !f) return `<button class="b3cost q" data-b3="costo" data-auto="1"><span>💲 Calculando costo…</span></button>`;
   return `<button class="b3cost q" data-b3="costo"><span>💲 Calcular costo</span><small>${B3D_FICHA.includes(m.repo) ? 'sin perfil publicado' : 'con tus gramos y tiempo'}</small></button>`;
 }
@@ -318,35 +351,37 @@ function b3dCostos() {
 }
 function b3dDialogoCosto(m) {
   let d = $('#b3cdlg'); if (!d) { document.body.insertAdjacentHTML('beforeend', '<dialog id="b3cdlg" class="b3dlg b3cdlg"></dialog>'); d = $('#b3cdlg'); }
-  const rn = (B3D_REPOS[m.repo] || [m.repo])[0], st = { sel: 0, g: 0, h: 0, cant: 1, perfiles: [], cargando: false };
-  const usar = i => { const p = st.perfiles[i]; if (p) { st.sel = i; st.g = p.gramos; st.h = p.horas; } };
+  const rn = (B3D_REPOS[m.repo] || [m.repo])[0], st = { sel: 0, g: 0, h: 0, cant: 1, perfiles: [], cargando: false, ajustar: b3dEsU1(), a: null };
+  const usar = i => { const p = st.perfiles[i]; if (p) { st.sel = i; st.a = b3dAdaptar(p, m.repo); st.g = st.ajustar ? st.a.gramos : p.gramos; st.h = st.ajustar ? st.a.horas : p.horas; } };
   const pintar = () => {
     const r = st.g > 0 && st.h > 0 ? b3dCalc(st.g, st.h, st.cant) : null, fila = (a, b, c = '') => `<div class="res-row ${c}"><span>${a}</span><span>${b}</span></div>`;
     d.innerHTML = `<form method="dialog"><h3 style="margin:0 0 2px">💲 Costo de impresión</h3><p class="note" style="margin:0 0 10px">${esc(m.titulo)} · ${esc(rn)}</p>
       ${st.cargando ? '<p class="note"><span class="b3spin"></span> Buscando los perfiles publicados…</p>' : ''}
-      ${st.perfiles.length ? `<div class="b3perf"><b>Perfil publicado en ${esc(rn)}</b>${st.perfiles.map((p, i) => `<label class="chk"><input type="radio" name="b3pf" value="${i}"${i === st.sel ? ' checked' : ''}> <span>${esc(p.titulo)}<small>${p.gramos} g · ${b3dHoras(p.horas)}${p.colores > 1 ? ` · ${p.colores} colores` : ''}</small></span></label>`).join('')}</div>`
+      ${st.perfiles.length ? `<div class="b3perf"><b>Perfil publicado en ${esc(rn)}</b>${st.perfiles.map((p, i) => { const a = b3dAdaptar(p, m.repo); return `<label class="chk"><input type="radio" name="b3pf" value="${i}"${i === st.sel ? ' checked' : ''}> <span>${esc(p.titulo)}<small>${esc(a.origen.nombre)} · ${p.gramos} g · ${b3dHoras(p.horas)}${p.colores > 1 ? ` · ${p.colores} colores` : ''}${a.cambio ? ` → <b>U1 ≈ ${a.gramos} g · ${b3dHoras(a.horas)}</b>` : ''}</small></span></label>`; }).join('')}</div>
+        ${b3dEsU1() ? `<label class="chk b3aj"><input type="checkbox" id="b3caj"${st.ajustar ? ' checked' : ''}> Ajustar a mi U1${st.a && st.a.notas.length ? `<small>${st.a.notas.map(esc).join(' · ')}</small>` : `<small>${st.a && st.a.origen.sinPurga ? 'Este perfil ya es para la U1.' : 'Este perfil es para una impresora parecida: se usa casi igual.'}</small>`}</label>` : ''}`
         : st.cargando ? '' : `<p class="note" style="margin:0 0 8px">${B3D_FICHA.includes(m.repo) ? 'Este modelo no tiene perfiles con gramos y tiempo publicados.' : esc(rn) + ' no publica gramos ni tiempo.'} Poné los datos de tu laminador o elegí un tamaño aproximado:</p>
-          <div class="b3sug">${B3D_TAM.map(([n, g, h]) => `<button type="button" class="chip" data-b3tam="${g},${h}">${n} ≈ ${g} g · ${b3dHoras(h)}</button>`).join('')}</div>`}
+          <div class="b3sug">${B3D_TAM().map(([n, g, h]) => `<button type="button" class="chip" data-b3tam="${g},${h}">${n} ≈ ${g} g · ${b3dHoras(h)}</button>`).join('')}</div>`}
       <div class="b3cin"><label>Gramos<input type="number" id="b3cg" min="0" step="1" value="${st.g || ''}"></label><label>Horas<input type="number" id="b3ch" min="0" step="0.1" value="${st.h || ''}"></label><label>Cantidad<input type="number" id="b3cn" min="1" step="1" value="${st.cant}"></label></div>
       ${r ? `<div class="b3cres">${fila('Filamento (' + Math.round(r.g) + ' g)', money(r.mat))}${fila('Luz', money(r.elec))}${fila('Desgaste de la impresora', money(r.dep))}${fila('Fallos', money(r.fallos))}${fila('Mano de obra', money(r.labor))}${r.empaque ? fila('Empaque', money(r.empaque)) : ''}
         ${fila('<b>Costo por unidad</b>', '<b>' + money(r.costo) + '</b>', 'tot')}${fila(`Precio sugerido (margen ${r.margen}%)`, '<b>' + money(r.unit) + '</b>', 'ok')}${fila('Ganancia por unidad', money(r.unit - r.costo))}
         ${st.cant > 1 ? fila(`<b>Total × ${r.n}</b>`, `<b>${money(r.unit * r.n)}</b> <small>(costo ${money(r.costoTotal)})</small>`, 'tot') : ''}</div>` : '<p class="note">Completá gramos y horas para ver el costo.</p>'}
-      <p class="note" style="margin:8px 0 0">Calculado con <b>Mis costos</b> del cotizador. ${st.perfiles.length ? 'Los gramos y el tiempo son los del perfil publicado; con tu impresora pueden variar un poco.' : ''}</p>
+      <p class="note" style="margin:8px 0 0">Calculado con <b>Mis costos</b> del cotizador${b3dEsU1() ? ` y tu ${esc(printer().name)}${b3dU1Id() ? ' (precio de Administración → Impresoras)' : ''}` : ''}. ${st.perfiles.length ? (st.ajustar ? `Es una estimación: para el dato exacto, abrí el archivo en ${esc(printer().slicer || 'tu laminador')}.` : 'Gramos y tiempo tal como se publicaron, para la impresora del autor.') : `Para el dato exacto, laminalo en ${esc(printer().slicer || 'tu laminador')}.`}</p>
       <div class="b3cbtn"><a class="btn ghost sm" href="#/quote" id="b3cmis">⚙ Mis costos</a><span><button type="button" class="btn ghost sm" id="b3cadd"${r ? '' : ' disabled'}>➕ Agregar al presupuesto</button> <button class="btn acc sm">Listo</button></span></div></form>`;
     d.querySelectorAll('[name="b3pf"]').forEach(i => i.onchange = () => { usar(+i.value); pintar(); });
+    if ($('#b3caj')) $('#b3caj').onchange = e => { st.ajustar = e.target.checked; usar(st.sel); pintar(); };
     d.querySelectorAll('[data-b3tam]').forEach(b => b.onclick = () => { [st.g, st.h] = b.dataset.b3tam.split(',').map(Number); pintar(); });
     const num = (id, k, min) => { const el = $(id); el.onchange = () => { st[k] = Math.max(min, +el.value || 0); pintar(); const n = $(id); n.focus(); }; };
     num('#b3cg', 'g', 0); num('#b3ch', 'h', 0); num('#b3cn', 'cant', 1);
     $('#b3cmis').onclick = () => d.close();
     $('#b3cadd').onclick = () => {
-      COT.lineas.push(cotLinea({ nombre: m.titulo.slice(0, 80), cant: st.cant, gramos: Math.round(st.g), horas: Math.floor(st.h), mins: Math.round((st.h % 1) * 60), medido: true, notas: m.url }));
+      COT.lineas.push(cotLinea({ nombre: m.titulo.slice(0, 80), cant: st.cant, gramos: Math.round(st.g), horas: Math.floor(st.h), mins: Math.round((st.h % 1) * 60), medido: true, impresora: b3dEsU1() ? b3dU1Id() : '', notas: m.url }));
       cotGuardarBorrador(); d.close(); toast('➕ Agregado al presupuesto del cotizador'); location.hash = '#/quote';
     };
     d.querySelector('form').onsubmit = e => { e.preventDefault(); d.close(); };
   };
   const f = b3dFichas.get(b3dKey(m));
-  if (f && f.p.length) { st.perfiles = f.p; usar(Math.max(0, f.p.indexOf(b3dPerfil(f)))); }
-  else if (B3D_FICHA.includes(m.repo) && b3dIdFicha(m) && !f) { st.cargando = true; b3dFicha(m).then(v => { st.cargando = false; if (v && v.p.length) { st.perfiles = v.p; usar(Math.max(0, v.p.indexOf(b3dPerfil(v)))); } if (d.open) pintar(); }); }
+  if (f && f.p.length) { st.perfiles = f.p; usar(b3dPerfilIdx(f, m.repo)); }
+  else if (B3D_FICHA.includes(m.repo) && b3dIdFicha(m) && !f) { st.cargando = true; b3dFicha(m).then(v => { st.cargando = false; if (v && v.p.length) { st.perfiles = v.p; usar(b3dPerfilIdx(v, m.repo)); } if (d.open) pintar(); }); }
   pintar(); d.showModal();
 }
 
@@ -400,6 +435,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .b3cdlg{max-width:520px}.b3cdlg .b3perf{display:flex;flex-direction:column;gap:6px;max-height:210px;overflow:auto;margin:0 0 10px}.b3cdlg .b3perf label{display:flex;gap:8px;align-items:flex-start}.b3cdlg .b3perf small{display:block;color:var(--muted)}
 .b3cdlg .b3cin{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.b3cdlg .b3cin label{display:flex;flex-direction:column;font-size:12.5px;font-weight:700;color:var(--muted);gap:3px}.b3cdlg .b3cin input{width:100%}
 .b3cdlg .b3cres .res-row{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line);font-size:14px}.b3cdlg .b3cres .tot{border-bottom:1px solid var(--line)}.b3cdlg .b3cres .ok span:last-child{color:#1a8f5a}
+.b3cdlg .b3aj{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px;padding:8px 10px;border-radius:10px;background:#effaf3;font-weight:700}.b3cdlg .b3aj small{flex:1 1 100%;font-weight:400;color:var(--muted)}
 .b3cdlg .b3cbtn{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:12px}
 #buscar3d .b3carpetas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 #buscar3d .b3cp{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:8px 12px;font:inherit;font-weight:700;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
