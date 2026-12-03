@@ -263,7 +263,10 @@ function cotCostos() {
   const B = $('#cotBody'), q = cotCfg(), pp = printProfile(), cur = esc(Settings.currency);
   const F = (k, label, step = 1, suf = '') => `<div class="fld"><label class="l">${label}${suf ? ` <em>${suf}</em>` : ''}</label><input type="number" min="0" data-q="${k}" step="${step}" value="${q[k]}"></div>`;
   const PF = (k, label, step, suf) => `<div class="fld"><label class="l">${label} <em>${suf}</em></label><input type="number" min="0" data-pp="${k}" step="${step}" value="${pp[k]}"></div>`;
-  B.innerHTML = `${cotAvisoPesos(true)}<div class="box"><h3>Material, máquina y energía</h3><p class="sub">Si elegís un carrete o una impresora en el presupuesto, se usan su precio real (Administración). Si no, estos valores.</p>
+  B.innerHTML = `${cotAvisoPesos(true)}<div class="box cot-prom"><h3>📍 Promedios de referencia · diciembre 2026</h3><p class="sub">Precios promedio en Argentina, para Guernica (Buenos Aires). Cargalos y después ajustá lo que pagás vos.</p>
+      <div class="cot-promg">${PESOS_REF_INFO.map(([k, n, u, d]) => `<div><b>${n}</b><span>${money(PESOS_REF[k])}${u}</span><small>${d}${+q[k] === PESOS_REF[k] ? ' · <em>✓ cargado</em>' : ` · tenés ${money(q[k])}`}</small></div>`).join('')}</div>
+      <button class="btn acc sm" id="cotPromBtn">Cargar estos promedios</button></div>
+    <div class="box" style="margin-top:14px"><h3>Material, máquina y energía</h3><p class="sub">Si elegís un carrete o una impresora en el presupuesto, se usan su precio real (Administración). Si no, estos valores.</p>
       <div class="three">${F('kgPrice', 'Filamento genérico', 100, cur + '/kg')}${F('kwh', 'Electricidad', 1, cur + '/kWh')}${F('fill', 'Material efectivo al estimar archivos', 1, '% del volumen')}</div>
       <div class="three">${F('printer', 'Precio impresora genérica', 1000, cur)}${F('life', 'Vida útil', 100, 'horas')}${F('maint', 'Mantenimiento', 1, '% extra')}</div>
       <div class="three">${F('fail', 'Tasa de fallos', 1, '%')}${F('purgePct', 'Purga extra fija', 1, '% del filamento')}${F('hoursDay', 'Horas de impresión por día', 1, 'por impresora')}</div></div>
@@ -293,6 +296,13 @@ function cotAvisoPesos(conBotones) {
     ${conBotones ? `<div class="cot-usdb"><button class="btn acc sm" id="cotUsdConv">💱 Convertir con el valor del dólar</button><button class="btn ghost sm" id="cotUsdRef">Usar valores de referencia en pesos</button></div>` : '<br><a href="#/quote" data-cot-costos>Pasalos a pesos en Mis costos →</a>'}</div>`;
 }
 function cotAvisoPesosEventos(B) {
+  const prom = B.querySelector('#cotPromBtn'), cargarRef = () => { const cur = Object.assign({}, store.get('quote') || {}); for (const k of Object.keys(PESOS_REF)) cur[k] = PESOS_REF[k]; store.set('quote', cur); toast('📍 Promedios cargados en Mis costos'); renderQuote(); };
+  const txtRef = PESOS_REF_INFO.map(([k, n, u]) => `• ${n}: ${money(PESOS_REF[k])}${u}`).join('\n');
+  if (prom) prom.onclick = () => { if (confirm(`Se reemplazan estos valores de Mis costos:
+${txtRef}
+• Redondeo del total: ${money(PESOS_REF.roundTo)}
+
+Lo demás (margen, fallos, vida útil…) queda como está.`)) cargarRef(); };
   const conv = B.querySelector('#cotUsdConv'), ref = B.querySelector('#cotUsdRef'); if (!conv) return;
   const campos = ['kgPrice', 'kwh', 'printer', 'rate', 'designRate', 'pack', 'post'];
   conv.onclick = () => {
@@ -307,18 +317,18 @@ function cotAvisoPesosEventos(B) {
     store.set('insumos', ins.map(i => +i.costo > 0 && +i.costo < 100 ? { ...i, costo: Math.round(i.costo * tc) } : i));
     toast('💱 Costos pasados a pesos'); renderQuote();
   };
-  ref.onclick = () => {
-    if (!confirm('Se cargan valores de referencia en pesos (aproximados, dic. 2026):\n• Filamento $ 25.000/kg · Luz $ 180/kWh · Impresora $ 1.600.000\n• Tu tarifa $ 6.000/h · Diseño $ 8.000/h · Empaque $ 600\n\nDespués ajustalos con tus precios reales.')) return;
-    const cur = Object.assign({}, store.get('quote') || {}); for (const k of Object.keys(PESOS_REF)) cur[k] = PESOS_REF[k]; store.set('quote', cur);
-    toast('Valores de referencia en pesos cargados'); renderQuote();
-  };
+  ref.onclick = () => { if (confirm(`Se cargan los promedios de referencia en pesos (dic. 2026):
+${txtRef}
+
+Después ajustalos con tus precios reales.`)) cargarRef(); };
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-cot-costos]')) { cotTab = 'costos'; } }, true);
 
 /* --- estilos del cotizador --- */
 document.head.insertAdjacentHTML('beforeend', `<style>
 .cot-tabs{display:flex;gap:6px;flex-wrap:wrap;align-self:flex-end}
-.cot-usd{border-left:5px solid #f4a261;margin-bottom:14px}.cot-usdb{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.cot-usd{border-left:5px solid #f4a261;margin-bottom:14px}
+.cot-promg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:10px 0 12px}.cot-promg>div{display:flex;flex-direction:column;padding:8px 10px;border:1px solid var(--line);border-radius:10px}.cot-promg span{font-weight:800;font-size:16px}.cot-promg small{color:var(--muted);font-size:12px}.cot-promg em{color:#1a8f5a;font-style:normal;font-weight:700}.cot-usdb{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .qgrid.cot{grid-template-columns:minmax(0,1fr) 360px;align-items:start}
 .cot-res{position:sticky;top:76px}
 .cot-add{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}

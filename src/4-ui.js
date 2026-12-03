@@ -250,8 +250,19 @@ $('#setSave').addEventListener('click', () => {
 });
 
 /* ============================== COTIZADOR ============================== */
-// Valores de referencia en pesos argentinos (dic. 2026, aproximados): se usan solo si no cargaste los tuyos en «Mis costos».
-const PESOS_REF = { kgPrice: 25000, kwh: 180, printer: 1600000, rate: 6000, designRate: 8000, pack: 600, post: 0, roundTo: 100 };
+// Promedios de referencia en pesos argentinos (diciembre 2026). Se usan si no cargaste los tuyos en «Mis costos».
+//  kgPrice: PLA Grilon3 1 kg en tiendas (Joled, Austral 3D: $22.000–25.000) · kwh: Edesur residencial sin subsidio $185,64/kWh + impuestos (~27%)
+//  printer: Snapmaker U1 en 7 tiendas ($2.190.000–2.698.000) · rate: empleado de comercio cat. A ($1.396.165 / 240 h)
+//  designRate: diseño local junior/semi ($10.000–15.000/h) · pack: caja kraft con visor en packs de 50 ($206–338 c/u)
+const PESOS_REF = { kgPrice: 23000, kwh: 235, printer: 2400000, rate: 6000, designRate: 12000, pack: 300, post: 0, roundTo: 100 };
+const PESOS_REF_INFO = [
+  ['kgPrice', 'Filamento PLA Grilon3', '/kg', 'promedio en tiendas: $ 22.000 a $ 25.000 el kilo'],
+  ['kwh', 'Electricidad (Edesur, Guernica)', '/kWh', 'tarifa residencial sin subsidio $ 185,64 + impuestos'],
+  ['printer', 'Snapmaker U1', '', 'promedio de 7 tiendas: $ 2.190.000 a $ 2.698.000'],
+  ['rate', 'Tu tarifa', '/hora', 'hora de empleado de comercio (cat. A, dic. 2026)'],
+  ['designRate', 'Diseño a medida', '/hora', 'diseño independiente junior a semi senior'],
+  ['pack', 'Empaque', ' por pieza', 'caja kraft con visor comprada por 50'],
+];
 function quoteDefaults() { return { name: 'Pedido', grams: 50, hours: 3, mins: 0, qty: 1, kgPrice: PESOS_REF.kgPrice, watts: 150, kwh: PESOS_REF.kwh, printer: PESOS_REF.printer, life: 5000, maint: 5, fail: 10, labor: 15, rate: PESOS_REF.rate, post: 0, pack: PESOS_REF.pack, margin: 60, tax: 0, fill: 45, gph: 18 }; }
 function renderQuote() {
   const q = Object.assign(quoteDefaults(), store.get('quote') || {}), cur = Settings.currency;
