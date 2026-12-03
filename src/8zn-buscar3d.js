@@ -186,7 +186,7 @@ async function b3dBuscar(q) {
       webOk++; b3dSumar(d.resultados); B3D.estado.push([B3D_REPOS[r][0] + ' (índice web)', true, d.resultados.length + ' resultados']);
     } catch (e) {
       if (!vivo()) return; webFallas++; B3D.estado.push([B3D_REPOS[r][0] + ' (índice web)', false, e.message]);
-      if (webFallas >= 2 && !webOk) { B3D.estado.push([/429|verificaci/i.test(e.message) ? 'Índice web saturado: probá en un rato' : 'Índice web sin respuesta', false, e.message]); break; }
+      if (webFallas >= 2 && !webOk) { B3D.estado.push([/límite del mes/i.test(e.message) ? 'Índice web: se usó el cupo del mes (vuelve el 1.º)' : /429|verificaci/i.test(e.message) ? 'Índice web saturado: probá en un rato' : 'Índice web sin respuesta', false, e.message]); break; }
     }
     b3dPintar();
   }
