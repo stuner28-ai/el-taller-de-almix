@@ -10850,29 +10850,32 @@ function asiCotizar(L) {
 
 /* ---------- Snapmaker Orca en esta PC (ayudante local, gratis, sin internet) ---------- */
 const ORCA_URL = 'http://127.0.0.1:8739';
-const ORCA = { ok: null, t: 0, ocupado: false, ult: store.get('orcaUlt') || null, err: '' };
+const ORCA = { ok: null, t: 0, ocupado: false, ult: store.get('orcaUlt') || null, err: '', perm: '' };
+const ORCA_OPC = { targetAddressSpace: 'loopback' }; // Chrome: pedido a esta misma PC
 const orcaCfg = () => Object.assign({ material: 'PLA', capa: '0.20' }, store.get('orcaCfg') || {});
 const orcaMinTxt = m => m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
 async function orcaListo(forzar) {
   if (!forzar && ORCA.ok !== null && Date.now() - ORCA.t < 60000) return ORCA.ok;
-  try { const d = await (await fetch(ORCA_URL + '/estado', { signal: AbortSignal.timeout(1500) })).json(); ORCA.ok = !!(d.ok && d.orca && d.perfiles); } catch { ORCA.ok = false; }
+  try { const d = await (await fetch(ORCA_URL + '/estado', { ...ORCA_OPC, signal: AbortSignal.timeout(1500) })).json(); ORCA.ok = !!(d.ok && d.orca && d.perfiles); } catch { ORCA.ok = false; }
+  if (!ORCA.ok) { ORCA.perm = ''; for (const n of ['local-network-access', 'loopback-network']) { try { ORCA.perm = (await navigator.permissions.query({ name: n })).state; break; } catch { } } }
   ORCA.t = Date.now(); return ORCA.ok;
 }
 async function orcaLaminar(f, o = {}) {
   const c = Object.assign(orcaCfg(), o), p = new URLSearchParams({ nombre: f.name, material: c.material, capa: c.capa });
-  const r = await fetch(`${ORCA_URL}/laminar?${p}`, { method: 'POST', body: f, headers: { 'Content-Type': 'application/octet-stream' } });
+  const r = await fetch(`${ORCA_URL}/laminar?${p}`, { ...ORCA_OPC, method: 'POST', body: f, headers: { 'Content-Type': 'application/octet-stream' } });
   const d = await r.json(); if (!d.ok) throw new Error(d.error || 'Orca no pudo laminar');
   d.gramos = Math.max(1, Math.round(d.gramos)); d.nombre = f.name.replace(/\.(stl|3mf|obj|step|stp)$/i, ''); d.fecha = asiHoy();
   ORCA.ult = d; store.set('orcaUlt', d); return d;
 }
 async function orcaAbrir(id) {
-  try { const d = await (await fetch(`${ORCA_URL}/abrir?id=${encodeURIComponent(id)}`, { method: 'POST' })).json(); toast(d.ok ? 'Abriendo en Snapmaker Orca…' : d.error, !d.ok); }
+  try { const d = await (await fetch(`${ORCA_URL}/abrir?id=${encodeURIComponent(id)}`, { ...ORCA_OPC, method: 'POST' })).json(); toast(d.ok ? 'Abriendo en Snapmaker Orca…' : d.error, !d.ok); }
   catch { toast('No encontré el ayudante de Orca en esta PC', true); }
 }
 function orcaHTML() {
   const c = orcaCfg(), u = ORCA.ult;
   const est = ORCA.ok === null ? '<small class="orca-st">Buscando…</small>' : ORCA.ok ? '<small class="orca-st on">● Conectado</small>' : '<small class="orca-st">○ Apagado</small>';
   return `<div class="asi-bar" style="justify-content:space-between"><b>🧩 Snapmaker Orca</b>${est}</div>
+    ${ORCA.ok === false && ORCA.perm === 'denied' ? `<p class="note" style="margin:6px 0">Si el ayudante ya está abierto, Chrome está bloqueando el acceso a esta PC: tocá el ícono a la izquierda de la dirección → <b>Configuración del sitio</b> → <b>Acceso a la red local</b> (o «Dispositivos de la red local») → <b>Permitir</b>, y recargá.</p>` : ''}
     ${ORCA.ok === false ? `<p class="note" style="margin:6px 0">Para laminar con Orca, en esta PC abrí <b>«Iniciar ayudante Orca»</b> (está en la carpeta del taller, <code>_privado\\orca</code>) y tocá «Buscar de nuevo». Solo funciona en la PC donde está Orca.</p>
       <button type="button" class="btn ghost sm" data-orcare>Buscar de nuevo</button>` : ORCA.ok ? `<p class="note" style="margin:6px 0 8px">Mandale un STL o 3MF: lo lamina con los perfiles de la U1 sin abrir la ventana y te dice los gramos y el tiempo exactos.</p>
       <div class="asi-bar"><select data-orcak="material" title="Material">${['PLA', 'PLA High Speed', 'PETG', 'PETG HF', 'ABS', 'ASA', 'TPU', 'PCTG'].map(m => `<option${m === c.material ? ' selected' : ''}>${m}</option>`).join('')}</select>
