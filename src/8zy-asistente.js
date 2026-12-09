@@ -87,7 +87,7 @@ function renderAsistente() {
   S.innerHTML = `<div class="hero"><div><h1>🎙 Asistente del taller</h1><p>Compartí la ventana del laminador, hablale o escribile, y te contesta en voz alta mirando lo que tenés en pantalla.</p></div></div>
     ${sinClave ? `<div class="box asi-conf"><b>Falta conectar Gemini (una sola vez)</b><ol>
       <li>Entrá a <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey ↗</a> con tu cuenta de Google y tocá <b>Create API key</b>.</li>
-      <li>Si querés que Google no use tus capturas para entrenar, activá la facturación en ese proyecto (plan pago de la API: se cobra por uso y es muy barato con el modelo «Flash»). Tu suscripción de la app Gemini no cuenta para esto.</li>
+      <li><b>No actives la facturación</b>: así es gratis y Google no te puede cobrar nunca. El plan gratis tiene un límite de consultas por día, que alcanza para el taller.</li>
       <li>En Supabase → tu proyecto → Edge Functions → <b>Secrets</b>, agregá <code>GEMINI_API_KEY</code> con esa clave. No la pases por el chat.</li>
       <li>Volvé acá y tocá «Probar de nuevo».</li></ol><button type="button" class="btn acc sm" data-asire>Probar de nuevo</button></div>` : ''}
     <div class="asi-grid">
@@ -104,7 +104,7 @@ function renderAsistente() {
         <div class="asi-pie"><label class="chk"><input type="checkbox" id="asiVoz"${ASI.voz ? ' checked' : ''}> Contestar en voz alta</label>${ASI.chat.length ? '<button type="button" class="btn ghost sm" data-asinew>Nueva charla</button>' : ''}</div>
       </div>
     </div>
-    <p class="note">Las capturas van a Google (Gemini) solo cuando preguntás, y no se guardan en el taller. Los consejos son un punto de partida: revisá la vista previa del laminado antes de imprimir.</p>`;
+    <p class="note">Las capturas van a Google (Gemini, plan gratis) solo cuando preguntás, y no se guardan en el taller. En el plan gratis Google puede usarlas para mejorar su servicio: no compartas ventanas con datos privados de clientes. Los consejos son un punto de partida: revisá la vista previa del laminado antes de imprimir.</p>`;
   if (ASI.stream) { const v = $('#asiVid'); v.srcObject = ASI.stream; }
   asiPintarChat();
   $('#asiProg').onchange = ev => { ASI.programa = ev.target.value; store.set('asiProg', ASI.programa); };
