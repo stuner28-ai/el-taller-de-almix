@@ -356,7 +356,7 @@ async function orcaListo(forzar) {
   ORCA.t = Date.now(); return ORCA.ok;
 }
 function orcaParams(c) { const p = new URLSearchParams({ material: c.material, capa: c.capa }); for (const k of ['relleno', 'soportes', 'brim', 'orientar', 'paredes', 'patron', 'planchado', 'proc_propio', 'fil_propio']) if (c[k] !== '' && c[k] != null) p.set(k, c[k]); return p; }
-function orcaGuardar(d) { ORCA.ult = d; store.set('orcaUlt', d); store.set('orcaHist', [d, ...orcaHist().filter(x => x.id !== d.id)].slice(0, 8)); }
+function orcaGuardar(d) { ORCA.ult = d; store.set('orcaUlt', d); const { vistas, ...liv } = d; store.set('orcaHist', [liv, ...orcaHist().filter(x => x.id !== d.id)].slice(0, 8)); }
 function orcaPreparar(d, nombre, c, guardar = true) {
   if (!d.ok) throw new Error(d.error || 'Orca no pudo laminar');
   d.gramos = Math.max(1, Math.round(d.gramos)); d.nombre = nombre; d.fecha = asiHoy(); d.cfg = c;
@@ -373,26 +373,71 @@ async function orcaLaminar(f, o = {}) {
 async function orcaRelaminar(u, o = {}, copias = 1, guardar = false) { // otro material o varias copias, sin volver a mandar el archivo
   const c = Object.assign(orcaCfg(), u.cfg || {}, o), p = orcaParams(c); p.set('id', u.id); p.set('copias', copias);
   const d = orcaPreparar(await (await fetch(`${ORCA_URL}/relaminar?${p}`, { ...ORCA_OPC, method: 'POST' })).json(), u.nombre, c, guardar);
-  if (u.thumb) d.thumb = u.thumb; return d;
+  if (u.thumb) Object.assign(d, { thumb: u.thumb, vistas: u.vistas, mapa: u.mapa }); return d;
 }
 function orcaPrecio(u, n = 1) { // precio sugerido por unidad con Mis costos, igual que el Cotizador
   try { const q = cotCfg(), r = cotCalcLinea(cotLinea({ gramos: u.gramos, horas: Math.floor(u.minutos / 60), mins: u.minutos % 60, cambios: u.cambios || 0, medido: true, cant: n, total: n > 1 }), q), red = +q.roundTo || 0; return red > 0 ? Math.ceil(r.calculado / red) * red : Math.round(r.calculado); } catch { return 0; }
 }
-async function orcaMiniatura(d) { // vista previa: el modelo dibujado en 3D, guardado como foto chiquita
+// colores por cara: rojo = voladizo de más de 45° sin apoyo (necesita soporte), azul = apoya en la cama, naranja = el resto
+function orcaColorear(geo) {
+  const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position.array, n = p.length / 9, col = new Float32Array(p.length);
+  g.computeBoundingBox(); const z0 = g.boundingBox.min.z, tol = Math.max(0.2, (g.boundingBox.max.z - z0) * 0.002);
+  let vol = 0, cama = 0, tot = 0;
+  for (let i = 0; i < n; i++) {
+    const o = i * 9, ax = p[o + 3] - p[o], ay = p[o + 4] - p[o + 1], az = p[o + 5] - p[o + 2], bx = p[o + 6] - p[o], by = p[o + 7] - p[o + 1], bz = p[o + 8] - p[o + 2];
+    const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, L = Math.hypot(nx, ny, nz) || 1, a = L / 2, cz = nz / L;
+    const zmin = Math.min(p[o + 2], p[o + 5], p[o + 8]), zmax = Math.max(p[o + 2], p[o + 5], p[o + 8]);
+    let c = [1, 0.48, 0.27];
+    if (cz < -0.9 && zmax - z0 < tol) { c = [0.25, 0.5, 0.95]; cama += a; }
+    else if (cz < -0.7071 && zmin - z0 > tol) { c = [0.88, 0.1, 0.14]; vol += a; }
+    tot += a; for (let k = 0; k < 3; k++) col.set(c, o + k * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); g.computeBoundingSphere();
+  return { g, voladizo: Math.round(vol / (tot || 1) * 1000) / 10, cama: Math.round(cama) };
+}
+function orcaEscena(g, w, h) {
+  const ren = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); ren.setSize(w, h); ren.setClearColor(0xf4f5f8);
+  const sc = new THREE.Scene(), mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.05, side: THREE.DoubleSide }));
+  sc.add(mesh, new THREE.HemisphereLight(0xffffff, 0x556070, 1.1)); const luz = new THREE.DirectionalLight(0xffffff, 1.3); luz.position.set(1, -1.5, 2); sc.add(luz); const luz2 = new THREE.DirectionalLight(0xffffff, 0.9); luz2.position.set(-1, 1, -2); sc.add(luz2);
+  const bb = g.boundingBox, bs = g.boundingSphere, lado = Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y) * 1.4 + 4;
+  const cama = new THREE.Mesh(new THREE.PlaneGeometry(lado, lado), new THREE.MeshBasicMaterial({ color: 0xd6dae3, transparent: true, opacity: 0.6 }));
+  cama.position.set(bs.center.x, bs.center.y, bb.min.z - 0.05); sc.add(cama);
+  const cam = new THREE.PerspectiveCamera(30, w / h, bs.radius / 50, bs.radius * 20); cam.up.set(0, 0, 1);
+  const mirar = (v, up = [0, 0, 1]) => { cam.up.set(...up); cam.position.copy(bs.center).add(new THREE.Vector3(...v).normalize().multiplyScalar(bs.radius / Math.sin(15 * Math.PI / 180) * 1.05)); cam.lookAt(bs.center); };
+  const fin = () => { mesh.material.dispose(); cama.geometry.dispose(); cama.material.dispose(); ren.dispose(); ren.forceContextLoss?.(); };
+  return { ren, sc, cam, mirar, fin };
+}
+const ORCA_VISTAS = [['perspectiva', [1, -1.25, 0.9]], ['frente', [0, -1, 0.12]], ['costado', [1, 0, 0.12]], ['desde abajo', [0.0001, -0.35, -1]]];
+async function orcaMalla(id) { // el STL del trabajo (queda en memoria el último)
+  if (ORCA.malla?.id === id) return ORCA.malla.buf;
+  const r = await fetch(`${ORCA_URL}/malla?id=${encodeURIComponent(id)}`, ORCA_OPC); if (!r.ok) return null;
+  const buf = await r.arrayBuffer(); if (buf.byteLength > 150e6) return null; ORCA.malla = { id, buf }; return buf;
+}
+async function orcaMiniatura(d) { // vista previa con mapa de voladizos + 4 vistas para que el experto «vea» la pieza
   try {
-    const r = await fetch(`${ORCA_URL}/malla?id=${encodeURIComponent(d.id)}`, ORCA_OPC); if (!r.ok) return;
-    const buf = await r.arrayBuffer(); if (buf.byteLength > 150e6) return;
-    const geo = parseSTL(buf); if (!geo.attributes.normal) geo.computeVertexNormals(); geo.computeBoundingBox(); geo.computeBoundingSphere();
-    const ren = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); ren.setSize(240, 240); ren.setClearColor(0xf4f5f8);
-    const sc = new THREE.Scene(), mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xff7a45, roughness: 0.6, metalness: 0.05 }));
-    sc.add(mesh, new THREE.HemisphereLight(0xffffff, 0x556070, 1.1)); const luz = new THREE.DirectionalLight(0xffffff, 1.3); luz.position.set(1, -1.5, 2); sc.add(luz);
-    const bs = geo.boundingSphere, cam = new THREE.PerspectiveCamera(30, 1, bs.radius / 50, bs.radius * 20); cam.up.set(0, 0, 1);
-    const dist = bs.radius / Math.sin(15 * Math.PI / 180) * 1.05; cam.position.copy(bs.center).add(new THREE.Vector3(1, -1.25, 0.9).normalize().multiplyScalar(dist)); cam.lookAt(bs.center);
-    ren.render(sc, cam); d.thumb = ren.domElement.toDataURL('image/jpeg', 0.78);
-    geo.dispose(); mesh.material.dispose(); ren.dispose(); ren.forceContextLoss?.();
-    if (ORCA.ult && ORCA.ult.id === d.id) { ORCA.ult.thumb = d.thumb; store.set('orcaUlt', ORCA.ult); }
-    store.set('orcaHist', orcaHist().map(x => x.id === d.id ? { ...x, thumb: d.thumb } : x));
+    const buf = await orcaMalla(d.id); if (!buf) return;
+    const geo = parseSTL(buf), { g, voladizo, cama } = orcaColorear(geo), E = orcaEscena(g, 256, 256);
+    E.mirar(ORCA_VISTAS[0][1]); E.ren.render(E.sc, E.cam); d.thumb = E.ren.domElement.toDataURL('image/jpeg', 0.8);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 512; const cx = cv.getContext('2d'); cx.font = 'bold 15px sans-serif';
+    ORCA_VISTAS.forEach(([t, v], i) => { E.mirar(v); E.ren.render(E.sc, E.cam); const x = (i % 2) * 256, y = (i >> 1) * 256; cx.drawImage(E.ren.domElement, x, y); cx.fillStyle = '#333'; cx.fillText(t, x + 8, y + 20); });
+    cx.strokeStyle = '#999'; cx.beginPath(); cx.moveTo(256, 0); cx.lineTo(256, 512); cx.moveTo(0, 256); cx.lineTo(512, 256); cx.stroke();
+    d.vistas = cv.toDataURL('image/jpeg', 0.8); d.mapa = { voladizo, cama };
+    E.fin(); geo.dispose(); if (g !== geo) g.dispose();
+    if (ORCA.ult && ORCA.ult.id === d.id) { Object.assign(ORCA.ult, { thumb: d.thumb, vistas: d.vistas, mapa: d.mapa }); store.set('orcaUlt', ORCA.ult); }
+    store.set('orcaHist', orcaHist().map(x => x.id === d.id ? { ...x, thumb: d.thumb, mapa: d.mapa } : x));
   } catch { }
+}
+async function orcaVisor(u) { // ver la pieza en 3D, girándola con el dedo o el mouse
+  const buf = await orcaMalla(u.id); if (!buf) return toast('No pude traer el modelo del ayudante de Orca', true);
+  const geo = parseSTL(buf), { g, voladizo } = orcaColorear(geo), w = Math.min(520, innerWidth - 40), E = orcaEscena(g, w, w);
+  const dl = document.createElement('dialog'); dl.className = 'orca-visor';
+  dl.innerHTML = `<b>${esc(u.nombre)}</b><div class="orca-ley"><span style="background:#e01a24"></span>voladizo (necesita soporte) · ${voladizo}% <span style="background:#4080f2"></span>apoya en la cama <span style="background:#ff7a45"></span>resto</div>
+    ${u.cfg?.orientar === '1' ? '<p class="note" style="margin:4px 0">Se ve como viene en el archivo; Orca la va a girar al laminar.</p>' : ''}<div data-v3d></div><div class="asi-bar" style="justify-content:space-between"><small class="note">Arrastrá para girar, rueda o pellizco para acercar</small><button type="button" class="btn sm" data-cerrar>Cerrar</button></div>`;
+  document.body.appendChild(dl); dl.querySelector('[data-v3d]').appendChild(E.ren.domElement); E.mirar(ORCA_VISTAS[0][1]);
+  const ctl = new OrbitControls(E.cam, E.ren.domElement); ctl.target.copy(g.boundingSphere.center); ctl.enableDamping = true; ctl.update();
+  let vivo = true; const loop = () => { if (!vivo) return; ctl.update(); E.ren.render(E.sc, E.cam); requestAnimationFrame(loop); }; loop();
+  const cerrar = () => { if (!vivo) return; vivo = false; ctl.dispose(); E.fin(); geo.dispose(); if (g !== geo) g.dispose(); dl.remove(); };
+  dl.querySelector('[data-cerrar]').onclick = () => { dl.close(); cerrar(); }; dl.addEventListener('close', cerrar); dl.showModal();
 }
 async function orcaAbrir(id) {
   try { const d = await (await fetch(`${ORCA_URL}/abrir?id=${encodeURIComponent(id)}`, { ...ORCA_OPC, method: 'POST' })).json(); toast(d.ok ? 'Abriendo en Snapmaker Orca…' : d.error, !d.ok); }
@@ -429,7 +474,7 @@ function orcaHTML() {
         ${P.filamento.length ? sel('fil_propio', [['', 'filamento genérico'], ...P.filamento.map(n => [n, '⭐ ' + n])]) : ''}</div>
       <div class="asi-bar"><label class="btn acc sm" style="cursor:pointer">${ORCA.ocupado ? '⏳ ' + esc(ORCA.ocupado) : '📐 Laminar archivo'}<input type="file" accept=".stl,.3mf,.obj,.step,.stp" data-orcaf hidden${busy}></label></div>` : ''}
     ${ORCA.err ? `<p class="note" style="color:#e63946;margin:6px 0 0">${esc(ORCA.err)}</p>` : ''}
-    ${u ? `<div class="orca-res">${u.thumb ? `<img class="orca-th" src="${u.thumb}" alt="">` : ''}<span class="orca-nom"><b>${esc(u.nombre)}</b><small>${esc(u.perfil || '')} · ${esc(u.fecha || '')}${u.colores > 1 ? ` · ${u.colores} colores` : ''}</small></span><span class="orca-num">${u.gramos} g · ${orcaMinTxt(u.minutos)}${pv ? `<small>precio sugerido ${money(pv)}</small>` : ''}</span>
+    ${u ? `<div class="orca-res">${u.thumb ? `<img class="orca-th" src="${u.thumb}" alt="Ver en 3D" title="Ver en 3D con mapa de voladizos" data-orcav3d>` : ''}<span class="orca-nom"><b>${esc(u.nombre)}</b><small>${esc(u.perfil || '')} · ${esc(u.fecha || '')}${u.colores > 1 ? ` · ${u.colores} colores` : ''}</small></span><span class="orca-num">${u.gramos} g · ${orcaMinTxt(u.minutos)}${pv ? `<small>precio sugerido ${money(pv)}</small>` : ''}</span>
       ${(() => { const rv = orcaRiesgos(u); return rv.length ? `<div class="orca-rev"><b>🔎 Revisión rápida</b>${rv.map(([i, t]) => `<p>${i} ${esc(t)}</p>`).join('')}</div>` : '<p class="note" style="margin:0;width:100%">🔎 Revisión rápida: no veo riesgos en los números.</p>'; })()}
       ${u.aviso ? `<p class="note" style="margin:0;width:100%">⚠ ${esc(u.aviso)}${u.cambios ? ` Para el precio sumé ${u.cambios} cambios de color estimados.` : ''}</p>` : ''}
       <div class="asi-bar"><button type="button" class="btn acc sm" data-orcaexp${busy}>🎓 Consultar al experto</button><button type="button" class="btn ghost sm" data-orcacot>💲 Al Cotizador</button>${ORCA.ok ? `<button type="button" class="btn ghost sm" data-orcaplaca${busy}>🧱 Varias unidades</button><button type="button" class="btn ghost sm" data-orcavar${busy}>🎯 Variantes por uso</button><button type="button" class="btn ghost sm" data-orcacmp${busy}>⚖ Comparar materiales</button><button type="button" class="btn ghost sm" data-orcagc>⬇ G-code</button><button type="button" class="btn ghost sm" data-orcaab="${esc(u.id)}">↗ Abrir en Orca</button>` : ''}</div>
@@ -505,14 +550,14 @@ function orcaDatosExperto(u) {
   const ex = orcaExperiencia(); if (ex) L.push('Cómo salieron impresiones anteriores en este taller (aprendé de esto): ' + ex + '.');
   return L.join('\n');
 }
-async function orcaExperto(u, pregunta = '') {
-  const uso = (ORCA_USOS[orcaCfg().uso] || [])[1] || '', datos = orcaDatosExperto(u), clave = orcaHash(datos.replace(/«[^»]*»: (salió|Revisión)[^;]*/g, '') + '|' + uso + '|' + pregunta);
+async function orcaExperto(u, pregunta = '', foto = '') {
+  const uso = (ORCA_USOS[orcaCfg().uso] || [])[1] || '', datos = orcaDatosExperto(u) + (u.vistas ? '\nLa imagen del modelo son 4 vistas tal como viene en el archivo (perspectiva, frente, costado y desde abajo): en ROJO las caras en voladizo de más de 45° sin apoyo (necesitan soporte o reorientar), en AZUL lo que apoya en la cama y en naranja el resto. El mapa no tiene en cuenta si Orca la gira.' : '') + (u.mapa ? `\nMapa de voladizos calculado: ${u.mapa.voladizo}% de la superficie en rojo, ${u.mapa.cama} mm² apoyados en la cama.` : ''), clave = orcaHash(datos.replace(/«[^»]*»: (salió|Revisión)[^;]*/g, '') + '|' + uso + '|' + pregunta);
   const cache = store.get('orcaExpCache') || {}, hit = cache[clave];
-  if (hit && Date.now() - hit.t < 7 * 864e5) return { ...hit.r, guardada: true };
-  const r = await fetch(ASI_URL + '?modo=experto', { method: 'POST', headers: { apikey: SYNC_DEFAULT.key, 'content-type': 'application/json' }, body: JSON.stringify({ datos, imagen: u.thumb || '', uso, pregunta, personaje: ASI.pers }) });
+  if (!foto && hit && Date.now() - hit.t < 7 * 864e5) return { ...hit.r, guardada: true };
+  const r = await fetch(ASI_URL + '?modo=experto', { method: 'POST', headers: { apikey: SYNC_DEFAULT.key, 'content-type': 'application/json' }, body: JSON.stringify({ datos, imagen: u.vistas || u.thumb || '', foto, uso, pregunta, personaje: ASI.pers }) });
   const d = await r.json().catch(() => ({ ok: false, error: 'Respuesta inválida (' + r.status + ')' }));
   if (!d.ok) throw new Error(d.error || 'El experto no respondió'); if (ASI.estado) ASI.estado.usadas = d.usadas;
-  cache[clave] = { t: Date.now(), r: d }; store.set('orcaExpCache', Object.fromEntries(Object.entries(cache).sort((a, b) => b[1].t - a[1].t).slice(0, 25))); return d;
+  if (!foto) cache[clave] = { t: Date.now(), r: d }; store.set('orcaExpCache', Object.fromEntries(Object.entries(cache).sort((a, b) => b[1].t - a[1].t).slice(0, 25))); return d;
 }
 const orcaExpCfg = a => ({ capa: a.capa, relleno: String(a.relleno), paredes: String(a.paredes), patron: a.patron, planchado: a.planchado === 'si' ? '1' : '0', soportes: a.soportes === 'si' ? '1' : '0', brim: a.brim === 'si' ? '1' : '0', material: a.material, orientar: a.orientar === 'si' ? '1' : '', proc_propio: '', fil_propio: '' });
 function orcaExpHTML(e, u) {
@@ -573,11 +618,15 @@ async function orcaClick(ev) {
         asiHablar(`Listo. La más económica es ${ba.t.replace(/^\S+ /, '')} con ${ba.d.gramos} gramos, y la más rápida ${rp.t.replace(/^\S+ /, '')} con ${orcaMinTxt(rp.d.minutos)}.`); } });
   }
   const vu = g('[data-orcavaru]'); if (vu && ORCA.vars) { const f = ORCA.vars.filas[+vu.dataset.orcavaru]; if (f?.d) { orcaGuardar(f.d); store.set('orcaCfg', Object.assign(orcaCfg(), f.o)); ORCA.vars = null; orcaPintar(); toast(`Ahora uso la variante ${f.t}`); } return; }
+  if (g('[data-orcav3d]') && u) return orcaVisor(u);
   const sb = g('[data-orcasal]'); if (sb && u) {
     ev.preventDefault(); const v = sb.dataset.orcasal;
     if (v === 'x') { delete u.salio; orcaGuardarSalio(u, null); return orcaPintar(); }
-    let nota = ''; if (v === '0') { const r = await formDialog('¿Qué falló?', [{ k: 'nota', label: 'Contale al experto qué pasó (se despegó, hilos, capas corridas, quedó débil…)', t: 'area', v: '' }]); if (!r) return; nota = String(r.nota || '').trim().slice(0, 200); }
+    let nota = '', foto = ''; if (v === '0') { const r = await formDialog('¿Qué falló?', [{ k: 'nota', label: 'Contale al experto qué pasó (se despegó, hilos, capas corridas, quedó débil…)', t: 'area', v: '' }, { k: 'foto', label: 'Foto de la pieza (opcional): el experto la mira y te dice qué falló y qué cambiar', t: 'img', v: '' }]); if (!r) return; nota = String(r.nota || '').trim().slice(0, 200); foto = r.foto || ''; }
     orcaGuardarSalio(u, { ok: v === '1', nota }); orcaPintar(); toast(v === '1' ? 'Anotado: salió bien 👍' : 'Anotado: el experto lo va a tener en cuenta');
+    if (foto) return orcaTarea('El experto está mirando la foto…', async () => { const r = await orcaExperto(u, `La pieza salió con fallas${nota ? ': ' + nota : ''}. Te mando una FOTO de cómo salió: decí qué falla ves, la causa más probable y qué cambiar para la próxima.`, foto); ORCA.exp = { base: u.id, r };
+      if (r.texto) { const n = orcaNotas(), k = n.findIndex(x => x.id === u.id); if (k >= 0) { n[k].nota = (n[k].nota ? n[k].nota + '. ' : '') + 'Diagnóstico de la foto: ' + r.texto.slice(0, 220); store.set('orcaNotas', n); } }
+      ASI.chat.push({ rol: 'asistente', texto: r.texto }); asiHablar(r.texto); });
     if (v === '0' && nota) asiHablar('Anotado. La próxima vez que consultes al experto lo va a tener en cuenta.'); return;
   }
   const cu = g('[data-orcacmpu]'); if (cu && ORCA.comp) { const f = ORCA.comp.filas[+cu.dataset.orcacmpu]; if (f?.d) { orcaGuardar(f.d); ORCA.comp = null; orcaPintar(); toast(`Ahora uso el laminado en ${f.material}`); } }
@@ -930,7 +979,7 @@ body.asi-pipbody .asi-panel{display:flex;flex-direction:column;min-height:calc(1
 .orca-st{color:var(--muted);font-size:12px}.orca-st.on{color:#2a9d8f;font-weight:600}
 .orca-res{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:13.5px}.orca-res small{display:block;color:var(--muted);font-size:11.5px}.orca-num{font-weight:700;font-size:15px;text-align:right}.orca-num small{display:block;font-weight:600;color:#2a9d8f;font-size:12.5px}.orca-opc select{flex:1 1 130px}
 .orca-th{width:64px;height:64px;border-radius:10px;object-fit:cover;flex:none}.orca-nom{flex:1;min-width:140px}
-.orca-tipo{margin:6px 0 4px;font-size:13.5px}.orca-prio{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px 12px;margin:4px 0 6px}.orca-prio small{display:block;font-size:11.5px}.orca-prio i{display:block;height:6px;border-radius:9px;background:var(--line);overflow:hidden}.orca-prio em{display:block;height:100%;border-radius:9px}.orca-rev{width:100%;font-size:13px;padding:6px 10px;border-radius:10px;background:var(--bg);border:1px dashed var(--line)}.orca-rev p{margin:3px 0}.orca-rec td{background:rgba(255,122,69,.08)}.orca-salio small{color:var(--muted)}.orca-riesgo{color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;margin-left:6px}.orca-exp ul{margin:4px 0 6px;padding-left:18px;font-size:13.5px}.orca-exp li{margin:3px 0}.orca-sub{width:100%;margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}.orca-kv{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0}.orca-kv span{font-size:12px;color:var(--muted)}.orca-kv b{display:block;color:var(--ink,inherit);font-size:13.5px}
+.orca-tipo{margin:6px 0 4px;font-size:13.5px}.orca-prio{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px 12px;margin:4px 0 6px}.orca-prio small{display:block;font-size:11.5px}.orca-prio i{display:block;height:6px;border-radius:9px;background:var(--line);overflow:hidden}.orca-prio em{display:block;height:100%;border-radius:9px}.orca-th{cursor:zoom-in}.orca-visor{border:0;border-radius:16px;padding:14px;max-width:96vw}.orca-visor{overflow:hidden}.orca-visor canvas{display:block;max-width:100%;height:auto!important;border-radius:10px;margin:8px 0;touch-action:none}.orca-ley{font-size:12px;color:var(--muted)}.orca-ley span{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 3px 0 8px;vertical-align:-1px}.orca-rev{width:100%;font-size:13px;padding:6px 10px;border-radius:10px;background:var(--bg);border:1px dashed var(--line)}.orca-rev p{margin:3px 0}.orca-rec td{background:rgba(255,122,69,.08)}.orca-salio small{color:var(--muted)}.orca-riesgo{color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;margin-left:6px}.orca-exp ul{margin:4px 0 6px;padding-left:18px;font-size:13.5px}.orca-exp li{margin:3px 0}.orca-sub{width:100%;margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}.orca-kv{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0}.orca-kv span{font-size:12px;color:var(--muted)}.orca-kv b{display:block;color:var(--ink,inherit);font-size:13.5px}
 .orca-tb{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}.orca-tb th{text-align:left;font-size:11.5px;color:var(--muted);font-weight:600;padding:3px 4px}.orca-tb td{padding:4px;border-top:1px solid var(--line)}.orca-tb small{display:block;color:var(--muted);font-size:11.5px}
 .asi-plan tr.tarde td{color:#e63946}.asi-plan tr.hoy td:first-child{border-left:3px solid #2a9d8f}.orca-cat>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}.orca-cat small{display:block;color:var(--muted);font-size:12px}.orca-cat{max-height:55vh;overflow:auto}
 .orca-hist img,.orca-hist i{width:28px;height:28px;border-radius:6px;object-fit:cover;flex:none;background:var(--line)}.orca-hist button span{flex:1}
