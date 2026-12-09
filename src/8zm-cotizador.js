@@ -146,6 +146,7 @@ function cotEditor() {
   $('#cotAddF').onchange = async e => { for (const f of e.target.files) { try { COT.lineas.push(await cotDesdeArchivo(f)); } catch (er) { toast(f.name + ': ' + er.message, true); } } cotGuardarBorrador(); cotEditor(); };
   if ($('#cotAddD')) $('#cotAddD').onclick = () => { const est = estimate(); if (!est) return; const h = est.hours; COT.lineas.push(cotLinea({ tipo: 'diseno', medido: true, nombre: S.tool.name, gramos: Math.round(est.grams), horas: Math.floor(h), mins: Math.round((h % 1) * 60), cambios: est.changes || 0, notas: shareLink ? shareLink() : '' })); cotGuardarBorrador(); cotEditor(); };
   cotResumen();
+  orcaListo().then(ok => { const i = $('#cotAddF'); if (ok && i && i.parentElement.firstChild.nodeType === 3) i.parentElement.firstChild.textContent = '📐 STL / 3MF · laminar con Orca'; });
 }
 
 function cotResumen() {
@@ -196,6 +197,11 @@ function cotUnzip(buf) { // lector mínimo de ZIP (3MF) con inflateSync
   return out;
 }
 async function cotDesdeArchivo(f) {
+  if (await orcaListo()) { // Snapmaker Orca en esta PC: gramos y tiempo exactos del laminado real
+    toast('Laminando ' + f.name + ' con Orca…');
+    try { const d = await orcaLaminar(f); return cotLinea({ tipo: 'archivo', medido: true, nombre: d.nombre, gramos: d.gramos, horas: Math.floor(d.minutos / 60), mins: d.minutos % 60, notas: `Laminado con Orca · ${d.perfil}` }); }
+    catch (e) { toast(`Orca no pudo con ${f.name}: uso la estimación por volumen`, true); }
+  }
   const q = cotCfg(), pp = printProfile(), buf = await f.arrayBuffer(); let cm3 = 0, colores = 1;
   if (/\.stl$/i.test(f.name)) cm3 = Math.abs(signedVolume(parseSTL(buf))) / 1000;
   else {

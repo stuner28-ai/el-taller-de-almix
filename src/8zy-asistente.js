@@ -48,6 +48,7 @@ function asiContexto() {
   return [`Ahora: ${hoy} ${String(ah.getHours()).padStart(2, '0')}:${String(ah.getMinutes()).padStart(2, '0')} (${dias[ah.getDay()]}).`,
     mt.length ? 'Mantenimiento vencido: ' + mt.map(m => m.nom).join(', ') + '.' : '',
     `Impresora: ${pr.name}${pr.colors > 1 ? ` (multicolor: ${pr.colors} colores a la vez)` : ''}. ${pr.note || ''}`,
+    ORCA.ult ? `Último laminado con Snapmaker Orca: «${ORCA.ult.nombre}», ${ORCA.ult.gramos} g y ${orcaMinTxt(ORCA.ult.minutos)} (${ORCA.ult.perfil}, ${ORCA.ult.fecha}).` : '',
     mem.length ? 'Datos del taller que te pidieron recordar: ' + mem.map(m => m.t).join(' · ') : '',
     act.length ? 'Pedidos activos:\n' + act.map(o => `- ${o.cliente} · ${o.cant || 1} × ${o.producto} · $${o.precio || 0}${o.sena ? ` (seña $${o.sena})` : ''} · entrega ${o.entrega || 'sin fecha'}${o.entrega && o.entrega < hoy ? ' (ATRASADO)' : ''} · ${o.estado}`).join('\n') : 'Pedidos activos: ninguno.',
     sp.length ? 'Filamentos: ' + sp.map(s => `${asiSpoolNom(s)}${s.marca ? ' ' + s.marca : ''} (${Math.round(+s.resto || 0)} g${(+s.resto || 0) <= al ? ', bajo' : ''})`).join(', ') + '.' : 'Filamentos: no hay carretes cargados.',
@@ -336,6 +337,58 @@ function asiCotizar(L) {
   toast(`Pasé ${q.grams} g y ${q.hours} h ${q.mins} min al Cotizador`);
 }
 
+/* ---------- Snapmaker Orca en esta PC (ayudante local, gratis, sin internet) ---------- */
+const ORCA_URL = 'http://127.0.0.1:8739';
+const ORCA = { ok: null, t: 0, ocupado: false, ult: store.get('orcaUlt') || null, err: '' };
+const orcaCfg = () => Object.assign({ material: 'PLA', capa: '0.20' }, store.get('orcaCfg') || {});
+const orcaMinTxt = m => m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
+async function orcaListo(forzar) {
+  if (!forzar && ORCA.ok !== null && Date.now() - ORCA.t < 60000) return ORCA.ok;
+  try { const d = await (await fetch(ORCA_URL + '/estado', { signal: AbortSignal.timeout(1500) })).json(); ORCA.ok = !!(d.ok && d.orca && d.perfiles); } catch { ORCA.ok = false; }
+  ORCA.t = Date.now(); return ORCA.ok;
+}
+async function orcaLaminar(f, o = {}) {
+  const c = Object.assign(orcaCfg(), o), p = new URLSearchParams({ nombre: f.name, material: c.material, capa: c.capa });
+  const r = await fetch(`${ORCA_URL}/laminar?${p}`, { method: 'POST', body: f, headers: { 'Content-Type': 'application/octet-stream' } });
+  const d = await r.json(); if (!d.ok) throw new Error(d.error || 'Orca no pudo laminar');
+  d.gramos = Math.max(1, Math.round(d.gramos)); d.nombre = f.name.replace(/\.(stl|3mf|obj|step|stp)$/i, ''); d.fecha = asiHoy();
+  ORCA.ult = d; store.set('orcaUlt', d); return d;
+}
+async function orcaAbrir(id) {
+  try { const d = await (await fetch(`${ORCA_URL}/abrir?id=${encodeURIComponent(id)}`, { method: 'POST' })).json(); toast(d.ok ? 'Abriendo en Snapmaker Orca…' : d.error, !d.ok); }
+  catch { toast('No encontré el ayudante de Orca en esta PC', true); }
+}
+function orcaHTML() {
+  const c = orcaCfg(), u = ORCA.ult;
+  const est = ORCA.ok === null ? '<small class="orca-st">Buscando…</small>' : ORCA.ok ? '<small class="orca-st on">● Conectado</small>' : '<small class="orca-st">○ Apagado</small>';
+  return `<div class="asi-bar" style="justify-content:space-between"><b>🧩 Snapmaker Orca</b>${est}</div>
+    ${ORCA.ok === false ? `<p class="note" style="margin:6px 0">Para laminar con Orca, en esta PC abrí <b>«Iniciar ayudante Orca»</b> (está en la carpeta del taller, <code>_privado\\orca</code>) y tocá «Buscar de nuevo». Solo funciona en la PC donde está Orca.</p>
+      <button type="button" class="btn ghost sm" data-orcare>Buscar de nuevo</button>` : ORCA.ok ? `<p class="note" style="margin:6px 0 8px">Mandale un STL o 3MF: lo lamina con los perfiles de la U1 sin abrir la ventana y te dice los gramos y el tiempo exactos.</p>
+      <div class="asi-bar"><select data-orcak="material" title="Material">${['PLA', 'PLA High Speed', 'PETG', 'PETG HF', 'ABS', 'ASA', 'TPU', 'PCTG'].map(m => `<option${m === c.material ? ' selected' : ''}>${m}</option>`).join('')}</select>
+        <select data-orcak="capa" title="Altura de capa">${['0.08', '0.12', '0.16', '0.20', '0.24', '0.28'].map(m => `<option value="${m}"${m === c.capa ? ' selected' : ''}>capa ${m} mm</option>`).join('')}</select>
+        <label class="btn acc sm" style="cursor:pointer">${ORCA.ocupado ? '⏳ Laminando…' : '📐 Laminar archivo'}<input type="file" accept=".stl,.3mf,.obj,.step,.stp" data-orcaf hidden${ORCA.ocupado ? ' disabled' : ''}></label></div>` : ''}
+    ${ORCA.err ? `<p class="note" style="color:#e63946;margin:6px 0 0">${esc(ORCA.err)}</p>` : ''}
+    ${u ? `<div class="orca-res"><span><b>${esc(u.nombre)}</b><small>${esc(u.perfil || '')} · ${esc(u.fecha || '')}</small></span><span class="orca-num">${u.gramos} g · ${orcaMinTxt(u.minutos)}</span>
+      <div class="asi-bar"><button type="button" class="btn ghost sm" data-orcacot>💲 Pasar al Cotizador</button>${ORCA.ok ? `<button type="button" class="btn ghost sm" data-orcaab="${esc(u.id)}">↗ Abrir en Orca</button>` : ''}</div></div>` : ''}`;
+}
+function orcaPintar() { const b = $('#asistente .asi-orca'); if (b) b.innerHTML = orcaHTML(); }
+async function orcaClick(ev) {
+  if (ev.target.closest('[data-orcare]')) { ORCA.ok = null; orcaPintar(); await orcaListo(true); return orcaPintar(); }
+  if (ev.target.closest('[data-orcacot]') && ORCA.ult) return asiCotizar(ORCA.ult);
+  const a = ev.target.closest('[data-orcaab]'); if (a) return orcaAbrir(a.dataset.orcaab);
+}
+async function orcaCambio(ev) {
+  const t = ev.target;
+  if (t.dataset.orcak) { store.set('orcaCfg', Object.assign(orcaCfg(), { [t.dataset.orcak]: t.value })); return; }
+  if (t.dataset.orcaf !== undefined && t.files[0]) {
+    const f = t.files[0]; ORCA.ocupado = true; ORCA.err = ''; orcaPintar();
+    try {
+      const d = await orcaLaminar(f), txt = `Laminé «${d.nombre}» con Orca: ${d.gramos} gramos y ${orcaMinTxt(d.minutos)} de impresión (${d.perfil}).`;
+      ASI.chat.push({ rol: 'asistente', texto: txt, lectura: { nombre: d.nombre, gramos: d.gramos, minutos: d.minutos } }); ORCA.ocupado = false; asiRefrescar(); asiHablar(txt);
+    } catch (e) { ORCA.ocupado = false; ORCA.err = e.message === 'Failed to fetch' ? 'Se cortó la conexión con el ayudante de Orca.' : e.message; orcaPintar(); }
+  }
+}
+
 /* ---------- vigilar la impresión con una cámara ---------- */
 async function asiCamaras() { try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch { return []; } }
 async function asiVigilar() {
@@ -491,6 +544,7 @@ function renderAsistente() {
           <p class="note" style="margin:6px 0 0">Tip: tocá <b>⧉ Flotante</b> para tenerla en una ventanita siempre visible encima del laminador, y activá <b>manos libres</b> para hablarle diciendo su nombre.</p>
         </div>
         <div class="box">${asiVigHTML()}</div>
+        <div class="box asi-orca">${orcaHTML()}</div>
         <div class="box asi-mant">${asiMantHTML()}</div>
       </div>
       <div class="box asi-hab">${ASI.pip ? `<div class="asi-flota"><div class="asi-orb quieta${ASI.pers === 'jarvis' ? ' jarvis' : ''}"><i></i><i></i><i></i></div><p>${asiNom()} está en la <b>ventana flotante</b>.</p><button type="button" class="btn ghost sm" data-asivolver>Traerla acá</button></div>` : '<div id="asiPanelMain" class="asi-panel"></div>'}</div>
@@ -508,6 +562,8 @@ function renderAsistente() {
     const b = ev.target.closest('[data-asimt]'); if (b) { toast(asiMantHecho(b.dataset.asimt)); return renderAsistente(); }
     if (ev.target.closest('[data-asihx]')) { const r = await formDialog('Sumar horas de impresión', [{ k: 'h', label: 'Horas que imprimiste fuera de los pedidos', t: 'num', v: 1 }]); if (r && +r.h) { store.set('asiHorasExtra', (+store.get('asiHorasExtra') || 0) + +r.h); renderAsistente(); } }
   };
+  const ob = S.querySelector('.asi-orca'); ob.onclick = orcaClick; ob.onchange = orcaCambio;
+  if (ORCA.ok === null || Date.now() - ORCA.t > 60000) orcaListo().then(orcaPintar);
   S.querySelector('[data-asire]')?.addEventListener('click', () => { ASI.estado = null; renderAsistente(); asiEstado(); });
   S.querySelector('[data-asivolver]')?.addEventListener('click', () => ASI.pip?.close());
   asiPintarPanel();
@@ -585,4 +641,6 @@ body.asi-pipbody .asi-panel{display:flex;flex-direction:column;min-height:calc(1
 .asi-pub{gap:10px}.asi-pub>div{width:100%}.asi-pub p{margin:4px 0;white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;max-height:160px;overflow:auto}
 .asi-mt{display:grid;grid-template-columns:1fr 90px auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:13.5px}.asi-mt small{display:block;color:var(--muted);font-size:11.5px}
 .asi-mt i{height:8px;border-radius:6px;background:linear-gradient(90deg,#2a9d8f var(--p),var(--line) var(--p))}.asi-mt.vence i{background:#e63946}.asi-mt.vence small{color:#e63946;font-weight:600}
+.orca-st{color:var(--muted);font-size:12px}.orca-st.on{color:#2a9d8f;font-weight:600}
+.orca-res{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:13.5px}.orca-res small{display:block;color:var(--muted);font-size:11.5px}.orca-num{font-weight:700;font-size:15px}.orca-res .asi-bar{width:100%}
 </style>`);
