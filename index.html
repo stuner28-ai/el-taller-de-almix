@@ -10513,7 +10513,11 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 const ASI_URL = SYNC_DEFAULT.url + '/functions/v1/asistente';
 const ASI_PROGRAMAS = ['Snapmaker Orca', 'Bambu Studio', 'OrcaSlicer', 'Snapmaker Luban', 'Cura', 'Creality Print', 'PrusaSlicer', 'Fusion 360', 'Blender', 'Tinkercad', 'Otro programa'];
 const ASI_RAPIDAS = [
-  ['📅 Parte del día', null],
+  ['📅 Parte del día', null, 'parte'],
+  ['📊 Resumen semanal', null, 'semana'],
+  ['📷 Diagnosticar falla', 'Mirá esta foto de una pieza impresa: ¿qué falla tiene, por qué pasó y qué cambio en Snapmaker Orca?', 'foto'],
+  ['📷 Cotizar encargo', 'Un cliente quiere esto: ¿cómo lo imprimirías y cuánto filamento y tiempo llevaría? Pasalo al presupuesto y buscá modelos parecidos.', 'foto'],
+  ['📷 Textos para vender', 'Armame la publicación para Mercado Libre y el posteo de Instagram de esta pieza.', 'foto'],
   ['Revisá mi laminado', 'Revisá lo que se ve en el laminador y decime qué cambiarías para que salga bien a la primera.'],
   ['Pasar al presupuesto', 'Pasá esta impresión al presupuesto: leé del laminador los gramos, el tiempo y los colores.'],
   ['Gastar menos filamento', '¿Cómo gasto menos filamento en esta impresión? Mirá la purga, el relleno y los soportes.'],
@@ -10525,9 +10529,11 @@ const ASI_PANTALLAS = { inicio: 'Inicio', hoy: 'Hoy', quote: 'Cotizador', orders
 const ASI_DESPIERTA = /\b(?:al ?mi(?:x|ks|cs|s)|armix|almics|elmix|jarvis|yarvis|charvis|harvis|llarvis)\b[\s,.:;!¡¿?]*/i;
 const ASI_SI = /^(s[ií]|dale|confirm\w*|hacelo|ok|okey|perfecto|de una|correcto|adelante|guardalo|procede)(?=[\s,.!]|$)/i, ASI_NO = /^(no|cancel\w*|dej[aá]|nada|olvidalo|par[aá])(?=[\s,.!]|$)/i;
 const ASI_PARTE = /parte del d[ií]a|c[oó]mo viene (el|mi) d[ií]a|resumen del d[ií]a|qu[eé] tengo (para )?hoy/i;
+const ASI_SEMANA = /resumen (de la )?semana|resumen semanal|c[oó]mo (me )?(fue|vino|va) (la|esta) semana|balance (de la|semanal)/i;
+const ASI_MANT = [['cama', 'Limpiar la cama (alcohol isopropílico)', 25], ['boquilla', 'Limpiar las 4 boquillas', 100], ['ejes', 'Lubricar ejes y guías', 200], ['correas', 'Revisar la tensión de las correas', 400]];
 const ASI = { stream: null, programa: store.get('asiProg') || 'Snapmaker Orca', chat: [], voz: store.get('asiVoz') ?? true, manos: store.get('asiManos') ?? false,
   pers: store.get('asiPers') || 'almix', escuchando: false, rec: null, ocupado: false, hablando: false, despierta: 0, estado: null, pip: null,
-  cam: null, camId: store.get('asiCamId') || '', vigMin: +store.get('asiVigMin') || 10, vigTimer: null, vigUlt: null, vigN: 0, wake: null };
+  fotoAdj: '', cam: null, camId: store.get('asiCamId') || '', vigMin: +store.get('asiVigMin') || 10, vigTimer: null, vigUlt: null, vigN: 0, wake: null };
 
 const asiMem = () => store.get('asiMem') || [];
 const asiQ = s => (ASI.pip ? ASI.pip.document : document).querySelector(s);
@@ -10543,7 +10549,9 @@ const asiPed = o => `${o.cant > 1 ? o.cant + ' ' : ''}${o.producto} de ${o.clien
 function asiContexto() {
   const pr = printer(), hoy = asiHoy(), dias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], al = store.get('spoolAlert') ?? 150;
   const act = asiActivos().slice(0, 30), sp = (store.get('spools') || []).slice(0, 25), mem = asiMem().slice(-15);
-  return [`Hoy: ${hoy} (${dias[new Date().getDay()]}).`,
+  const ah = new Date(), mt = asiMantEstado().filter(m => m.falta <= 0);
+  return [`Ahora: ${hoy} ${String(ah.getHours()).padStart(2, '0')}:${String(ah.getMinutes()).padStart(2, '0')} (${dias[ah.getDay()]}).`,
+    mt.length ? 'Mantenimiento vencido: ' + mt.map(m => m.nom).join(', ') + '.' : '',
     `Impresora: ${pr.name}${pr.colors > 1 ? ` (multicolor: ${pr.colors} colores a la vez)` : ''}. ${pr.note || ''}`,
     mem.length ? 'Datos del taller que te pidieron recordar: ' + mem.map(m => m.t).join(' · ') : '',
     act.length ? 'Pedidos activos:\n' + act.map(o => `- ${o.cliente} · ${o.cant || 1} × ${o.producto} · $${o.precio || 0}${o.sena ? ` (seña $${o.sena})` : ''} · entrega ${o.entrega || 'sin fecha'}${o.entrega && o.entrega < hoy ? ' (ATRASADO)' : ''} · ${o.estado}`).join('\n') : 'Pedidos activos: ninguno.',
@@ -10562,7 +10570,9 @@ function asiParte() {
   if (manana.length) p.push(`Mañana: ${lista(manana)}.`);
   if (listos.length) p.push(`Listo${listos.length > 1 ? 's' : ''} para entregar: ${lista(listos)}.`);
   if (bajos.length) p.push(`Filamento por acabarse: ${bajos.slice(0, 4).map(s => `${asiSpoolNom(s)} (${Math.round(+s.resto || 0)} g)`).join(', ')}.`);
-  if (!tarde.length && !paraHoy.length && !bajos.length) p.push(ASI.pers === 'jarvis' ? 'Todo en orden.' : 'Todo tranqui.');
+  const mt = asiMantEstado().filter(m => m.falta <= 0); if (mt.length) p.push(`Mantenimiento pendiente: ${mt.map(m => m.nom.toLowerCase()).join(', ')}.`);
+  if (new Date().getDay() === 1) p.push(asiSemana());
+  if (!tarde.length && !paraHoy.length && !bajos.length && !mt.length) p.push(ASI.pers === 'jarvis' ? 'Todo en orden.' : 'Todo tranqui.');
   return p.join(' ');
 }
 function asiAvisoCorto() {
@@ -10571,6 +10581,72 @@ function asiAvisoCorto() {
   return p.length ? p.join(', ') : '';
 }
 function asiDarParte(hablar) { const t = asiParte(); ASI.chat.push({ rol: 'asistente', texto: t, parte: true }); asiPintarPanel(); if (hablar) asiHablar(t); }
+
+/* ---------- resumen semanal (sin IA) ---------- */
+function asiSemana() {
+  const d = n => ymdLocal(new Date(Date.now() - n * 864e5)), o = store.get('orders') || [], ent = (a, b) => o.filter(x => x.estado === 'entregado' && orderDate(x) > d(b) && orderDate(x) <= d(a));
+  const est = ent(0, 7), ant = ent(7, 14), suma = l => l.reduce((a, x) => a + (+x.precio || 0), 0), gan = l => l.filter(x => +x.costo > 0).reduce((a, x) => a + (+x.precio || 0) - (+x.costo || 0), 0);
+  const v = suma(est), va = suma(ant), top = {}; est.forEach(x => top[x.producto] = (top[x.producto] || 0) + (+x.cant || 1));
+  const t = Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 3), parados = asiActivos().filter(x => x.estado === 'pendiente' && (x.creado || '9') < d(7));
+  const p = [est.length ? `En los últimos 7 días entregaste ${est.length} pedido${est.length > 1 ? 's' : ''} por ${money(v)}` + (va ? `, ${v >= va ? 'un ' + Math.round((v - va) / va * 100) + ' % más' : 'un ' + Math.round((va - v) / va * 100) + ' % menos'} que la semana anterior` : '') + '.' : 'En los últimos 7 días no entregaste pedidos.'];
+  if (gan(est) > 0) p.push(`Ganancia de los que tienen costo cargado: ${money(gan(est))}.`);
+  if (t.length) p.push(`Lo que más salió: ${t.map(([k, n]) => `${k} (${n})`).join(', ')}.`);
+  if (parados.length) p.push(`Hay ${parados.length} pedido${parados.length > 1 ? 's' : ''} pendiente${parados.length > 1 ? 's' : ''} hace más de una semana: ${parados.slice(0, 3).map(asiPed).join(', ')}.`);
+  return p.join(' ');
+}
+function asiDarSemana(hablar) { const t = asiSemana(); ASI.chat.push({ rol: 'asistente', texto: t, parte: true }); asiPintarPanel(); if (hablar) asiHablar(t); }
+
+/* ---------- mantenimiento por horas de impresión ---------- */
+function asiHorasImpresas() { return (store.get('orders') || []).filter(o => ['listo', 'entregado'].includes(o.estado)).reduce((a, o) => a + (+o.horas || 0), 0) + (+store.get('asiHorasExtra') || 0); }
+function asiMantEstado() {
+  const h = asiHorasImpresas(), m = store.get('asiMant') || {};
+  if (ASI_MANT.some(([k]) => m[k] == null)) { ASI_MANT.forEach(([k]) => { if (m[k] == null) m[k] = h; }); store.set('asiMant', m); }
+  return ASI_MANT.map(([k, nom, cada]) => { const uso = Math.max(0, h - m[k]); return { k, nom, cada, uso, falta: Math.round((cada - uso) * 10) / 10 }; });
+}
+function asiMantHecho(k) { const m = store.get('asiMant') || {}, it = ASI_MANT.find(x => x[0] === asiNorm(k)); if (!it) throw new Error(`No conozco el mantenimiento «${k}»`); m[it[0]] = asiHorasImpresas(); store.set('asiMant', m); return `Anotado: ${it[1].toLowerCase()}. Te aviso de nuevo en ${it[2]} horas de impresión.`; }
+function asiMantHTML() {
+  const e = asiMantEstado();
+  return `<b>🔧 Mantenimiento</b><p class="note" style="margin:4px 0 8px">Cuenta las horas de los pedidos listos y entregados (${Math.round(asiHorasImpresas())} h en total). Cuando toque algo, te avisa en el parte del día.</p>
+    ${e.map(m => `<div class="asi-mt${m.falta <= 0 ? ' vence' : ''}"><span>${m.nom}<small>${m.falta <= 0 ? 'Ya toca' : `faltan ${Math.ceil(m.falta)} h`} · cada ${m.cada} h</small></span><i style="--p:${Math.min(100, m.uso / m.cada * 100)}%"></i><button type="button" class="btn ghost sm" data-asimt="${m.k}">Hecho ✔</button></div>`).join('')}
+    <div class="asi-bar" style="margin-top:8px"><button type="button" class="btn ghost sm" data-asihx>＋ Sumar horas de impresión</button></div>`;
+}
+
+/* ---------- recordatorios con hora ---------- */
+const asiRecs = () => store.get('asiRecord') || [];
+function asiRecordar(t) {
+  const cuando = t.minutos > 0 ? Date.now() + t.minutos * 60000 : t.cuando ? new Date(t.cuando).getTime() : NaN;
+  if (!isFinite(cuando)) throw new Error('No entendí para cuándo es el recordatorio');
+  if (cuando < Date.now() - 60000) throw new Error('Esa hora ya pasó');
+  const l = asiRecs(); l.push({ id: uid(), texto: t.texto || 'Recordatorio', cuando }); store.set('asiRecord', l.slice(-40));
+  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => { });
+  return `Te aviso ${asiCuando(cuando)}: ${t.texto}.`;
+}
+function asiCuando(ms) {
+  const d = new Date(ms), hoy = asiHoy(), dia = ymdLocal(d), hh = d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+  return dia === hoy ? `hoy a las ${hh}` : dia === asiManiana() ? `mañana a las ${hh}` : `el ${d.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'numeric' })} a las ${hh}`;
+}
+function asiRevisarRecs() {
+  const l = asiRecs(), ya = l.filter(r => r.cuando <= Date.now()); if (!ya.length) return;
+  store.set('asiRecord', l.filter(r => r.cuando > Date.now()));
+  ya.forEach(r => {
+    const t = `Recordatorio: ${r.texto}`; asiBip(3, 660); toast('⏰ ' + t); const tt = $('#toast'); clearTimeout(tt._h); tt._h = setTimeout(() => tt.className = '', 15000);
+    try { if (Notification.permission === 'granted') new Notification(`⏰ ${asiNom()}`, { body: r.texto }); } catch { }
+    ASI.chat.push({ rol: 'asistente', texto: '⏰ ' + t, alerta: true }); asiHablar(t, true);
+  });
+  asiPintarPanel();
+}
+
+/* ---------- fotos adjuntas (diagnóstico, encargos, textos para vender) ---------- */
+function asiElegirFoto(luego) {
+  const inp = (ASI.pip ? ASI.pip.document : document).createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    try { ASI.fotoAdj = await resizeImage(await loadImageFile(f), 1280, 'image/jpeg'); } catch { return toast('No pude abrir esa imagen', true); }
+    asiPintarPanel(); if (luego) asiPreguntar(luego);
+  };
+  inp.click();
+}
+async function asiCopiar(t) { try { await navigator.clipboard.writeText(t); toast('Copiado ✔'); } catch { toast('No se pudo copiar', true); } }
 
 /* ---------- capturas (pantalla compartida y cámara) ---------- */
 async function asiFoto(stream, vidSel, max = 1280) {
@@ -10659,6 +10735,9 @@ function asiPendientes() { const r = []; ASI.chat.forEach((m, i) => (m.tareas ||
 function asiTareaTxt(t) {
   if (t.tipo === 'pedido_nuevo') return `📋 Nuevo pedido: ${t.cant || 1} × ${t.producto} para ${t.cliente}${t.precio ? ` · ${money(t.precio)}` : ''}${t.entrega ? ` · entrega ${t.entrega.split('-').reverse().join('/')}` : ''}${t.notas ? ` · ${t.notas}` : ''}`;
   if (t.tipo === 'pedido_estado') return `🔄 Pedido de «${t.pedido}» → ${(ESTADOS.find(e => e[0] === asiNorm(t.estado)) || [0, t.estado])[1]}`;
+  if (t.tipo === 'recordatorio') return `⏰ Recordatorio: ${t.texto}`;
+  if (t.tipo === 'mantenimiento') return `🔧 Mantenimiento hecho: ${t.item}`;
+  if (t.tipo === 'buscar_modelo') return `🔎 Buscar modelos: ${t.consulta}`;
   if (t.tipo === 'descontar_filamento') return `🧵 Descontar ${Math.round(t.gramos)} g de «${t.filamento}»`;
   return `↗ Abrir ${ASI_PANTALLAS[t.pantalla] || t.pantalla}`;
 }
@@ -10691,6 +10770,12 @@ function asiHacer(t) {
     const al = store.get('spoolAlert') ?? 150;
     return `Descontados ${g} g de ${asiSpoolNom(s)}: quedan ${Math.round(s.resto)} g.` + (s.resto <= al ? ` Ojo: ya está por acabarse, conviene recomprar.` : '');
   }
+  if (t.tipo === 'recordatorio') return asiRecordar(t);
+  if (t.tipo === 'mantenimiento') return asiMantHecho(t.item);
+  if (t.tipo === 'buscar_modelo') {
+    if (!t.consulta) throw new Error('Falta qué buscar');
+    location.hash = '#/buscar3d'; setTimeout(() => { try { b3dBuscar(t.consulta); } catch { } }, 400); return `Busqué modelos de «${t.consulta}».`;
+  }
   if (t.tipo === 'abrir') {
     if (!ASI_PANTALLAS[t.pantalla]) throw new Error(`No conozco la pantalla «${t.pantalla}»`);
     location.hash = '#/' + t.pantalla; return `Abrí ${ASI_PANTALLAS[t.pantalla]}.`;
@@ -10714,13 +10799,14 @@ async function asiPreguntar(texto) {
     const r = pend.map(([i, j]) => asiResolver(i, j, si)).join(' ');
     ASI.chat.push({ rol: 'asistente', texto: r }); asiRefrescar(); if (!asiHablar(r)) asiReanudar(); return;
   }
+  if (ASI_SEMANA.test(texto) && !ASI.fotoAdj) { ASI.chat.push({ rol: 'vos', texto }); asiDarSemana(true); if (!ASI.voz) asiReanudar(); return; }
   if (ASI_PARTE.test(texto)) { ASI.chat.push({ rol: 'vos', texto }); asiDarParte(true); if (!ASI.voz) asiReanudar(); return; }
-  ASI.ocupado = true; const img = await asiCaptura();
-  ASI.chat.push({ rol: 'vos', texto, conImg: !!img });
+  ASI.ocupado = true; const foto = ASI.fotoAdj, img = foto || await asiCaptura(); ASI.fotoAdj = '';
+  ASI.chat.push({ rol: 'vos', texto, conImg: !!img && !foto, foto: foto || undefined });
   asiPintarChat(); asiOrb();
   let d; try {
     const r = await fetch(ASI_URL + '?modo=preguntar', { method: 'POST', headers: { apikey: SYNC_DEFAULT.key, 'content-type': 'application/json' },
-      body: JSON.stringify({ texto, imagen: img, programa: ASI.stream ? ASI.programa : '', personaje: ASI.pers, contexto: asiContexto(), historial: ASI.chat.slice(0, -1).filter(x => x.rol !== 'error').slice(-8).map(x => ({ rol: x.rol === 'vos' ? 'usuario' : 'asistente', texto: x.texto })) }) });
+      body: JSON.stringify({ texto, imagen: img, foto: !!foto, programa: ASI.stream && !foto ? ASI.programa : '', personaje: ASI.pers, contexto: asiContexto(), historial: ASI.chat.slice(0, -1).filter(x => x.rol !== 'error').slice(-8).map(x => ({ rol: x.rol === 'vos' ? 'usuario' : 'asistente', texto: x.texto })) }) });
     d = await r.json().catch(() => ({ ok: false, error: 'Respuesta inválida (' + r.status + ')' }));
   } catch { d = { ok: false, error: 'Sin conexión con el servidor' }; }
   ASI.ocupado = false;
@@ -10732,10 +10818,11 @@ async function asiPreguntar(texto) {
       const mem = asiMem(); if (!mem.some(x => x.t.toLowerCase() === d.recordar.toLowerCase())) { mem.push({ t: d.recordar, f: today() }); store.set('asiMem', mem.slice(-30)); }
       m.recordado = d.recordar;
     }
+    if (d.publicacion?.titulo) m.pub = { titulo: d.publicacion.titulo, descripcion: d.publicacion.descripcion.replace(/\\n/g, '\n'), instagram: d.publicacion.instagram.replace(/\\n/g, '\n') };
     if (d.accion === 'presupuesto') m.lectura = d.lectura || { gramos: 0, minutos: 0 };
     if (d.tareas?.length) {
       m.tareas = d.tareas.map(t => ({ ...t, st: 'pend' }));
-      m.tareas.forEach((t, j) => { if (t.tipo === 'abrir') { try { t.res = asiHacer(t); t.st = 'hecha'; } catch (e) { t.st = 'error'; t.res = e.message; } } });
+      m.tareas.forEach((t, j) => { if (['abrir', 'recordatorio', 'buscar_modelo', 'mantenimiento'].includes(t.tipo)) { try { t.res = asiHacer(t); t.st = 'hecha'; } catch (e) { t.st = 'error'; t.res = e.message; } } });
     }
     ASI.chat.push(m); if (ASI.estado) ASI.estado.usadas = d.usadas;
   } else { if (d.configurado === false && ASI.estado) ASI.estado.configurado = false; ASI.chat.push({ rol: 'error', texto: d.error || 'No respondió' }); }
@@ -10743,7 +10830,7 @@ async function asiPreguntar(texto) {
   if (!(decir && asiHablar(decir))) asiReanudar();
 }
 function asiRefrescar() {
-  ASI.chat = ASI.chat.slice(-30); ASI.chat.slice(0, -6).forEach(x => { delete x.img; delete x.marcas; }); // las capturas viejas no se guardan
+  ASI.chat = ASI.chat.slice(-30); ASI.chat.slice(0, -6).forEach(x => { delete x.img; delete x.marcas; delete x.foto; }); // las capturas viejas no se guardan
   if (location.hash === '#/asistente' && !ASI.pip) renderAsistente(); else asiPintarPanel();
 }
 function asiCotizar(L) {
@@ -10813,12 +10900,13 @@ function asiOrb() {
   const s = asiQ('#asiSub'); if (s) s.textContent = [ASI.estado?.configurado ? `${ASI.estado.usadas || 0} de ${ASI.estado.tope} consultas hoy` : '', ASI.stream ? '🖥 viendo la pantalla' : '', ASI.cam ? '📷 vigilando' : ''].filter(Boolean).join(' · ');
 }
 function asiMsgHTML(x, i) {
-  if (x.rol === 'vos') return `<div class="asi-m vos">${x.conImg ? '<small>🖥 con captura</small>' : ''}${esc(x.texto)}</div>`;
+  if (x.rol === 'vos') return `<div class="asi-m vos">${x.conImg ? '<small>🖥 con captura</small>' : ''}${x.foto ? `<img class="asi-mini" src="${x.foto}" alt="Foto">` : ''}${esc(x.texto)}</div>`;
   if (x.rol === 'error') return `<div class="asi-m error">${esc(x.texto)}</div>`;
   let ex = '';
   if (x.img) ex += `<div class="asi-shot" data-asishot title="Tocá para agrandar"><img src="${x.img}" alt="Captura con marcas">${x.marcas.map((k, j) => `<span class="asi-mark" style="left:${k.x / 10}%;top:${k.y / 10}%"><b>${j + 1}</b></span>${k.etiqueta ? `<em style="left:${k.x / 10}%;top:${k.y / 10}%">${esc(k.etiqueta)}</em>` : ''}`).join('')}</div>`;
   if (x.foto) ex += `<div class="asi-shot" data-asishot><img src="${x.foto}" alt="Foto de la impresora"></div>`;
   if (x.lectura && x.lectura.gramos > 0) { const L = x.lectura; ex += `<div class="asi-card">📋 <b>${esc(L.nombre || 'Impresión')}</b><span>${L.gramos} g · ${Math.floor(L.minutos / 60)} h ${L.minutos % 60} min${L.colores > 1 ? ` · ${L.colores} colores` : ''}</span><button type="button" class="btn acc sm" data-asicot="${i}">Abrir en el Cotizador</button></div>`; }
+  if (x.pub) ex += `<div class="asi-card asi-pub">${[['titulo', 'Título (Mercado Libre)'], ['descripcion', 'Descripción (Mercado Libre)'], ['instagram', 'Posteo de Instagram']].map(([k, l]) => `<div><b>${l}</b><p>${esc(x.pub[k])}</p><button type="button" class="btn ghost sm" data-asicp="${i}:${k}">📋 Copiar</button></div>`).join('')}</div>`;
   if (x.recordado) ex += `<div class="asi-card">🧠 Lo anoté: ${esc(x.recordado)}</div>`;
   (x.tareas || []).forEach((t, j) => {
     ex += `<div class="asi-card asi-t ${t.st}"><span>${esc(asiTareaTxt(t))}</span>${t.st === 'pend' ? `<div class="asi-tb"><button type="button" class="btn acc sm" data-asitok="${i}:${j}">✔ Confirmar</button><button type="button" class="btn ghost sm" data-asitno="${i}:${j}">Cancelar</button></div>`
@@ -10839,11 +10927,13 @@ function asiPanelHTML() {
       ${ASI.pip ? '' : '<button type="button" class="btn ghost sm" data-asipip title="Abrir en una ventanita siempre visible, encima del laminador">⧉ Flotante</button>'}</div>
     <div id="asiChat" class="asi-chat"></div>
     <div class="asi-rap">${ASI_RAPIDAS.map(([n], i) => `<button type="button" class="chip" data-asiq="${i}">${n}</button>`).join('')}</div>
-    <form id="asiForm" class="asi-in"><button type="button" class="btn acc" id="asiMic">🎙 Hablar</button><input id="asiTxt" placeholder="Preguntá o pedí algo…" maxlength="600" autocomplete="off"><button class="btn ghost">Enviar</button></form>
+    ${ASI.fotoAdj ? `<div class="asi-adj"><img src="${ASI.fotoAdj}" alt="Foto adjunta"><span>Foto lista: preguntá algo sobre ella</span><button type="button" data-asifx title="Quitar">✕</button></div>` : ''}
+    <form id="asiForm" class="asi-in"><button type="button" class="btn acc" id="asiMic">🎙 Hablar</button><button type="button" class="btn ghost" data-asifoto title="Adjuntar o sacar una foto">📷</button><input id="asiTxt" placeholder="Preguntá o pedí algo…" maxlength="600" autocomplete="off"><button class="btn ghost">Enviar</button></form>
     <div class="asi-pie"><label class="chk" title="Escucha todo el tiempo y responde cuando decís su nombre"><input type="checkbox" id="asiManos"${ASI.manos ? ' checked' : ''}> Manos libres («${asiNom()}, …»)</label>
       <label class="chk"><input type="checkbox" id="asiVoz"${ASI.voz ? ' checked' : ''}> Voz</label>
       <select id="asiPers" title="Personaje"><option value="almix"${ASI.pers === 'almix' ? ' selected' : ''}>Almix (cálida)</option><option value="jarvis"${ASI.pers === 'jarvis' ? ' selected' : ''}>Jarvis (mayordomo)</option></select>
       ${ASI.chat.length ? '<button type="button" class="btn ghost sm" data-asinew>Nueva charla</button>' : ''}</div>
+    ${asiRecs().length ? `<details class="asi-mem" open><summary>⏰ Recordatorios (${asiRecs().length})</summary><ul>${asiRecs().sort((a, b) => a.cuando - b.cuando).map(r => `<li><span>${esc(r.texto)} <small>· ${asiCuando(r.cuando)}</small></span><button type="button" data-asirx="${r.id}" title="Borrar">✕</button></li>`).join('')}</ul></details>` : ''}
     <details class="asi-mem"><summary>🧠 Lo que recuerdo del taller (${mem.length})</summary>${mem.length ? '<ul>' + mem.map((m, i) => `<li><span>${esc(m.t)}</span><button type="button" data-asiolv="${i}" title="Olvidar">✕</button></li>`).join('') + '</ul>' : ''}<p class="note">Decile «acordate que…» (por ejemplo «acordate que con el PLA rojo uso 205 grados») y lo tiene en cuenta en las próximas respuestas.</p></details>`;
 }
 function asiPintarPanel() {
@@ -10859,7 +10949,11 @@ function asiPintarPanel() {
   P.onclick = ev => {
     const g = s => ev.target.closest(s);
     if (g('#asiMic')) return asiBotonHablar();
-    if (g('[data-asiq]')) { const q = ASI_RAPIDAS[+g('[data-asiq]').dataset.asiq][1]; return q ? asiPreguntar(q) : asiDarParte(true); }
+    if (g('[data-asiq]')) { const [, q, k] = ASI_RAPIDAS[+g('[data-asiq]').dataset.asiq]; if (k === 'parte') return asiDarParte(true); if (k === 'semana') return asiDarSemana(true); if (k === 'foto' && !ASI.fotoAdj) return asiElegirFoto(q); return asiPreguntar(q); }
+    if (g('[data-asifoto]')) return asiElegirFoto();
+    if (g('[data-asifx]')) { ASI.fotoAdj = ''; return asiPintarPanel(); }
+    if (g('[data-asirx]')) { store.set('asiRecord', asiRecs().filter(r => r.id !== g('[data-asirx]').dataset.asirx)); return asiPintarPanel(); }
+    if (g('[data-asicp]')) { const [i, k] = g('[data-asicp]').dataset.asicp.split(':'); return asiCopiar(ASI.chat[+i]?.pub?.[k] || ''); }
     if (g('[data-asirep]')) { const x = ASI.chat[+g('[data-asirep]').dataset.asirep]; asiHablar(x?.texto || '', true); return; }
     if (g('[data-asitok]') || g('[data-asitno]')) { const b = g('[data-asitok]') || g('[data-asitno]'), [i, j] = (b.dataset.asitok || b.dataset.asitno).split(':').map(Number), r = asiResolver(i, j, !!b.dataset.asitok); asiPintarPanel(); if (r) asiHablar(r); return; }
     if (g('[data-asicot]')) return asiCotizar(ASI.chat[+g('[data-asicot]').dataset.asicot].lectura);
@@ -10902,6 +10996,7 @@ function renderAsistente() {
           <p class="note" style="margin:6px 0 0">Tip: tocá <b>⧉ Flotante</b> para tenerla en una ventanita siempre visible encima del laminador, y activá <b>manos libres</b> para hablarle diciendo su nombre.</p>
         </div>
         <div class="box">${asiVigHTML()}</div>
+        <div class="box asi-mant">${asiMantHTML()}</div>
       </div>
       <div class="box asi-hab">${ASI.pip ? `<div class="asi-flota"><div class="asi-orb quieta${ASI.pers === 'jarvis' ? ' jarvis' : ''}"><i></i><i></i><i></i></div><p>${asiNom()} está en la <b>ventana flotante</b>.</p><button type="button" class="btn ghost sm" data-asivolver>Traerla acá</button></div>` : '<div id="asiPanelMain" class="asi-panel"></div>'}</div>
     </div>
@@ -10914,6 +11009,10 @@ function renderAsistente() {
   $('#asiVigMin').onchange = ev => { ASI.vigMin = +ev.target.value; store.set('asiVigMin', ASI.vigMin); if (ASI.cam) { clearInterval(ASI.vigTimer); ASI.vigTimer = setInterval(asiVigChequear, ASI.vigMin * 60000); } asiPintarVig(); };
   asiCamaras().then(cs => { const s = $('#asiCamSel'); if (!s) return; cs.forEach((c, i) => s.insertAdjacentHTML('beforeend', `<option value="${esc(c.deviceId)}"${c.deviceId === ASI.camId ? ' selected' : ''}>${esc(c.label || 'Cámara ' + (i + 1))}</option>`)); });
   $('#asiCamSel').onchange = ev => { ASI.camId = ev.target.value; store.set('asiCamId', ASI.camId); if (ASI.cam) { asiVigParar(); asiVigilar(); } };
+  S.querySelector('.asi-mant').onclick = async ev => {
+    const b = ev.target.closest('[data-asimt]'); if (b) { toast(asiMantHecho(b.dataset.asimt)); return renderAsistente(); }
+    if (ev.target.closest('[data-asihx]')) { const r = await formDialog('Sumar horas de impresión', [{ k: 'h', label: 'Horas que imprimiste fuera de los pedidos', t: 'num', v: 1 }]); if (r && +r.h) { store.set('asiHorasExtra', (+store.get('asiHorasExtra') || 0) + +r.h); renderAsistente(); } }
+  };
   S.querySelector('[data-asire]')?.addEventListener('click', () => { ASI.estado = null; renderAsistente(); asiEstado(); });
   S.querySelector('[data-asivolver]')?.addEventListener('click', () => ASI.pip?.close());
   asiPintarPanel();
@@ -10932,10 +11031,11 @@ async function asiEstado() {
     document.querySelector('.navbtn[data-go="asistente"]').addEventListener('click', () => location.hash = '#/asistente');
   }
   if ('speechSynthesis' in window) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } // carga las voces antes de la primera respuesta
+  setInterval(asiRevisarRecs, 15000); setTimeout(asiRevisarRecs, 3000); // recordatorios (funcionan con el taller abierto)
   // aviso por su cuenta: una vez por día, al abrir el taller, si hay algo importante
   setTimeout(() => {
     if (store.get('asiAvisoDia') === asiHoy() || location.hash === '#/asistente' || !(store.get('orders') || store.get('spools'))) return;
-    const a = asiAvisoCorto(); if (!a) return; store.set('asiAvisoDia', asiHoy());
+    let a = asiAvisoCorto(); const mt = asiMantEstado().filter(m => m.falta <= 0).length; if (mt) a = (a ? a + ', ' : '') + `${mt} mantenimiento${mt > 1 ? 's' : ''} pendiente${mt > 1 ? 's' : ''}`; if (!a) return; store.set('asiAvisoDia', asiHoy());
     toast(`🎙 ${asiNom()}: hoy tenés ${a}. Pedime el parte del día en Asistente.`); const t = $('#toast'); clearTimeout(t._h); t._h = setTimeout(() => t.className = '', 9000);
   }, 7000);
 })();
@@ -10985,6 +11085,11 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 body.asi-pipbody{margin:0;padding:12px;overflow:auto;min-height:100vh;box-sizing:border-box}body.asi-pipbody .asi-chat{max-height:none;flex:1}
 body.asi-pipbody .asi-panel{display:flex;flex-direction:column;min-height:calc(100vh - 24px)}body.asi-pipbody .asi-rap .chip{font-size:12px;padding:4px 8px}
 #asistente>.note{margin-top:12px}
+.asi-mini{display:block;max-width:180px;border-radius:8px;margin:2px 0 6px}
+.asi-adj{display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:6px;border:1px dashed var(--line);border-radius:10px;font-size:13px}.asi-adj img{width:54px;height:54px;object-fit:cover;border-radius:8px}.asi-adj span{flex:1}.asi-adj button{border:0;background:none;cursor:pointer;color:var(--muted)}
+.asi-pub{gap:10px}.asi-pub>div{width:100%}.asi-pub p{margin:4px 0;white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;max-height:160px;overflow:auto}
+.asi-mt{display:grid;grid-template-columns:1fr 90px auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:13.5px}.asi-mt small{display:block;color:var(--muted);font-size:11.5px}
+.asi-mt i{height:8px;border-radius:6px;background:linear-gradient(90deg,#2a9d8f var(--p),var(--line) var(--p))}.asi-mt.vence i{background:#e63946}.asi-mt.vence small{color:#e63946;font-weight:600}
 </style>`);
 /* ============================== INICIO ============================== */
 for (const t of TOOLS) { const v = I18N_TOOLS[t.id]; if (v) { I18N_DICT[t.name] = [v[0], v[2]]; I18N_DICT[t.desc] = [v[1], v[3]]; } }
