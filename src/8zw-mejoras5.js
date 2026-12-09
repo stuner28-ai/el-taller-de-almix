@@ -69,10 +69,10 @@ function metaCalc() {
   const mes = today().slice(0, 7), orders = (store.get('orders') || []).filter(o => o.estado !== 'cancelado');
   let fijos = gastosFijos().reduce((a, f) => a + (+f.monto || 0), 0), deFijos = fijos > 0;
   if (!fijos) { // sin gastos fijos cargados: promedio de lo anotado en Caja los 3 meses anteriores (sin filamento)
-    const g = store.get('gastos') || [], ms = [1, 2, 3].map(k => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - k); return d.toISOString().slice(0, 7); });
+    const g = store.get('gastos') || [], ms = [1, 2, 3].map(k => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - k); return ymdLocal(d).slice(0, 7); });
     fijos = Math.round(g.filter(x => x.cat !== 'filamento' && ms.some(m => (x.fecha || '').startsWith(m))).reduce((a, x) => a + (+x.monto || 0), 0) / 3);
   }
-  const hace90 = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10), conCosto = orders.filter(o => +o.costo > 0 && +o.precio > 0 && orderDate(o) >= hace90);
+  const hace90 = ymdLocal(new Date(Date.now() - 90 * 864e5)), conCosto = orders.filter(o => +o.costo > 0 && +o.precio > 0 && orderDate(o) >= hace90);
   const ventas90 = conCosto.reduce((a, o) => a + (+o.precio), 0), margen = ventas90 > 0 ? Math.max(0.05, Math.min(0.95, conCosto.reduce((a, o) => a + (+o.precio - +o.costo), 0) / ventas90)) : 0.5;
   const equilibrio = fijos > 0 ? Math.round(fijos / margen) : 0, manual = +store.get('metaMes') || 0, meta = manual || equilibrio;
   const vendido = orders.filter(o => orderDate(o).startsWith(mes)).reduce((a, o) => a + (+o.precio || 0), 0);
@@ -204,7 +204,7 @@ async function mlEtiqueta(id, b) {
   } catch (e) { toast('No pude bajar la etiqueta: ' + e.message, true); }
   finally { if (b) b.disabled = false; }
 }
-const despachosUrgentes = () => (store.get('orders') || []).filter(o => o.mlEnvio && o.mlEnvioEstado === 'ready_to_ship' && o.despacharAntes && o.despacharAntes <= new Date(Date.now() + 864e5).toISOString().slice(0, 10));
+const despachosUrgentes = () => (store.get('orders') || []).filter(o => o.mlEnvio && o.mlEnvioEstado === 'ready_to_ship' && o.despacharAntes && o.despacharAntes <= ymdLocal(new Date(Date.now() + 864e5)));
 
 /* Pedidos: botones 📸, 🏷 y marca «debe» */
 const _ordM5 = renderOrders;

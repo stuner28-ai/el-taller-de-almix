@@ -199,7 +199,7 @@ function updateHud(sz) {
   $('#extra').classList.toggle('hidden', !extra); $('#extra').innerHTML = extra; $('#btnSvg').classList.toggle('hidden', !S.out.svg);
   applyRealColors(); updateEstimate(); renderLoadedSwatches(); renderChecks(sz); applyClip(); renderCfgPill();
 }
-const fname = (extra = '') => `${slug(Settings.brand)}_${S.tool.id}${extra ? '_' + slug(extra) : ''}_${new Date().toISOString().slice(0, 10)}`;
+const fname = (extra = '') => `${slug(Settings.brand)}_${S.tool.id}${extra ? '_' + slug(extra) : ''}_${ymdLocal()}`;
 $('#parts').addEventListener('click', e => { const a = e.target.closest('[data-dl]'); if (!a) return; const p = S.parts[+a.dataset.dl]; download(new Blob([stlBuffer([p.geo])], { type: 'model/stl' }), fname(p.name) + '.stl'); });
 /* Asigna a cada pieza un cabezal/ranura: mismo color → mismo filamento. El usuario puede cambiarlo. */
 function slotKey() { return S.tool.id + ':' + S.parts.map(p => p.name).join('|'); }

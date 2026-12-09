@@ -55,7 +55,7 @@ function cotEntrega(horas) {
   const cola = (store.get('orders') || []).filter(o => ['pendiente', 'imprimiendo'].includes(o.estado)).reduce((a, o) => a + (+o.horas || 0), 0);
   const dias = Math.max(1, Math.ceil((cola + horas) / (activas * Math.max(1, +q.hoursDay || 8))) + 1); // +1 día de terminación y empaque
   const d = new Date(); let k = 0; while (k < dias) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) k++; } // sin domingos
-  return { dias, cola, fecha: d.toISOString().slice(0, 10) };
+  return { dias, cola, fecha: ymdLocal(d) };
 }
 /* --- filamento por carrete vs stock --- */
 function cotFilamento(L) {

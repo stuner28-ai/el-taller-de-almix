@@ -61,7 +61,7 @@ function crud(key, fields, title) {
 
 /* ---------- Resumen ---------- */
 function admResumen(el) {
-  const m = monthNums(), prev = monthNums(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 15).toISOString().slice(0, 7));
+  const m = monthNums(), prev = monthNums(ymdLocal(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 15)).slice(0, 7));
   const os = store.get('orders') || [], act = os.filter(o => !['entregado', 'cancelado'].includes(o.estado)), late = act.filter(o => o.entrega && o.entrega < today());
   const sp = store.get('spools') || [], ins = store.get('insumos') || [], prn = store.get('impresoras') || [];
   const valFil = sp.reduce((a, s) => a + (+s.precio || 0) * (s.resto / (s.total || 1)), 0), valIns = ins.reduce((a, i) => a + (+i.stock || 0) * (+i.costo || 0), 0);

@@ -5,7 +5,7 @@ const GASTO_FIELDS = [{ k: 'fecha', label: 'Fecha', t: 'date', half: true }, { k
 const orderDate = o => o.entregado || o.entrega || o.creado || '';
 function renderCaja() {
   const gastos = store.get('gastos') || [], orders = (store.get('orders') || []).filter(o => o.estado !== 'cancelado'), now = new Date(), months = [];
-  for (let k = 11; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); months.push({ key: d.toISOString().slice(0, 7), l: d.toLocaleDateString('es', { month: 'short' }).replace('.', ''), ing: 0, gas: 0 }); }
+  for (let k = 11; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); months.push({ key: ymdLocal(d).slice(0, 7), l: d.toLocaleDateString('es', { month: 'short' }).replace('.', ''), ing: 0, gas: 0 }); }
   for (const o of orders) { const m = months.find(x => orderDate(o).startsWith(x.key)); if (m) m.ing += +o.precio || 0; }
   for (const g of gastos) { const m = months.find(x => (g.fecha || '').startsWith(x.key)); if (m) m.gas += +g.monto || 0; }
   const mes = months[11], neto = mes.ing - mes.gas, anio = months.reduce((a, m) => a + m.ing - m.gas, 0);

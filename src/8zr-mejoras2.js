@@ -144,7 +144,7 @@ function gananciaReal(o, q = cotCfg(), porH = mjPorHora(q)) {
 const _mjStats = renderStats;
 renderStats = function () {
   _mjStats();
-  const q = cotCfg(), porH = mjPorHora(q), desde = new Date(Date.now() - 183 * 864e5).toISOString().slice(0, 10);
+  const q = cotCfg(), porH = mjPorHora(q), desde = ymdLocal(new Date(Date.now() - 183 * 864e5));
   const L = (store.get('orders') || []).filter(o => o.estado !== 'cancelado' && (o.estado === 'entregado' || stepDone(o, 'impreso')) && orderDate(o) >= desde).map(o => ({ o, g: gananciaReal(o, q, porH) })).filter(x => x.g);
   const box = document.createElement('div'); box.className = 'box mj-real'; box.style.marginTop = '18px';
   if (!L.length) { box.innerHTML = '<h3>🎯 Ganancia real contra presupuestada</h3><p class="note">Todavía no hay pedidos impresos con costo guardado en los últimos 6 meses. Cuando guardás un pedido desde el presupuesto lleva el costo; al imprimir desde ☀ Hoy se guarda el tiempo real y los gramos del carrete.</p>'; $('#stats').appendChild(box); return; }
@@ -197,7 +197,7 @@ function planCalc() {
     const resta = printing(o) ? Math.max(0, (+o.horas || 0) - (now - o.inicio) / 3600e3) : +o.horas || 0;
     let f = fleet.includes(o.impresora) ? o.impresora : null, auto = false;
     if (!f) { f = fleet.reduce((m, x) => carga[x] < carga[m] ? x : m, fleet[0]); auto = true; }
-    carga[f] += resta; const finD = planFin(carga[f], hpd, now), finS = finD.toISOString().slice(0, 10);
+    carga[f] += resta; const finD = planFin(carga[f], hpd, now), finS = ymdLocal(finD);
     const dias = o.entrega ? Math.max(0.5, (new Date(o.entrega + 'T20:00') - now) / day) : 0; // días hasta la entrega (a la noche)
     q[f].push({ o, resta, auto, acc: carga[f], fin: finD, late: !!(o.entrega && +o.horas && finS > o.entrega), dias, necesita: o.entrega && dias > 0 ? carga[f] / dias : 0 });
   }

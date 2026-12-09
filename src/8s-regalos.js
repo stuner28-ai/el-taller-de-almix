@@ -31,7 +31,7 @@ function openGiftcards() {
       <button type="button" class="ibtn" data-gp="${k}" title="Imprimir">🖨</button><button type="button" class="ibtn" data-gw="${k}" title="Enviar por WhatsApp">💬</button>${gcActive(g) ? `<button type="button" class="ibtn" data-gu="${k}" title="Marcar como usada">✅</button>` : ''}<button type="button" class="ibtn" data-gd="${k}" title="Borrar">🗑</button></div>`).join('') : '<p class="note">Todavía no creaste gift cards.</p>'}`;
   $('#gcNew').onclick = async () => {
     const v = new Date(); v.setMonth(v.getMonth() + 6);
-    const r = await formDialog('Nueva gift card', [{ k: 'monto', label: 'Monto', t: 'num', req: true, half: true }, { k: 'vence', label: 'Vence', t: 'date', v: v.toISOString().slice(0, 10), half: true }, { k: 'para', label: 'Para (opcional)', half: true }, { k: 'de', label: 'De parte de (opcional)', half: true }, { k: 'msg', label: 'Mensaje (opcional)', t: 'area' }]);
+    const r = await formDialog('Nueva gift card', [{ k: 'monto', label: 'Monto', t: 'num', req: true, half: true }, { k: 'vence', label: 'Vence', t: 'date', v: ymdLocal(v), half: true }, { k: 'para', label: 'Para (opcional)', half: true }, { k: 'de', label: 'De parte de (opcional)', half: true }, { k: 'msg', label: 'Mensaje (opcional)', t: 'area' }]);
     if (r && +r.monto > 0) { const x = giftcards(); x.unshift({ code: gcCode(), monto: +r.monto, saldo: +r.monto, vence: r.vence || '', para: r.para, de: r.de, msg: r.msg, creado: today(), usado: false }); store.set('giftcards', x); toast('Gift card creada ✔ Vuelve a crear tu enlace para clientes para que se pueda usar.'); }
     openGiftcards();
   };

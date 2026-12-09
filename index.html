@@ -426,6 +426,7 @@ const PRINTERS = {
 const Settings = Object.assign({ brand: 'El taller de Almix', printer: 'u1', density: 1.24, currency: '$' },
   JSON.parse(localStorage.getItem('t3d.settings') || '{}'));
 const printer = () => PRINTERS[Settings.printer] || PRINTERS.u1;
+const ymdLocal = (d = new Date()) => { const z = n => String(n).padStart(2, "0"); return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()); }; // fecha del calendario local (toISOString da la de Londres: a la noche ya es mañana)
 const saveSettings = () => localStorage.setItem('t3d.settings', JSON.stringify(Settings));
 
 function toast(msg, err = false) {
@@ -4067,7 +4068,7 @@ function updateHud(sz) {
   $('#extra').classList.toggle('hidden', !extra); $('#extra').innerHTML = extra; $('#btnSvg').classList.toggle('hidden', !S.out.svg);
   applyRealColors(); updateEstimate(); renderLoadedSwatches(); renderChecks(sz); applyClip(); renderCfgPill();
 }
-const fname = (extra = '') => `${slug(Settings.brand)}_${S.tool.id}${extra ? '_' + slug(extra) : ''}_${new Date().toISOString().slice(0, 10)}`;
+const fname = (extra = '') => `${slug(Settings.brand)}_${S.tool.id}${extra ? '_' + slug(extra) : ''}_${ymdLocal()}`;
 $('#parts').addEventListener('click', e => { const a = e.target.closest('[data-dl]'); if (!a) return; const p = S.parts[+a.dataset.dl]; download(new Blob([stlBuffer([p.geo])], { type: 'model/stl' }), fname(p.name) + '.stl'); });
 /* Asigna a cada pieza un cabezal/ranura: mismo color → mismo filamento. El usuario puede cambiarlo. */
 function slotKey() { return S.tool.id + ':' + S.parts.map(p => p.name).join('|'); }
@@ -4210,7 +4211,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const fmtPesos = x => { x = +x || 0; const c = Math.abs(x) < 100 && x % 1 ? 2 : 0; return x.toLocaleString('es-AR', { minimumFractionDigits: c, maximumFractionDigits: c }); }; // pesos: 12.345 · centavos solo en montos chicos
 const money = x => Settings.currency + ' ' + fmtPesos(x);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => ymdLocal();
 function saveList(k, v) { try { store.set(k, v); return true; } catch (e) { toast('Sin espacio en el navegador: usa imágenes más pequeñas o borra productos', true); return false; } }
 async function resizeImage(src, max = 640, type = 'image/jpeg') {
   const img = typeof src === 'string' ? await new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = src; }) : src;
@@ -4715,7 +4716,7 @@ function barChart(data, { h = 180, color = '#ff6a3d', fmt = v => v } = {}) {
 }
 function renderStats() {
   const list = (store.get('orders') || []).filter(o => o.estado !== 'cancelado'), now = new Date(), months = [];
-  for (let k = 11; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); months.push({ key: d.toISOString().slice(0, 7), l: d.toLocaleDateString('es', { month: 'short' }).replace('.', ''), v: 0, g: 0, n: 0 }); }
+  for (let k = 11; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); months.push({ key: ymdLocal(d).slice(0, 7), l: d.toLocaleDateString('es', { month: 'short' }).replace('.', ''), v: 0, g: 0, n: 0 }); }
   const dateOf = o => o.entregado || o.entrega || o.creado || '';
   for (const o of list) { const m = months.find(x => dateOf(o).startsWith(x.key)); if (m) { m.v += +o.precio || 0; m.g += (+o.precio || 0) - (+o.costo || 0); m.n++; } }
   const total = list.reduce((a, o) => a + (+o.precio || 0), 0), withCost = list.filter(o => +o.costo > 0), gan = withCost.reduce((a, o) => a + o.precio - o.costo, 0);
@@ -4744,7 +4745,7 @@ function renderPlan() {
   const fleet = store.get('fleet') || [printer().name], hpd = store.get('planHours') || 10;
   const q = {}; fleet.forEach(f => q[f] = []); for (const o of act) { const f = fleet.includes(o.impresora) ? o.impresora : fleet[0]; q[f].push(o); }
   const day = 864e5, start = Date.now();
-  const cols = fleet.map(f => { let acc = 0; return `<div class="box" style="min-width:260px;flex:1"><h3>🖨 ${esc(f)}</h3><p class="sub">${q[f].reduce((a, o) => a + (+o.horas || 0), 0).toFixed(1)} h en cola</p>${q[f].map(o => { acc += +o.horas || 0; const fin = new Date(start + Math.ceil(acc / hpd) * day), late = o.entrega && fin.toISOString().slice(0, 10) > o.entrega; return `<div style="border:1px solid ${late ? '#e63946' : 'var(--line)'};border-radius:10px;padding:8px 10px;margin:8px 0">
+  const cols = fleet.map(f => { let acc = 0; return `<div class="box" style="min-width:260px;flex:1"><h3>🖨 ${esc(f)}</h3><p class="sub">${q[f].reduce((a, o) => a + (+o.horas || 0), 0).toFixed(1)} h en cola</p>${q[f].map(o => { acc += +o.horas || 0; const fin = new Date(start + Math.ceil(acc / hpd) * day), late = o.entrega && ymdLocal(fin) > o.entrega; return `<div style="border:1px solid ${late ? '#e63946' : 'var(--line)'};border-radius:10px;padding:8px 10px;margin:8px 0">
       <b>${esc(o.producto)}</b> <small style="color:var(--muted)">× ${o.cant || 1}</small><br><small>${esc(o.cliente)} · entrega ${o.entrega ? o.entrega.split('-').reverse().join('/') : '—'}</small>
       <div style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="number" step="0.5" data-ph="${o.id}" value="${o.horas || ''}" placeholder="horas" style="width:70px;border:1px solid var(--line);border-radius:8px;padding:4px"><select data-pf="${o.id}" style="flex:1;border:1px solid var(--line);border-radius:8px;padding:4px">${fleet.map(x => `<option${x === f ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
       <small style="color:${late ? '#e63946' : 'var(--muted)'};font-weight:700">${o.horas ? (late ? '⚠ No llega: termina ' : 'Listo aprox. ') + fin.toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' }) : 'Carga las horas de impresión'}</small></div>`; }).join('') || '<p class="note">Sin trabajos.</p>'}</div>`; }).join('');
@@ -6081,7 +6082,7 @@ const GASTO_FIELDS = [{ k: 'fecha', label: 'Fecha', t: 'date', half: true }, { k
 const orderDate = o => o.entregado || o.entrega || o.creado || '';
 function renderCaja() {
   const gastos = store.get('gastos') || [], orders = (store.get('orders') || []).filter(o => o.estado !== 'cancelado'), now = new Date(), months = [];
-  for (let k = 11; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); months.push({ key: d.toISOString().slice(0, 7), l: d.toLocaleDateString('es', { month: 'short' }).replace('.', ''), ing: 0, gas: 0 }); }
+  for (let k = 11; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); months.push({ key: ymdLocal(d).slice(0, 7), l: d.toLocaleDateString('es', { month: 'short' }).replace('.', ''), ing: 0, gas: 0 }); }
   for (const o of orders) { const m = months.find(x => orderDate(o).startsWith(x.key)); if (m) m.ing += +o.precio || 0; }
   for (const g of gastos) { const m = months.find(x => (g.fecha || '').startsWith(x.key)); if (m) m.gas += +g.monto || 0; }
   const mes = months[11], neto = mes.ing - mes.gas, anio = months.reduce((a, m) => a + m.ing - m.gas, 0);
@@ -6771,7 +6772,7 @@ function addWorkDays(n, unit) {
   if (unit === 'semanas') d.setDate(d.getDate() + n * 7);
   else if (unit === 'corridos') d.setDate(d.getDate() + n);
   else { let k = 0; while (k < n) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w !== 0 && w !== 6) k++; } }
-  return d.toISOString().slice(0, 10);
+  return ymdLocal(d);
 }
 const fechaLarga = iso => new Date(iso + 'T12:00').toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
 function acceptMsg(x) {
@@ -6982,7 +6983,7 @@ function openGiftcards() {
       <button type="button" class="ibtn" data-gp="${k}" title="Imprimir">🖨</button><button type="button" class="ibtn" data-gw="${k}" title="Enviar por WhatsApp">💬</button>${gcActive(g) ? `<button type="button" class="ibtn" data-gu="${k}" title="Marcar como usada">✅</button>` : ''}<button type="button" class="ibtn" data-gd="${k}" title="Borrar">🗑</button></div>`).join('') : '<p class="note">Todavía no creaste gift cards.</p>'}`;
   $('#gcNew').onclick = async () => {
     const v = new Date(); v.setMonth(v.getMonth() + 6);
-    const r = await formDialog('Nueva gift card', [{ k: 'monto', label: 'Monto', t: 'num', req: true, half: true }, { k: 'vence', label: 'Vence', t: 'date', v: v.toISOString().slice(0, 10), half: true }, { k: 'para', label: 'Para (opcional)', half: true }, { k: 'de', label: 'De parte de (opcional)', half: true }, { k: 'msg', label: 'Mensaje (opcional)', t: 'area' }]);
+    const r = await formDialog('Nueva gift card', [{ k: 'monto', label: 'Monto', t: 'num', req: true, half: true }, { k: 'vence', label: 'Vence', t: 'date', v: ymdLocal(v), half: true }, { k: 'para', label: 'Para (opcional)', half: true }, { k: 'de', label: 'De parte de (opcional)', half: true }, { k: 'msg', label: 'Mensaje (opcional)', t: 'area' }]);
     if (r && +r.monto > 0) { const x = giftcards(); x.unshift({ code: gcCode(), monto: +r.monto, saldo: +r.monto, vence: r.vence || '', para: r.para, de: r.de, msg: r.msg, creado: today(), usado: false }); store.set('giftcards', x); toast('Gift card creada ✔ Vuelve a crear tu enlace para clientes para que se pueda usar.'); }
     openGiftcards();
   };
@@ -7642,7 +7643,7 @@ setInterval(() => {
 
 /* ---------- Pantalla “Hoy” ---------- */
 function renderHoy() {
-  const all = ordersAll(), act = all.filter(o => !['entregado', 'cancelado'].includes(o.estado)), t = today(), man = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  const all = ordersAll(), act = all.filter(o => !['entregado', 'cancelado'].includes(o.estado)), t = today(), man = ymdLocal(new Date(Date.now() + 864e5));
   const byDate = (a, b) => (a.entrega || '9999').localeCompare(b.entrega || '9999'), fmt = d => d ? d.split('-').reverse().slice(0, 2).join('/') : '—';
   const toPrint = act.filter(o => ['pendiente', 'imprimiendo'].includes(o.estado) && !stepDone(o, 'impreso') && !printing(o)).sort(byDate), listos = act.filter(o => o.estado === 'listo' || (stepDone(o, 'impreso') && stepDone(o, 'empaque'))).sort(byDate);
   const enProceso = act.filter(o => stepDone(o, 'impreso') && !listos.includes(o)).sort(byDate);
@@ -7755,7 +7756,7 @@ function crud(key, fields, title) {
 
 /* ---------- Resumen ---------- */
 function admResumen(el) {
-  const m = monthNums(), prev = monthNums(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 15).toISOString().slice(0, 7));
+  const m = monthNums(), prev = monthNums(ymdLocal(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 15)).slice(0, 7));
   const os = store.get('orders') || [], act = os.filter(o => !['entregado', 'cancelado'].includes(o.estado)), late = act.filter(o => o.entrega && o.entrega < today());
   const sp = store.get('spools') || [], ins = store.get('insumos') || [], prn = store.get('impresoras') || [];
   const valFil = sp.reduce((a, s) => a + (+s.precio || 0) * (s.resto / (s.total || 1)), 0), valIns = ins.reduce((a, i) => a + (+i.stock || 0) * (+i.costo || 0), 0);
@@ -8173,7 +8174,7 @@ function cotEntrega(horas) {
   const cola = (store.get('orders') || []).filter(o => ['pendiente', 'imprimiendo'].includes(o.estado)).reduce((a, o) => a + (+o.horas || 0), 0);
   const dias = Math.max(1, Math.ceil((cola + horas) / (activas * Math.max(1, +q.hoursDay || 8))) + 1); // +1 día de terminación y empaque
   const d = new Date(); let k = 0; while (k < dias) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) k++; } // sin domingos
-  return { dias, cola, fecha: d.toISOString().slice(0, 10) };
+  return { dias, cola, fecha: ymdLocal(d) };
 }
 /* --- filamento por carrete vs stock --- */
 function cotFilamento(L) {
@@ -9114,7 +9115,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 function renderInicio() {
   const P = $('#inicio'); if (!P) return;
   const hr = new Date().getHours(), saludo = hr < 6 ? 'Buenas noches' : hr < 13 ? 'Buen día' : hr < 20 ? 'Buenas tardes' : 'Buenas noches';
-  const all = ordersAll(), act = all.filter(o => !['entregado', 'cancelado'].includes(o.estado)), t = today(), man = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  const all = ordersAll(), act = all.filter(o => !['entregado', 'cancelado'].includes(o.estado)), t = today(), man = ymdLocal(new Date(Date.now() + 864e5));
   const toPrint = act.filter(o => ['pendiente', 'imprimiendo'].includes(o.estado) && !stepDone(o, 'impreso')), imprimiendo = act.filter(o => printing(o));
   const listos = act.filter(o => o.estado === 'listo' || (stepDone(o, 'impreso') && stepDone(o, 'empaque')));
   const late = act.filter(o => o.entrega && o.entrega < t), pronto = act.filter(o => o.entrega && o.entrega >= t && o.entrega <= man);
@@ -9571,7 +9572,7 @@ function gananciaReal(o, q = cotCfg(), porH = mjPorHora(q)) {
 const _mjStats = renderStats;
 renderStats = function () {
   _mjStats();
-  const q = cotCfg(), porH = mjPorHora(q), desde = new Date(Date.now() - 183 * 864e5).toISOString().slice(0, 10);
+  const q = cotCfg(), porH = mjPorHora(q), desde = ymdLocal(new Date(Date.now() - 183 * 864e5));
   const L = (store.get('orders') || []).filter(o => o.estado !== 'cancelado' && (o.estado === 'entregado' || stepDone(o, 'impreso')) && orderDate(o) >= desde).map(o => ({ o, g: gananciaReal(o, q, porH) })).filter(x => x.g);
   const box = document.createElement('div'); box.className = 'box mj-real'; box.style.marginTop = '18px';
   if (!L.length) { box.innerHTML = '<h3>🎯 Ganancia real contra presupuestada</h3><p class="note">Todavía no hay pedidos impresos con costo guardado en los últimos 6 meses. Cuando guardás un pedido desde el presupuesto lleva el costo; al imprimir desde ☀ Hoy se guarda el tiempo real y los gramos del carrete.</p>'; $('#stats').appendChild(box); return; }
@@ -9624,7 +9625,7 @@ function planCalc() {
     const resta = printing(o) ? Math.max(0, (+o.horas || 0) - (now - o.inicio) / 3600e3) : +o.horas || 0;
     let f = fleet.includes(o.impresora) ? o.impresora : null, auto = false;
     if (!f) { f = fleet.reduce((m, x) => carga[x] < carga[m] ? x : m, fleet[0]); auto = true; }
-    carga[f] += resta; const finD = planFin(carga[f], hpd, now), finS = finD.toISOString().slice(0, 10);
+    carga[f] += resta; const finD = planFin(carga[f], hpd, now), finS = ymdLocal(finD);
     const dias = o.entrega ? Math.max(0.5, (new Date(o.entrega + 'T20:00') - now) / day) : 0; // días hasta la entrega (a la noche)
     q[f].push({ o, resta, auto, acc: carga[f], fin: finD, late: !!(o.entrega && +o.horas && finS > o.entrega), dias, necesita: o.entrega && dias > 0 ? carga[f] / dias : 0 });
   }
@@ -9702,7 +9703,7 @@ function segMarcar(num, campo) {
 const MONO_CATS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'];
 const monoCfg = () => ({ cat: '', tope: 0, extra: 0, ...(store.get('monotributo') || {}) });
 function monoEstado() {
-  const c = monoCfg(), desde = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
+  const c = monoCfg(), desde = ymdLocal(new Date(Date.now() - 365 * 864e5));
   const ventas = (store.get('orders') || []).filter(o => o.estado !== 'cancelado' && orderDate(o) >= desde && orderDate(o) <= today()).reduce((a, o) => a + (+o.precio || 0), 0);
   const total = ventas + (+c.extra || 0), pct = +c.tope > 0 ? total / c.tope * 100 : 0;
   return { ...c, ventas, total, pct, falta: Math.max(0, (+c.tope || 0) - total), nivel: !(+c.tope > 0) ? '' : pct >= 100 ? 'pasado' : pct >= 80 ? 'cerca' : 'ok' };
@@ -9726,7 +9727,7 @@ renderCaja = function () {
 
 /* ---------- 3) Resumen de la semana ---------- */
 function resumenSemana() {
-  const hoy = today(), d7 = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10), d14 = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
+  const hoy = today(), d7 = ymdLocal(new Date(Date.now() - 7 * 864e5)), d14 = ymdLocal(new Date(Date.now() - 14 * 864e5));
   const os = (store.get('orders') || []).filter(o => o.estado !== 'cancelado'), en = (a, b) => os.filter(o => { const f = orderDate(o); return f > a && f <= b; });
   const sem = en(d7, hoy), ant = en(d14, d7), suma = l => l.reduce((a, o) => a + (+o.precio || 0), 0);
   const q = cotCfg(), porH = typeof mjPorHora === 'function' ? mjPorHora(q) : 0;
@@ -9925,8 +9926,8 @@ function mlVentaAPedido(v) {
 }
 
 async function mlTraerVentas(btn) {
-  const c = mlVentasCfg(), hace = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
-  const desde = c.ultima && c.ultima > hace(60) ? new Date(new Date(c.ultima).getTime() - 3 * 864e5).toISOString().slice(0, 10) : hace(30);
+  const c = mlVentasCfg(), hace = n => ymdLocal(new Date(Date.now() - n * 864e5));
+  const desde = c.ultima && c.ultima > hace(60) ? ymdLocal(new Date(new Date(c.ultima).getTime() - 3 * 864e5)) : hace(30);
   if (btn) { btn.disabled = true; btn.textContent = 'Trayendo…'; }
   try {
     const d = await mlPost('ventas', { clave: mlClave(), desde });
@@ -10206,10 +10207,10 @@ function metaCalc() {
   const mes = today().slice(0, 7), orders = (store.get('orders') || []).filter(o => o.estado !== 'cancelado');
   let fijos = gastosFijos().reduce((a, f) => a + (+f.monto || 0), 0), deFijos = fijos > 0;
   if (!fijos) { // sin gastos fijos cargados: promedio de lo anotado en Caja los 3 meses anteriores (sin filamento)
-    const g = store.get('gastos') || [], ms = [1, 2, 3].map(k => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - k); return d.toISOString().slice(0, 7); });
+    const g = store.get('gastos') || [], ms = [1, 2, 3].map(k => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - k); return ymdLocal(d).slice(0, 7); });
     fijos = Math.round(g.filter(x => x.cat !== 'filamento' && ms.some(m => (x.fecha || '').startsWith(m))).reduce((a, x) => a + (+x.monto || 0), 0) / 3);
   }
-  const hace90 = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10), conCosto = orders.filter(o => +o.costo > 0 && +o.precio > 0 && orderDate(o) >= hace90);
+  const hace90 = ymdLocal(new Date(Date.now() - 90 * 864e5)), conCosto = orders.filter(o => +o.costo > 0 && +o.precio > 0 && orderDate(o) >= hace90);
   const ventas90 = conCosto.reduce((a, o) => a + (+o.precio), 0), margen = ventas90 > 0 ? Math.max(0.05, Math.min(0.95, conCosto.reduce((a, o) => a + (+o.precio - +o.costo), 0) / ventas90)) : 0.5;
   const equilibrio = fijos > 0 ? Math.round(fijos / margen) : 0, manual = +store.get('metaMes') || 0, meta = manual || equilibrio;
   const vendido = orders.filter(o => orderDate(o).startsWith(mes)).reduce((a, o) => a + (+o.precio || 0), 0);
@@ -10341,7 +10342,7 @@ async function mlEtiqueta(id, b) {
   } catch (e) { toast('No pude bajar la etiqueta: ' + e.message, true); }
   finally { if (b) b.disabled = false; }
 }
-const despachosUrgentes = () => (store.get('orders') || []).filter(o => o.mlEnvio && o.mlEnvioEstado === 'ready_to_ship' && o.despacharAntes && o.despacharAntes <= new Date(Date.now() + 864e5).toISOString().slice(0, 10));
+const despachosUrgentes = () => (store.get('orders') || []).filter(o => o.mlEnvio && o.mlEnvioEstado === 'ready_to_ship' && o.despacharAntes && o.despacharAntes <= ymdLocal(new Date(Date.now() + 864e5)));
 
 /* Pedidos: botones 📸, 🏷 y marca «debe» */
 const _ordM5 = renderOrders;
@@ -10390,7 +10391,7 @@ const VND_NICHOS = [
 const VND = { nicho: store.get('vndNicho') || 'llavero', cache: {}, cargando: false, dias: store.get('vndDias') ?? 0 };
 
 function vndTusTop(dias) {
-  const desde = dias ? new Date(Date.now() - dias * 864e5).toISOString().slice(0, 10) : '';
+  const desde = dias ? ymdLocal(new Date(Date.now() - dias * 864e5)) : '';
   const m = new Map();
   for (const o of store.get('orders') || []) {
     if (o.estado === 'cancelado' || !o.producto) continue;

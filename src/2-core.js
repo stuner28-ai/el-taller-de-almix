@@ -32,6 +32,7 @@ const PRINTERS = {
 const Settings = Object.assign({ brand: 'El taller de Almix', printer: 'u1', density: 1.24, currency: '$' },
   JSON.parse(localStorage.getItem('t3d.settings') || '{}'));
 const printer = () => PRINTERS[Settings.printer] || PRINTERS.u1;
+const ymdLocal = (d = new Date()) => { const z = n => String(n).padStart(2, "0"); return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()); }; // fecha del calendario local (toISOString da la de Londres: a la noche ya es mañana)
 const saveSettings = () => localStorage.setItem('t3d.settings', JSON.stringify(Settings));
 
 function toast(msg, err = false) {

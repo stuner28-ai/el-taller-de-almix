@@ -179,7 +179,7 @@ setInterval(() => {
 
 /* ---------- Pantalla “Hoy” ---------- */
 function renderHoy() {
-  const all = ordersAll(), act = all.filter(o => !['entregado', 'cancelado'].includes(o.estado)), t = today(), man = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  const all = ordersAll(), act = all.filter(o => !['entregado', 'cancelado'].includes(o.estado)), t = today(), man = ymdLocal(new Date(Date.now() + 864e5));
   const byDate = (a, b) => (a.entrega || '9999').localeCompare(b.entrega || '9999'), fmt = d => d ? d.split('-').reverse().slice(0, 2).join('/') : '—';
   const toPrint = act.filter(o => ['pendiente', 'imprimiendo'].includes(o.estado) && !stepDone(o, 'impreso') && !printing(o)).sort(byDate), listos = act.filter(o => o.estado === 'listo' || (stepDone(o, 'impreso') && stepDone(o, 'empaque'))).sort(byDate);
   const enProceso = act.filter(o => stepDone(o, 'impreso') && !listos.includes(o)).sort(byDate);

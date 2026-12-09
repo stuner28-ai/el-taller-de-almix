@@ -80,7 +80,7 @@ function barChart(data, { h = 180, color = '#ff6a3d', fmt = v => v } = {}) {
 }
 function renderStats() {
   const list = (store.get('orders') || []).filter(o => o.estado !== 'cancelado'), now = new Date(), months = [];
-  for (let k = 11; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); months.push({ key: d.toISOString().slice(0, 7), l: d.toLocaleDateString('es', { month: 'short' }).replace('.', ''), v: 0, g: 0, n: 0 }); }
+  for (let k = 11; k >= 0; k--) { const d = new Date(now.getFullYear(), now.getMonth() - k, 1); months.push({ key: ymdLocal(d).slice(0, 7), l: d.toLocaleDateString('es', { month: 'short' }).replace('.', ''), v: 0, g: 0, n: 0 }); }
   const dateOf = o => o.entregado || o.entrega || o.creado || '';
   for (const o of list) { const m = months.find(x => dateOf(o).startsWith(x.key)); if (m) { m.v += +o.precio || 0; m.g += (+o.precio || 0) - (+o.costo || 0); m.n++; } }
   const total = list.reduce((a, o) => a + (+o.precio || 0), 0), withCost = list.filter(o => +o.costo > 0), gan = withCost.reduce((a, o) => a + o.precio - o.costo, 0);
@@ -109,7 +109,7 @@ function renderPlan() {
   const fleet = store.get('fleet') || [printer().name], hpd = store.get('planHours') || 10;
   const q = {}; fleet.forEach(f => q[f] = []); for (const o of act) { const f = fleet.includes(o.impresora) ? o.impresora : fleet[0]; q[f].push(o); }
   const day = 864e5, start = Date.now();
-  const cols = fleet.map(f => { let acc = 0; return `<div class="box" style="min-width:260px;flex:1"><h3>🖨 ${esc(f)}</h3><p class="sub">${q[f].reduce((a, o) => a + (+o.horas || 0), 0).toFixed(1)} h en cola</p>${q[f].map(o => { acc += +o.horas || 0; const fin = new Date(start + Math.ceil(acc / hpd) * day), late = o.entrega && fin.toISOString().slice(0, 10) > o.entrega; return `<div style="border:1px solid ${late ? '#e63946' : 'var(--line)'};border-radius:10px;padding:8px 10px;margin:8px 0">
+  const cols = fleet.map(f => { let acc = 0; return `<div class="box" style="min-width:260px;flex:1"><h3>🖨 ${esc(f)}</h3><p class="sub">${q[f].reduce((a, o) => a + (+o.horas || 0), 0).toFixed(1)} h en cola</p>${q[f].map(o => { acc += +o.horas || 0; const fin = new Date(start + Math.ceil(acc / hpd) * day), late = o.entrega && ymdLocal(fin) > o.entrega; return `<div style="border:1px solid ${late ? '#e63946' : 'var(--line)'};border-radius:10px;padding:8px 10px;margin:8px 0">
       <b>${esc(o.producto)}</b> <small style="color:var(--muted)">× ${o.cant || 1}</small><br><small>${esc(o.cliente)} · entrega ${o.entrega ? o.entrega.split('-').reverse().join('/') : '—'}</small>
       <div style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="number" step="0.5" data-ph="${o.id}" value="${o.horas || ''}" placeholder="horas" style="width:70px;border:1px solid var(--line);border-radius:8px;padding:4px"><select data-pf="${o.id}" style="flex:1;border:1px solid var(--line);border-radius:8px;padding:4px">${fleet.map(x => `<option${x === f ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
       <small style="color:${late ? '#e63946' : 'var(--muted)'};font-weight:700">${o.horas ? (late ? '⚠ No llega: termina ' : 'Listo aprox. ') + fin.toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' }) : 'Carga las horas de impresión'}</small></div>`; }).join('') || '<p class="note">Sin trabajos.</p>'}</div>`; }).join('');

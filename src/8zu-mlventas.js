@@ -60,8 +60,8 @@ function mlVentaAPedido(v) {
 }
 
 async function mlTraerVentas(btn) {
-  const c = mlVentasCfg(), hace = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
-  const desde = c.ultima && c.ultima > hace(60) ? new Date(new Date(c.ultima).getTime() - 3 * 864e5).toISOString().slice(0, 10) : hace(30);
+  const c = mlVentasCfg(), hace = n => ymdLocal(new Date(Date.now() - n * 864e5));
+  const desde = c.ultima && c.ultima > hace(60) ? ymdLocal(new Date(new Date(c.ultima).getTime() - 3 * 864e5)) : hace(30);
   if (btn) { btn.disabled = true; btn.textContent = 'Trayendo…'; }
   try {
     const d = await mlPost('ventas', { clave: mlClave(), desde });

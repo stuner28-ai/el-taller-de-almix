@@ -22,7 +22,7 @@ function segMarcar(num, campo) {
 const MONO_CATS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'];
 const monoCfg = () => ({ cat: '', tope: 0, extra: 0, ...(store.get('monotributo') || {}) });
 function monoEstado() {
-  const c = monoCfg(), desde = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
+  const c = monoCfg(), desde = ymdLocal(new Date(Date.now() - 365 * 864e5));
   const ventas = (store.get('orders') || []).filter(o => o.estado !== 'cancelado' && orderDate(o) >= desde && orderDate(o) <= today()).reduce((a, o) => a + (+o.precio || 0), 0);
   const total = ventas + (+c.extra || 0), pct = +c.tope > 0 ? total / c.tope * 100 : 0;
   return { ...c, ventas, total, pct, falta: Math.max(0, (+c.tope || 0) - total), nivel: !(+c.tope > 0) ? '' : pct >= 100 ? 'pasado' : pct >= 80 ? 'cerca' : 'ok' };
@@ -46,7 +46,7 @@ renderCaja = function () {
 
 /* ---------- 3) Resumen de la semana ---------- */
 function resumenSemana() {
-  const hoy = today(), d7 = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10), d14 = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
+  const hoy = today(), d7 = ymdLocal(new Date(Date.now() - 7 * 864e5)), d14 = ymdLocal(new Date(Date.now() - 14 * 864e5));
   const os = (store.get('orders') || []).filter(o => o.estado !== 'cancelado'), en = (a, b) => os.filter(o => { const f = orderDate(o); return f > a && f <= b; });
   const sem = en(d7, hoy), ant = en(d14, d7), suma = l => l.reduce((a, o) => a + (+o.precio || 0), 0);
   const q = cotCfg(), porH = typeof mjPorHora === 'function' ? mjPorHora(q) : 0;

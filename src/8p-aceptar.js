@@ -8,7 +8,7 @@ function addWorkDays(n, unit) {
   if (unit === 'semanas') d.setDate(d.getDate() + n * 7);
   else if (unit === 'corridos') d.setDate(d.getDate() + n);
   else { let k = 0; while (k < n) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w !== 0 && w !== 6) k++; } }
-  return d.toISOString().slice(0, 10);
+  return ymdLocal(d);
 }
 const fechaLarga = iso => new Date(iso + 'T12:00').toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
 function acceptMsg(x) {

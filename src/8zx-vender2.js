@@ -13,7 +13,7 @@ const VND_NICHOS = [
 const VND = { nicho: store.get('vndNicho') || 'llavero', cache: {}, cargando: false, dias: store.get('vndDias') ?? 0 };
 
 function vndTusTop(dias) {
-  const desde = dias ? new Date(Date.now() - dias * 864e5).toISOString().slice(0, 10) : '';
+  const desde = dias ? ymdLocal(new Date(Date.now() - dias * 864e5)) : '';
   const m = new Map();
   for (const o of store.get('orders') || []) {
     if (o.estado === 'cancelado' || !o.producto) continue;

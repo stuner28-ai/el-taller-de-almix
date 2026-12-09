@@ -8,7 +8,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const fmtPesos = x => { x = +x || 0; const c = Math.abs(x) < 100 && x % 1 ? 2 : 0; return x.toLocaleString('es-AR', { minimumFractionDigits: c, maximumFractionDigits: c }); }; // pesos: 12.345 · centavos solo en montos chicos
 const money = x => Settings.currency + ' ' + fmtPesos(x);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => ymdLocal();
 function saveList(k, v) { try { store.set(k, v); return true; } catch (e) { toast('Sin espacio en el navegador: usa imágenes más pequeñas o borra productos', true); return false; } }
 async function resizeImage(src, max = 640, type = 'image/jpeg') {
   const img = typeof src === 'string' ? await new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = src; }) : src;

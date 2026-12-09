@@ -4,7 +4,7 @@
 function renderInicio() {
   const P = $('#inicio'); if (!P) return;
   const hr = new Date().getHours(), saludo = hr < 6 ? 'Buenas noches' : hr < 13 ? 'Buen día' : hr < 20 ? 'Buenas tardes' : 'Buenas noches';
-  const all = ordersAll(), act = all.filter(o => !['entregado', 'cancelado'].includes(o.estado)), t = today(), man = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  const all = ordersAll(), act = all.filter(o => !['entregado', 'cancelado'].includes(o.estado)), t = today(), man = ymdLocal(new Date(Date.now() + 864e5));
   const toPrint = act.filter(o => ['pendiente', 'imprimiendo'].includes(o.estado) && !stepDone(o, 'impreso')), imprimiendo = act.filter(o => printing(o));
   const listos = act.filter(o => o.estado === 'listo' || (stepDone(o, 'impreso') && stepDone(o, 'empaque')));
   const late = act.filter(o => o.entrega && o.entrega < t), pronto = act.filter(o => o.entrega && o.entrega >= t && o.entrega <= man);
