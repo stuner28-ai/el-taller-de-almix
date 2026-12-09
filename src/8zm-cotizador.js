@@ -199,19 +199,20 @@ function cotUnzip(buf) { // lector mínimo de ZIP (3MF) con inflateSync
 async function cotDesdeArchivo(f) {
   if (await orcaListo()) { // Snapmaker Orca en esta PC: gramos y tiempo exactos del laminado real
     toast('Laminando ' + f.name + ' con Orca…');
-    try { const d = await orcaLaminar(f); return cotLinea({ tipo: 'archivo', medido: true, nombre: d.nombre, gramos: d.gramos, horas: Math.floor(d.minutos / 60), mins: d.minutos % 60, notas: `Laminado con Orca · ${d.perfil}` }); }
+    try { const d = await orcaLaminar(f); if (d.aviso) toast(d.aviso, true); return cotLinea({ tipo: 'archivo', medido: true, nombre: d.nombre, gramos: d.gramos, horas: Math.floor(d.minutos / 60), mins: d.minutos % 60, cambios: d.cambios || 0, notas: `Laminado con Orca · ${d.perfil}${d.colores > 1 ? ` · ${d.colores} colores` : ''}` }); }
     catch (e) { toast(`Orca no pudo con ${f.name}: uso la estimación por volumen`, true); }
   }
   const q = cotCfg(), pp = printProfile(), buf = await f.arrayBuffer(); let cm3 = 0, colores = 1;
   if (/\.stl$/i.test(f.name)) cm3 = Math.abs(signedVolume(parseSTL(buf))) / 1000;
   else {
     const z = cotUnzip(buf), model = Object.keys(z).find(k => /\.model$/i.test(k)); if (!model) throw new Error('No encontré el modelo dentro del 3MF');
-    const xml = strFromU8(z[model]); const objs = [...xml.matchAll(/<object\b[^>]*>([\s\S]*?)<\/object>/g)]; const ext = new Set();
+    const xml = strFromU8(z[model]); const objs = [...xml.matchAll(/<object\b[^>]*>([\s\S]*?)<\/object>/g)]; const ext = new Set(); let pint = false;
     for (const o of objs) { const vs = [...o[1].matchAll(/<vertex x="([-\d.e]+)" y="([-\d.e]+)" z="([-\d.e]+)"/g)].map(m => [+m[1], +m[2], +m[3]]); if (!vs.length) continue;
-      let vol = 0; for (const t of o[1].matchAll(/<triangle v1="(\d+)" v2="(\d+)" v3="(\d+)"[^>]*?(?:paint_color="([^"]*)")?/g)) { const a = vs[+t[1]], b = vs[+t[2]], c = vs[+t[3]]; vol += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6; if (t[4]) ext.add(t[4]); }
+      let vol = 0; for (const t of o[1].matchAll(/<triangle v1="(\d+)" v2="(\d+)" v3="(\d+)"[^>]*?(?:paint_color="([^"]*)")?/g)) { const a = vs[+t[1]], b = vs[+t[2]], c = vs[+t[3]]; vol += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6; if (t[4]) pint = true; }
       cm3 += Math.abs(vol) / 1000; }
     const cfg = Object.keys(z).find(k => /model_settings\.config$/i.test(k)); if (cfg) for (const m of strFromU8(z[cfg]).matchAll(/key="extruder" value="(\d+)"/g)) ext.add('e' + m[1]);
-    colores = Math.max(1, ext.size);
+    const ps = Object.keys(z).find(k => /project_settings\.config$/i.test(k)); let cols = []; try { cols = ps ? JSON.parse(strFromU8(z[ps])).filament_colour || [] : []; } catch { } // lo pintado guarda códigos, no colores
+    colores = Math.max(1, pint && cols.length ? new Set(cols.map(c => String(c).toUpperCase())).size : ext.size);
   }
   if (!(cm3 > 0)) throw new Error('No pude calcular el volumen');
   const g = Math.max(1, Math.round(cm3 * Settings.density * q.fill / 100)), h = g / Math.max(1, pp.gph);

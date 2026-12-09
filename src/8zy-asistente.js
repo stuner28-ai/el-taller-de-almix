@@ -341,8 +341,9 @@ function asiCotizar(L) {
 const ORCA_URL = 'http://127.0.0.1:8739';
 const ORCA = { ok: null, t: 0, ocupado: false, ult: store.get('orcaUlt') || null, err: '', perm: '' };
 const ORCA_OPC = { targetAddressSpace: 'loopback' }; // Chrome: pedido a esta misma PC
-const orcaCfg = () => Object.assign({ material: 'PLA', capa: '0.20' }, store.get('orcaCfg') || {});
+const orcaCfg = () => Object.assign({ material: 'PLA', capa: '0.20', relleno: '', soportes: '' }, store.get('orcaCfg') || {});
 const orcaMinTxt = m => m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
+const orcaHist = () => store.get('orcaHist') || [];
 async function orcaListo(forzar) {
   if (!forzar && ORCA.ok !== null && Date.now() - ORCA.t < 60000) return ORCA.ok;
   try { const d = await (await fetch(ORCA_URL + '/estado', { ...ORCA_OPC, signal: AbortSignal.timeout(1500) })).json(); ORCA.ok = !!(d.ok && d.orca && d.perfiles); } catch { ORCA.ok = false; }
@@ -351,34 +352,58 @@ async function orcaListo(forzar) {
 }
 async function orcaLaminar(f, o = {}) {
   const c = Object.assign(orcaCfg(), o), p = new URLSearchParams({ nombre: f.name, material: c.material, capa: c.capa });
+  if (c.relleno !== '') p.set('relleno', c.relleno); if (c.soportes !== '') p.set('soportes', c.soportes);
   const r = await fetch(`${ORCA_URL}/laminar?${p}`, { ...ORCA_OPC, method: 'POST', body: f, headers: { 'Content-Type': 'application/octet-stream' } });
   const d = await r.json(); if (!d.ok) throw new Error(d.error || 'Orca no pudo laminar');
   d.gramos = Math.max(1, Math.round(d.gramos)); d.nombre = f.name.replace(/\.(stl|3mf|obj|step|stp)$/i, ''); d.fecha = asiHoy();
-  ORCA.ult = d; store.set('orcaUlt', d); return d;
+  d.cambios = d.sin_colores && d.colores > 1 ? (d.colores - 1) * 20 : 0; // Orca no pudo con los colores: estimamos los cambios como el Cotizador
+  delete d.por_color; delete d.detalle;
+  ORCA.ult = d; store.set('orcaUlt', d); store.set('orcaHist', [d, ...orcaHist().filter(x => x.id !== d.id)].slice(0, 8)); return d;
+}
+function orcaPrecio(u) { // precio sugerido con Mis costos, igual que el Cotizador
+  try { const q = cotCfg(), r = cotCalcLinea(cotLinea({ gramos: u.gramos, horas: Math.floor(u.minutos / 60), mins: u.minutos % 60, cambios: u.cambios || 0, medido: true }), q), red = +q.roundTo || 0; return red > 0 ? Math.ceil(r.calculado / red) * red : Math.round(r.calculado); } catch { return 0; }
 }
 async function orcaAbrir(id) {
   try { const d = await (await fetch(`${ORCA_URL}/abrir?id=${encodeURIComponent(id)}`, { ...ORCA_OPC, method: 'POST' })).json(); toast(d.ok ? 'Abriendo en Snapmaker Orca…' : d.error, !d.ok); }
   catch { toast('No encontré el ayudante de Orca en esta PC', true); }
 }
+async function orcaGcode(u) {
+  try {
+    const r = await fetch(`${ORCA_URL}/gcode?id=${encodeURIComponent(u.id)}`, ORCA_OPC); if (!r.ok) throw new Error((await r.json()).error);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = u.nombre + '.gcode'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast('G-code descargado: pasalo a la U1 por USB o con la app de Snapmaker');
+  } catch (e) { toast(e.message && e.message !== 'Failed to fetch' ? e.message : 'No encontré el ayudante de Orca en esta PC', true); }
+}
 function orcaHTML() {
-  const c = orcaCfg(), u = ORCA.ult;
+  const c = orcaCfg(), u = ORCA.ult, h = orcaHist().filter(x => !u || x.id !== u.id), pv = u ? orcaPrecio(u) : 0;
+  const sel = (k, ops) => `<select data-orcak="${k}">${ops.map(([v, t]) => `<option value="${v}"${String(c[k]) === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
   const est = ORCA.ok === null ? '<small class="orca-st">Buscando…</small>' : ORCA.ok ? '<small class="orca-st on">● Conectado</small>' : '<small class="orca-st">○ Apagado</small>';
   return `<div class="asi-bar" style="justify-content:space-between"><b>🧩 Snapmaker Orca</b>${est}</div>
     ${ORCA.ok === false && ORCA.perm === 'denied' ? `<p class="note" style="margin:6px 0">Si el ayudante ya está abierto, Chrome está bloqueando el acceso a esta PC: tocá el ícono a la izquierda de la dirección → <b>Configuración del sitio</b> → <b>Acceso a la red local</b> (o «Dispositivos de la red local») → <b>Permitir</b>, y recargá.</p>` : ''}
-    ${ORCA.ok === false ? `<p class="note" style="margin:6px 0">Para laminar con Orca, en esta PC abrí <b>«Iniciar ayudante Orca»</b> (está en la carpeta del taller, <code>_privado\\orca</code>) y tocá «Buscar de nuevo». Solo funciona en la PC donde está Orca.</p>
-      <button type="button" class="btn ghost sm" data-orcare>Buscar de nuevo</button>` : ORCA.ok ? `<p class="note" style="margin:6px 0 8px">Mandale un STL o 3MF: lo lamina con los perfiles de la U1 sin abrir la ventana y te dice los gramos y el tiempo exactos.</p>
-      <div class="asi-bar"><select data-orcak="material" title="Material">${['PLA', 'PLA High Speed', 'PETG', 'PETG HF', 'ABS', 'ASA', 'TPU', 'PCTG'].map(m => `<option${m === c.material ? ' selected' : ''}>${m}</option>`).join('')}</select>
-        <select data-orcak="capa" title="Altura de capa">${['0.08', '0.12', '0.16', '0.20', '0.24', '0.28'].map(m => `<option value="${m}"${m === c.capa ? ' selected' : ''}>capa ${m} mm</option>`).join('')}</select>
-        <label class="btn acc sm" style="cursor:pointer">${ORCA.ocupado ? '⏳ Laminando…' : '📐 Laminar archivo'}<input type="file" accept=".stl,.3mf,.obj,.step,.stp" data-orcaf hidden${ORCA.ocupado ? ' disabled' : ''}></label></div>` : ''}
+    ${ORCA.ok === false ? `<p class="note" style="margin:6px 0">Para laminar con Orca, en esta PC abrí <b>«Iniciar ayudante Orca (sin ventana)»</b> (está en la carpeta del taller, <code>_privado\\orca</code>) y tocá «Buscar de nuevo». Con <b>«Arrancar con Windows»</b> queda prendido siempre. Solo funciona en la PC donde está Orca.</p>
+      <button type="button" class="btn ghost sm" data-orcare>Buscar de nuevo</button>` : ORCA.ok ? `<p class="note" style="margin:6px 0 8px">Mandale un STL o 3MF: lo lamina con los perfiles de la U1 sin abrir la ventana y te dice los gramos, el tiempo y el precio sugerido.</p>
+      <div class="asi-bar orca-opc">${sel('material', ['PLA', 'PLA High Speed', 'PETG', 'PETG HF', 'ABS', 'ASA', 'TPU', 'PCTG'].map(m => [m, m]))}
+        ${sel('capa', ['0.08', '0.12', '0.16', '0.20', '0.24', '0.28'].map(m => [m, `capa ${m} mm`]))}
+        ${sel('relleno', [['', 'relleno del perfil'], ...['10', '15', '20', '30', '50', '100'].map(m => [m, `relleno ${m}%`])])}
+        ${sel('soportes', [['', 'soportes del perfil'], ['1', 'con soportes'], ['0', 'sin soportes']])}</div>
+      <div class="asi-bar"><label class="btn acc sm" style="cursor:pointer">${ORCA.ocupado ? '⏳ Laminando…' : '📐 Laminar archivo'}<input type="file" accept=".stl,.3mf,.obj,.step,.stp" data-orcaf hidden${ORCA.ocupado ? ' disabled' : ''}></label></div>` : ''}
     ${ORCA.err ? `<p class="note" style="color:#e63946;margin:6px 0 0">${esc(ORCA.err)}</p>` : ''}
-    ${u ? `<div class="orca-res"><span><b>${esc(u.nombre)}</b><small>${esc(u.perfil || '')} · ${esc(u.fecha || '')}</small></span><span class="orca-num">${u.gramos} g · ${orcaMinTxt(u.minutos)}</span>
-      <div class="asi-bar"><button type="button" class="btn ghost sm" data-orcacot>💲 Pasar al Cotizador</button>${ORCA.ok ? `<button type="button" class="btn ghost sm" data-orcaab="${esc(u.id)}">↗ Abrir en Orca</button>` : ''}</div></div>` : ''}`;
+    ${u ? `<div class="orca-res"><span><b>${esc(u.nombre)}</b><small>${esc(u.perfil || '')} · ${esc(u.fecha || '')}${u.colores > 1 ? ` · ${u.colores} colores` : ''}</small></span><span class="orca-num">${u.gramos} g · ${orcaMinTxt(u.minutos)}${pv ? `<small>precio sugerido ${money(pv)}</small>` : ''}</span>
+      ${u.aviso ? `<p class="note" style="margin:0;width:100%">⚠ ${esc(u.aviso)}${u.cambios ? ` Para el precio sumé ${u.cambios} cambios de color estimados.` : ''}</p>` : ''}
+      <div class="asi-bar"><button type="button" class="btn ghost sm" data-orcacot>💲 Al Cotizador</button>${ORCA.ok ? `<button type="button" class="btn ghost sm" data-orcagc>⬇ G-code</button><button type="button" class="btn ghost sm" data-orcaab="${esc(u.id)}">↗ Abrir en Orca</button>` : ''}</div></div>` : ''}
+    ${h.length ? `<details class="orca-hist"><summary>Laminados anteriores (${h.length})</summary>${h.map(x => `<button type="button" data-orcah="${esc(x.id)}"><span>${esc(x.nombre)}</span><small>${x.gramos} g · ${orcaMinTxt(x.minutos)} · ${esc(x.fecha || '')}</small></button>`).join('')}</details>` : ''}`;
 }
 function orcaPintar() { const b = $('#asistente .asi-orca'); if (b) b.innerHTML = orcaHTML(); }
 async function orcaClick(ev) {
   if (ev.target.closest('[data-orcare]')) { ORCA.ok = null; orcaPintar(); await orcaListo(true); return orcaPintar(); }
-  if (ev.target.closest('[data-orcacot]') && ORCA.ult) return asiCotizar(ORCA.ult);
+  if (ev.target.closest('[data-orcacot]') && ORCA.ult) return orcaAlCotizador(ORCA.ult);
+  if (ev.target.closest('[data-orcagc]') && ORCA.ult) return orcaGcode(ORCA.ult);
   const a = ev.target.closest('[data-orcaab]'); if (a) return orcaAbrir(a.dataset.orcaab);
+  const hb = ev.target.closest('[data-orcah]'); if (hb) { const x = orcaHist().find(y => y.id === hb.dataset.orcah); if (x) { ORCA.ult = x; store.set('orcaUlt', x); orcaPintar(); } }
+}
+function orcaAlCotizador(u) { // suma una línea al presupuesto en curso, con los números del laminado
+  COT.lineas.push(cotLinea({ tipo: 'archivo', medido: true, nombre: u.nombre, gramos: u.gramos, horas: Math.floor(u.minutos / 60), mins: u.minutos % 60, cambios: u.cambios || 0, notas: `Laminado con Orca · ${u.perfil}` }));
+  cotGuardarBorrador(); cotTab = 'nuevo'; location.hash = '#/quote'; window.focus(); toast(`Sumé «${u.nombre}» al presupuesto`);
 }
 async function orcaCambio(ev) {
   const t = ev.target;
@@ -386,7 +411,7 @@ async function orcaCambio(ev) {
   if (t.dataset.orcaf !== undefined && t.files[0]) {
     const f = t.files[0]; ORCA.ocupado = true; ORCA.err = ''; orcaPintar();
     try {
-      const d = await orcaLaminar(f), txt = `Laminé «${d.nombre}» con Orca: ${d.gramos} gramos y ${orcaMinTxt(d.minutos)} de impresión (${d.perfil}).`;
+      const d = await orcaLaminar(f), pv = orcaPrecio(d), txt = `Laminé «${d.nombre}» con Orca: ${d.gramos} gramos y ${orcaMinTxt(d.minutos)} de impresión${pv ? `; con tus costos, cobralo unos ${money(pv)}` : ''}.${d.aviso ? ' Ojo: ' + d.aviso : ''}`;
       ASI.chat.push({ rol: 'asistente', texto: txt, lectura: { nombre: d.nombre, gramos: d.gramos, minutos: d.minutos } }); ORCA.ocupado = false; asiRefrescar(); asiHablar(txt);
     } catch (e) { ORCA.ocupado = false; ORCA.err = e.message === 'Failed to fetch' ? 'Se cortó la conexión con el ayudante de Orca.' : e.message; orcaPintar(); }
   }
@@ -645,5 +670,6 @@ body.asi-pipbody .asi-panel{display:flex;flex-direction:column;min-height:calc(1
 .asi-mt{display:grid;grid-template-columns:1fr 90px auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:13.5px}.asi-mt small{display:block;color:var(--muted);font-size:11.5px}
 .asi-mt i{height:8px;border-radius:6px;background:linear-gradient(90deg,#2a9d8f var(--p),var(--line) var(--p))}.asi-mt.vence i{background:#e63946}.asi-mt.vence small{color:#e63946;font-weight:600}
 .orca-st{color:var(--muted);font-size:12px}.orca-st.on{color:#2a9d8f;font-weight:600}
-.orca-res{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:13.5px}.orca-res small{display:block;color:var(--muted);font-size:11.5px}.orca-num{font-weight:700;font-size:15px}.orca-res .asi-bar{width:100%}
+.orca-res{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:13.5px}.orca-res small{display:block;color:var(--muted);font-size:11.5px}.orca-num{font-weight:700;font-size:15px;text-align:right}.orca-num small{display:block;font-weight:600;color:#2a9d8f;font-size:12.5px}.orca-opc select{flex:1 1 130px}
+.orca-hist{margin-top:8px;font-size:13px}.orca-hist summary{cursor:pointer;color:var(--muted)}.orca-hist button{display:flex;justify-content:space-between;gap:8px;width:100%;background:none;border:0;border-top:1px solid var(--line);padding:6px 2px;cursor:pointer;color:inherit;font:inherit;text-align:left}.orca-hist small{color:var(--muted)}.orca-res .asi-bar{width:100%}
 </style>`);
