@@ -78,11 +78,29 @@ function b3dCrearCarpeta(nombre, m) {
 const b3dOrden = l => [...l.listas].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
 
 /* ---------- Estado de la pantalla ---------- */
-const B3D = { tab: 'buscar', sub: 'favoritos', q: '', terms: [], repo: 'all', formato: 'ambos', gratis: false, res: [], estado: [], local: false, busy: false, token: 0, lista: null };
+const B3D = { tab: 'buscar', sub: 'favoritos', q: '', terms: [], repo: 'all', formato: 'ambos', gratis: false, colores: store.get('b3dCol') || 'todos', cab: +store.get('b3dCab') || 4, colSin: false, res: [], estado: [], local: false, busy: false, token: 0, lista: null };
 const b3dIdx = new Map(); // modelos mostrados, para los botones de las tarjetas
 
 function b3dFormato(m) { return m.formatos && m.formatos.length ? ['STL', '3MF'].filter(f => m.formatos.includes(f)).join(' · ') : 'Formato a confirmar'; }
+/* ---- Colores: cuántos colores usa cada perfil publicado (MakerWorld y Snapmaker Space lo informan; Printables no) ----
+   Sirve para buscar modelos multicolor que entren en los cabezales de tu impresora (la U1 tiene 4). */
+function b3dColInfo(m) {
+  if (m.local || !B3D_FICHA.includes(m.repo) || m.repo === 'printables' || !b3dIdFicha(m)) return { e: 'sin' };
+  const f = b3dFichas.get(b3dKey(m)); if (!f) return { e: 'pend' }; if (!f.p.length) return { e: 'sin' };
+  const cs = [...new Set(f.p.map(p => +p.colores || 1))].sort((a, b) => a - b), entra = cs.filter(c => c <= B3D.cab);
+  return { e: 'ok', cs, mejor: entra.length ? entra[entra.length - 1] : 0, min: cs[0], max: cs[cs.length - 1] };
+}
+const b3dTermColor = t => t.length > 1 ? [...new Set([t[0], t[1] + ' multicolor', ...t.slice(1)])].slice(0, 4) : [t[0], t[0] + ' multicolor'];
+function b3dColTag(m) {
+  const c = b3dColInfo(m); if (c.e !== 'ok') return c.e === 'pend' && B3D.colores !== 'todos' ? '<span class="b3col q">🎨 …</span>' : '';
+  if (c.mejor >= 2) return `<span class="b3col si" title="Tiene un perfil de ${c.mejor} colores: entra en tus ${B3D.cab} cabezales">🎨 ${c.mejor} colores${c.max > c.mejor ? ' (o ' + c.max + ')' : ''}</span>`;
+  if (c.max > B3D.cab) return `<span class="b3col no" title="Sus perfiles usan más colores que tus ${B3D.cab} cabezales">🎨 ${c.min} colores · más que tus ${B3D.cab}</span>`;
+  return '<span class="b3col">1 color</span>';
+}
 function b3dPasa(m) {
+  if (B3D.colores !== 'todos') { const c = b3dColInfo(m);
+    if (c.e === 'pend') return false; if (c.e === 'sin') { if (!B3D.colSin) return false; }
+    else if (B3D.colores === 'multi' ? c.mejor < 2 : !c.cs.includes(1)) return false; }
   if (B3D.gratis && m.gratis !== true) return false;
   if (B3D.formato !== 'ambos' && m.formatos && m.formatos.length && !m.formatos.includes(B3D.formato)) return false;
   return true;
@@ -93,7 +111,7 @@ function b3dCard(m) {
   return `<article class="b3c" data-k="${esc(k)}">
     <a class="b3img" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${m.img ? `<img src="${esc(m.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span>🧊</span></a>
     <div class="b3b"><b class="b3t" title="${esc(m.titulo)}">${esc(m.titulo)}</b>
-      <div class="b3tags"><span class="b3r">${esc(rn)}</span><span class="b3f${m.formatos && m.formatos.length ? '' : ' q'}">${esc(b3dFormato(m))}</span>${m.gratis === true ? '<span class="b3g">Gratis</span>' : m.gratis === false ? '<span class="b3p">De pago</span>' : ''}</div>
+      <div class="b3tags">${b3dColTag(m)}<span class="b3r">${esc(rn)}</span><span class="b3f${m.formatos && m.formatos.length ? '' : ' q'}">${esc(b3dFormato(m))}</span>${m.gratis === true ? '<span class="b3g">Gratis</span>' : m.gratis === false ? '<span class="b3p">De pago</span>' : ''}</div>
       ${b3dCostoHTML(m)}
       <div class="b3a"><a class="btn acc sm" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">Ver ficha y descargar ↗</a>
         <button class="btn ghost sm b3fav${fav ? ' on' : ''}" data-b3="fav" title="${fav ? 'Quitar de favoritos' : 'Guardar en favoritos'}">${fav ? '★' : '☆'}</button>
@@ -121,12 +139,19 @@ function b3dRenderBuscar() {
         <select id="b3repo" title="Repositorio"><option value="all">Todos los repositorios</option>${repos}</select>
         <label class="chk"><input type="checkbox" id="b3gratis"${B3D.gratis ? ' checked' : ''}> Solo gratis</label>
       </div>
+      <div class="b3fil b3colf">
+        <span class="b3seg" role="group" aria-label="Colores">${[['todos', '🎨 Cualquier color'], ['multi', B3D.cab > 2 ? `Multicolor (2 a ${B3D.cab})` : 'Multicolor (2)'], ['uno', '1 color']].map(([v, n]) => `<button type="button" class="${B3D.colores === v ? 'on' : ''}" data-b3col="${v}">${n}</button>`).join('')}</span>
+        <label class="b3cab" title="Cuántos colores imprime tu impresora a la vez">Cabezales <select id="b3cab">${[2, 3, 4, 5, 6, 8].map(n => `<option${n === B3D.cab ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+        ${B3D.colores !== 'todos' ? `<small class="note">Se fija en los perfiles publicados en <b>MakerWorld</b> y <b>Snapmaker Space</b> (estos ya vienen armados para la U1). Los demás sitios no informan colores.</small>` : ''}
+      </div>
       <p class="note" id="b3terms" style="margin:4px 0 0">${B3D.terms.length > 1 ? 'También buscamos: <b>' + B3D.terms.slice(1).map(esc).join('</b>, <b>') + '</b>' : 'Escribí en español: los términos comunes se buscan también en inglés (maceta → planter, flower pot).'}</p>
     </form>
     <div id="b3estado"></div><div class="b3grid" id="b3res"></div><div id="b3mas"></div>`;
   $('#b3form').onsubmit = e => { e.preventDefault(); b3dBuscar($('#b3q').value); };
   $('#b3body').querySelectorAll('[data-b3fmt]').forEach(b => b.onclick = () => { B3D.formato = b.dataset.b3fmt; $('#b3body').querySelectorAll('[data-b3fmt]').forEach(x => x.classList.toggle('on', x === b)); b3dPintar(); });
   $('#b3gratis').onchange = e => { B3D.gratis = e.target.checked; b3dPintar(); };
+  $('#b3body').querySelectorAll('[data-b3col]').forEach(b => b.onclick = () => { const antes = B3D.colores; B3D.colores = b.dataset.b3col; store.set('b3dCol', B3D.colores); B3D.colSin = false; b3dRenderBuscar(); if (B3D.q && (antes === 'multi') !== (B3D.colores === 'multi')) b3dBuscar(B3D.q); });
+  $('#b3cab').onchange = e => { B3D.cab = +e.target.value; store.set('b3dCab', B3D.cab); b3dRenderBuscar(); };
   $('#b3repo').onchange = e => { B3D.repo = e.target.value; if (B3D.q) b3dBuscar(B3D.q); };
   b3dPintar();
   if (!B3D.q) setTimeout(() => { const i = $('#b3q'); if (i && matchMedia('(min-width:861px)').matches) i.focus(); });
@@ -135,14 +160,21 @@ function b3dRenderBuscar() {
 function b3dPintar() {
   const box = $('#b3res'); if (!box) return;
   const vis = B3D.res.filter(b3dPasa).sort((a, b) => (b.formatos.length ? 1 : 0) - (a.formatos.length ? 1 : 0));
+  if (B3D.colores === 'multi') vis.sort((a, b) => (b3dColInfo(b).mejor || 0) - (b3dColInfo(a).mejor || 0) || (b.repo === 'snapmaker') - (a.repo === 'snapmaker')); // primero los que aprovechan más cabezales
+  let colTxt = '';
+  if (B3D.colores !== 'todos' && B3D.res.length) {
+    const inf = B3D.res.map(b3dColInfo), pend = inf.filter(c => c.e === 'pend').length, sin = inf.filter(c => c.e === 'sin').length;
+    colTxt = `${pend ? `<span class="b3spin"></span> Revisando colores de ${pend} modelo${pend > 1 ? 's' : ''}… ` : ''}${sin ? `<button type="button" class="btn ghost sm" data-b3colsin>${B3D.colSin ? 'Ocultar' : 'Mostrar'} ${sin} sin datos de color</button>` : ''}`;
+  }
   const est = $('#b3estado');
   if (est) {
     const fuentes = B3D.estado.map(([n, ok, t]) => `<span class="b3src ${ok ? 'ok' : 'ko'}" title="${esc(t)}">${ok ? '✓' : '✕'} ${esc(n)}</span>`).join('');
     est.innerHTML = !B3D.q ? '' : `${B3D.local ? `<div class="box b3aviso"><b>⚠ No pudimos consultar los repositorios ahora.</b> Te mostramos coincidencias de <b>tu catálogo local</b>. Probá de nuevo en un rato o seguí la búsqueda con los enlaces de abajo.</div>` : ''}
-      <p class="note b3meta">${B3D.busy ? '<span class="b3spin"></span> Buscando… ' : ''}${B3D.res.length ? `<b>${vis.length}</b> de ${B3D.res.length} modelos con estos filtros` : B3D.busy ? '' : 'Sin resultados con estos filtros.'} ${fuentes}</p>`;
+      <p class="note b3meta">${B3D.busy ? '<span class="b3spin"></span> Buscando… ' : ''}${colTxt}${B3D.res.length ? `<b>${vis.length}</b> de ${B3D.res.length} modelos con estos filtros` : B3D.busy ? '' : 'Sin resultados con estos filtros.'} ${fuentes}</p>`;
   }
   b3dIdx.clear();
   box.innerHTML = vis.map(b3dCard).join('') || (B3D.q && !B3D.busy && B3D.res.length ? '<div class="box">Ningún modelo pasa los filtros. Probá con <b>STL y 3MF</b> o sin <b>Solo gratis</b>.</div>' : '');
+  const bs = est && est.querySelector('[data-b3colsin]'); if (bs) bs.onclick = () => { B3D.colSin = !B3D.colSin; b3dPintar(); };
   const mas = $('#b3mas');
   if (mas) mas.innerHTML = B3D.q ? b3dSeguir() : '';
   b3dCostos();
@@ -182,7 +214,7 @@ async function b3dLocal(terms) {
 
 async function b3dBuscar(q) {
   q = String(q || '').trim(); if (!q) { toast('Escribí qué querés buscar', true); return; }
-  const tok = ++B3D.token; Object.assign(B3D, { q, terms: b3dTerminos(q), res: [], estado: [], local: false, busy: true });
+  const tok = ++B3D.token; Object.assign(B3D, { q, terms: b3dTerminos(q), res: [], estado: [], local: false, busy: true }); if (B3D.colores === 'multi') B3D.terms = b3dTermColor(B3D.terms);
   const qi = $('#b3q'); if (qi && qi.value !== q) qi.value = q; // si vino de otro lado (tendencias de ML), que se vea qué se buscó
   const tt = $('#b3terms'); if (tt) tt.innerHTML = B3D.terms.length > 1 ? 'También buscamos: <b>' + B3D.terms.slice(1).map(esc).join('</b>, <b>') + '</b>' : 'Sin equivalentes en inglés para esta búsqueda: se busca tal cual.';
   b3dPintar();
@@ -198,7 +230,8 @@ async function b3dBuscar(q) {
     b3dPintar();
   }
   // 2) segundo proveedor (índice web), de a un repositorio: si el principal falló, trajo pocos, o para los repositorios sin búsqueda directa
-  const pocos = B3D.res.length < 8, webRepos = (B3D.repo !== 'all' ? (B3D_API.includes(B3D.repo) && !pocos && principalOk ? [] : [B3D.repo])
+  // con filtro de colores no se usa el índice web: esos resultados no informan colores (y así no gasta el cupo del mes)
+  const pocos = B3D.res.length < 8, webRepos = B3D.colores !== 'todos' ? [] : (B3D.repo !== 'all' ? (B3D_API.includes(B3D.repo) && !pocos && principalOk ? [] : [B3D.repo])
     : (pocos || !principalOk ? Object.keys(B3D_REPOS) : Object.keys(B3D_REPOS).filter(k => !B3D_API.includes(k)))).filter(k => !(k === 'snapmaker' && principalOk)); // Snapmaker ya tiene su API: no gasta cupo del índice web
   let webOk = 0, webFallas = 0;
   for (const r of webRepos) {
@@ -342,12 +375,17 @@ async function b3dFicha(m) {
   })();
   b3dPend.set(k, pr); return pr;
 }
+let b3dRepinta = 0;
 function b3dCostos() {
+  if (B3D.colores !== 'todos' && B3D.tab === 'buscar') for (const m of B3D.res) if (b3dColInfo(m).e === 'pend') { const k = b3dKey(m); b3dIdx.set(k, m); if (!b3dCola.includes(k) && !b3dPend.has(k)) b3dCola.push(k); }
   document.querySelectorAll('#buscar3d .b3c [data-auto]').forEach(el => { const k = el.closest('.b3c').dataset.k; if (!b3dCola.includes(k) && !b3dPend.has(k)) b3dCola.push(k); });
   const sig = () => {
     while (b3dActivas < 3 && b3dCola.length) {
       const k = b3dCola.shift(), m = b3dIdx.get(k) || b3dLib().favs[k]; if (!m) continue; b3dActivas++;
-      b3dFicha(m).then(f => { if (!f) b3dFichas.set(k, { t: Date.now(), p: [], fallo: true }); document.querySelectorAll(`#buscar3d .b3c[data-k="${CSS.escape(k)}"] .b3cost`).forEach(el => el.outerHTML = b3dCostoHTML(m)); }).finally(() => { b3dActivas--; sig(); });
+      b3dFicha(m).then(f => { if (!f) b3dFichas.set(k, { t: Date.now(), p: [], fallo: true }); document.querySelectorAll(`#buscar3d .b3c[data-k="${CSS.escape(k)}"] .b3cost`).forEach(el => el.outerHTML = b3dCostoHTML(m));
+        document.querySelectorAll(`#buscar3d .b3c[data-k="${CSS.escape(k)}"] .b3col`).forEach(el => el.remove());
+        document.querySelectorAll(`#buscar3d .b3c[data-k="${CSS.escape(k)}"] .b3tags`).forEach(el => el.insertAdjacentHTML('afterbegin', b3dColTag(m)));
+        if (B3D.colores !== 'todos') { clearTimeout(b3dRepinta); b3dRepinta = setTimeout(b3dPintar, 500); } }).finally(() => { b3dActivas--; sig(); });
     }
   };
   sig();
@@ -434,6 +472,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 #buscar3d .b3tags .b3f{background:#e8f1ff;color:#1f5fbf}#buscar3d .b3tags .b3f.q{background:#fff3e6;color:#b85c00}#buscar3d .b3tags .b3g{background:#e7f8ee;color:#1a7f45}#buscar3d .b3tags .b3p{background:#fdecea;color:#b3261e}
 #buscar3d .b3a{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}#buscar3d .b3a .btn{flex:none;padding:8px 10px}#buscar3d .b3a .btn.acc{flex:1 1 150px;min-width:0;justify-content:center;white-space:nowrap}
 #buscar3d .b3fav.on{color:#e9a400;font-weight:900}
+#buscar3d .b3colf{margin-top:8px}#buscar3d .b3cab{display:inline-flex;gap:6px;align-items:center;font-weight:700;font-size:13.5px}#buscar3d .b3cab select{padding:6px 8px}
+#buscar3d .b3tags .b3col{background:#f2ecff;color:#5b3fb3}#buscar3d .b3tags .b3col.si{background:linear-gradient(90deg,#ffe0e0,#fff4cc,#dff7e6,#dfeaff);color:#333}#buscar3d .b3tags .b3col.no{background:#fff3e6;color:#b85c00}#buscar3d .b3tags .b3col.q{opacity:.6}
 #buscar3d .b3seguir{margin-top:16px}#buscar3d .b3links{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 #buscar3d .b3nueva,.b3dlg .b3nueva{display:flex;gap:8px;flex-wrap:wrap}#buscar3d .b3nueva input,.b3dlg .b3nueva input{flex:1 1 200px;min-width:0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;background:var(--card);color:var(--ink)}
 #buscar3d .b3cost{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;margin:2px 0 8px;padding:7px 10px;border:1px solid #bfe8cf;background:#effaf3;color:#145c36;border-radius:10px;font:inherit;font-size:13px;text-align:left;cursor:pointer}
