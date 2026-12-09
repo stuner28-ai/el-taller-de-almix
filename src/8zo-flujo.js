@@ -3,7 +3,7 @@
    arriba de cada sección del negocio, la barra del recorrido con la etapa actual y el paso siguiente.
    Los botones del menú se mueven (no se copian), así conservan lo que hace cada uno. */
 const FLUJO_ETAPAS = [
-  { n: '1', id: 'crear', nombre: 'Buscar y crear', ir: 'buscar3d', desc: 'Ideas, modelos y diseños', items: ['buscar3d', 'biblioteca', 'navDesigns', 'estudio3d', 'personalizar', 'tagsqr'], vistas: ['buscar3d', 'biblioteca', 'estudio3d', 'personalizar', 'tagsqr'] },
+  { n: '1', id: 'crear', nombre: 'Buscar y crear', ir: 'buscar3d', desc: 'Ideas, modelos y diseños', items: ['buscar3d', 'biblioteca', 'asistente', 'navDesigns', 'estudio3d', 'personalizar', 'tagsqr'], vistas: ['buscar3d', 'biblioteca', 'asistente', 'estudio3d', 'personalizar', 'tagsqr'] },
   { n: '', id: 'listos', nombre: 'Productos listos', items: ['colecciones', 'nuevas', 'hogar', 'celebraciones', 'regalos', 'mixos'] },
   { n: '2', id: 'vender', nombre: 'Vender', ir: 'vender', desc: 'Presupuesto, clientes, tienda y productos listos', items: ['vender', 'quote', 'clientes', 'catalog', 'portada', 'navGift'], vistas: ['vender', 'quote', 'clientes', 'catalog', 'portada', 'colecciones', 'nuevas', 'hogar', 'celebraciones', 'regalos', 'mixos'] },
   { n: '3', id: 'producir', nombre: 'Producir', ir: 'orders', desc: 'Pedidos, agenda e impresión', items: ['orders', 'navAgenda', 'plan', 'spools'], vistas: ['orders', 'agenda', 'plan', 'spools'] },
