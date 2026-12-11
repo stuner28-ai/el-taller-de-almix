@@ -113,7 +113,7 @@ function cotEditor() {
         <div class="cot-cstb"><button type="button" class="btn ghost sm" data-cstsave>💾 Guardar como Mis costos</button><button type="button" class="btn ghost sm" data-cstreset>↺ Volver a Mis costos</button></div></details>
       <div class="cot-add">
         <button class="btn" id="cotAddM">＋ Pieza manual</button><button class="btn ghost" id="cotAddC">🛍 Del catálogo</button>
-        <label class="btn ghost" style="cursor:pointer">📐 Desde STL / 3MF<input type="file" id="cotAddF" accept=".stl,.3mf" multiple hidden></label>
+        <label class="btn ghost" style="cursor:pointer">📐 Desde STL / 3MF / OBJ / G-code<input type="file" id="cotAddF" accept=".stl,.3mf,.obj,.gcode,.gco,.g,.bgcode" multiple hidden></label>
         ${S.tool && S.parts && S.parts.length ? `<button class="btn ghost" id="cotAddD">🧩 Lo que estás diseñando</button>` : ''}
       </div>
       ${COT.lineas.length ? COT.lineas.map(linea).join('') : '<div class="box" style="text-align:center;color:var(--muted)">Sumá productos con los botones de arriba: una pieza manual, algo de tu catálogo o un archivo STL/3MF.</div>'}
@@ -196,7 +196,28 @@ function cotUnzip(buf) { // lector mínimo de ZIP (3MF) con inflateSync
     const ln = dv.getUint16(off + 26, true), le = dv.getUint16(off + 28, true), data = u.subarray(off + 30 + ln + le, off + 30 + ln + le + csz); out[name] = meth === 0 ? data : inflateSync(data); p += 46 + nl + el + cl; }
   return out;
 }
+/* G-code laminado: lee los comentarios que dejan Orca, Creality Print, Bambu Studio, PrusaSlicer y Cura */
+function cotLeerGcode(txt) {
+  const num = s => String(s).split(/[,;]/).reduce((a, v) => a + (parseFloat(v) || 0), 0);
+  const dur = s => { let t = 0; for (const m of String(s).matchAll(/(\d+(?:\.\d+)?)\s*([dhms])/gi)) t += +m[1] * { d: 86400, h: 3600, m: 60, s: 1 }[m[2].toLowerCase()]; return t; };
+  let g = 0, seg = 0, m;
+  if ((m = txt.match(/;\s*total filament weight \[g\]\s*[:=]\s*([^\n]+)/i)) || (m = txt.match(/;\s*filament used \[g\]\s*[:=]\s*([^\n]+)/i))) g = num(m[1]);
+  else if ((m = txt.match(/;\s*filament used \[mm\]\s*[:=]\s*([^\n]+)/i))) g = num(m[1]) * 2.405 / 1000 * Settings.density;
+  else if ((m = txt.match(/;\s*Filament used:\s*([\d.,\s]+)m/i))) g = num(m[1]) * 2.405 * Settings.density;
+  if ((m = txt.match(/;\s*total estimated time\s*[:=]\s*([^;\n]+)/i)) || (m = txt.match(/;\s*estimated printing time[^=:\n]*[:=]\s*([^\n]+)/i)) || (m = txt.match(/;\s*model printing time\s*[:=]\s*([^;\n]+)/i))) seg = dur(m[1]);
+  else if ((m = txt.match(/;\s*TIME:\s*(\d+)/))) seg = +m[1];
+  let cambios = 0; if ((m = txt.match(/total filament change[^\d\n]*(\d+)/i))) cambios = +m[1];
+  else { let prev = null; for (const t of txt.matchAll(/^T(\d+)\b/gm)) { if (prev !== null && t[1] !== prev) cambios++; prev = t[1]; } }
+  return { g, seg, cambios };
+}
+async function cotDesdeGcode(f, txt) {
+  const d = cotLeerGcode(txt); if (!(d.g > 0)) throw new Error('El G-code no trae los gramos: laminalo con Orca, Creality Print, Bambu, Prusa o Cura');
+  const min = Math.round((d.seg || d.g / Math.max(1, printProfile().gph) * 3600) / 60);
+  return cotLinea({ tipo: 'archivo', medido: true, nombre: f.name.replace(/(\.gcode)?\.(gcode|gco|g|bgcode|3mf)$/i, ''), gramos: Math.max(1, Math.round(d.g)), horas: Math.floor(min / 60), mins: min % 60, cambios: d.cambios, notas: `Leído del G-code${d.seg ? '' : ' (tiempo estimado)'}${d.cambios ? ` · ${d.cambios} cambios de color` : ''}` });
+}
 async function cotDesdeArchivo(f) {
+  if (/\.(gcode|gco|g|bgcode)$/i.test(f.name)) { const big = f.size > 2e6, txt = big ? await f.slice(0, 1e6).text() + '\n' + await f.slice(f.size - 1e6).text() : await f.text(); return cotDesdeGcode(f, txt); }
+  if (/\.3mf$/i.test(f.name)) { const z = cotUnzip(await f.arrayBuffer()), gk = Object.keys(z).find(k => /\.gcode$/i.test(k)); if (gk) return cotDesdeGcode(f, strFromU8(z[gk])); }
   if (await orcaListo()) { // Snapmaker Orca en esta PC: gramos y tiempo exactos del laminado real
     toast('Laminando ' + f.name + ' con Orca…');
     try { const d = await orcaLaminar(f); if (d.aviso) toast(d.aviso, true); return cotLinea({ tipo: 'archivo', medido: true, nombre: d.nombre, gramos: d.gramos, horas: Math.floor(d.minutos / 60), mins: d.minutos % 60, cambios: d.cambios || 0, notas: `Laminado con Orca · ${d.perfil}${d.colores > 1 ? ` · ${d.colores} colores` : ''}` }); }
@@ -204,6 +225,9 @@ async function cotDesdeArchivo(f) {
   }
   const q = cotCfg(), pp = printProfile(), buf = await f.arrayBuffer(); let cm3 = 0, colores = 1;
   if (/\.stl$/i.test(f.name)) cm3 = Math.abs(signedVolume(parseSTL(buf))) / 1000;
+  else if (/\.obj$/i.test(f.name)) { const v = [], txt = new TextDecoder().decode(buf); let vol = 0;
+    for (const l of txt.split('\n')) { const t = l.trim().split(/\s+/); if (t[0] === 'v') v.push([+t[1], +t[2], +t[3]]); else if (t[0] === 'f') { const ix = t.slice(1).map(s => { const i = parseInt(s); return i < 0 ? v.length + i : i - 1; }); for (let k = 1; k + 1 < ix.length; k++) { const a = v[ix[0]], b = v[ix[k]], c = v[ix[k + 1]]; if (a && b && c) vol += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6; } } }
+    cm3 = Math.abs(vol) / 1000; }
   else {
     const z = cotUnzip(buf), model = Object.keys(z).find(k => /\.model$/i.test(k)); if (!model) throw new Error('No encontré el modelo dentro del 3MF');
     const xml = strFromU8(z[model]); const objs = [...xml.matchAll(/<object\b[^>]*>([\s\S]*?)<\/object>/g)]; const ext = new Set(); let pint = false;
@@ -216,7 +240,7 @@ async function cotDesdeArchivo(f) {
   }
   if (!(cm3 > 0)) throw new Error('No pude calcular el volumen');
   const g = Math.max(1, Math.round(cm3 * Settings.density * q.fill / 100)), h = g / Math.max(1, pp.gph);
-  return cotLinea({ tipo: 'archivo', medido: true, nombre: f.name.replace(/\.(stl|3mf)$/i, ''), gramos: g, horas: Math.floor(h), mins: Math.round((h % 1) * 60), cambios: colores > 1 ? (colores - 1) * 20 : 0, notas: `${cm3.toFixed(1)} cm³${colores > 1 ? ` · ${colores} colores` : ''}` });
+  return cotLinea({ tipo: 'archivo', medido: true, nombre: f.name.replace(/\.(stl|3mf|obj)$/i, ''), gramos: g, horas: Math.floor(h), mins: Math.round((h % 1) * 60), cambios: colores > 1 ? (colores - 1) * 20 : 0, notas: `${cm3.toFixed(1)} cm³${colores > 1 ? ` · ${colores} colores` : ''}` });
 }
 
 /* --- salidas --- */

@@ -3868,6 +3868,361 @@ tool({
   }
 });
 
+/* ============================== HERRAMIENTAS: HOGAR, MATE Y ACCESORIOS ============================== */
+/* Lienzo en milímetros: se dibuja con y hacia arriba dentro de la caja [x0,x1]×[y0,y1]. */
+function mmField(x0, y0, x1, y1, fn, maxPx = 10) {
+  const pxmm = clamp(Math.sqrt(2.5e6 / Math.max(1, (x1 - x0) * (y1 - y0))), 3, maxPx);
+  const w = Math.ceil((x1 - x0) * pxmm), h = Math.ceil((y1 - y0) * pxmm);
+  const f = drawField(w, h, x => { x.setTransform(pxmm, 0, 0, -pxmm, -x0 * pxmm, y0 * pxmm + h); fn(x, pxmm); });
+  return { f, w, h, pxmm, x0, y0 };
+}
+function mmGeo(F, f, z0, depth, o = { minArea: 1 }) { const g = R.geo(f || F.f, F.w, F.h, F.pxmm, z0, depth, o); if (g) g.translate(F.x0, F.y0, 0); return g; }
+function mmText(x, text, fam, size, cx, cy, mirror = false, color = '#fff') { if (!String(text || '').trim()) return; x.save(); x.translate(cx, cy); x.scale(mirror ? -1 : 1, -1); drawText(x, text, fam, size, 0, 0, { color }); x.restore(); }
+const CUT = x => { x.fillStyle = '#000'; x.strokeStyle = '#000'; };
+const INK = x => { x.fillStyle = '#fff'; x.strokeStyle = '#fff'; };
+/* Texto curvado sobre un cilindro de radio R0, centrado en el frente (-y) a la altura zc */
+async function cylText(text, fam, size, R0, zc, depth) {
+  const tg = await textGeo(text, fam, size, -0.6, depth + 0.6, { pxmm: 8 }); if (!tg) return null;
+  const g = tesselate(tg, 1.2), a = g.attributes.position.array;
+  for (let k = 0; k < a.length; k += 3) { const x = a[k], y = a[k + 1], z = a[k + 2], r = R0 + z, ph = -Math.PI / 2 + x / R0; a[k] = r * Math.cos(ph); a[k + 1] = r * Math.sin(ph); a[k + 2] = zc + y; }
+  g.computeVertexNormals(); return g;
+}
+const bedWarn = (...d) => Math.max(...d) > 220 ? ` Ojo: mide ${Math.max(...d).toFixed(0)} mm y la cama de la K1 es de 220 mm; achicalo o usa la escala.` : '';
+
+/* ---------- MATERA (TERMO Y MATE) ---------- */
+tool({
+  id: 'matera', name: 'Materas', cat: 'org', emo: '🧉', grad: ['#d4fc79', '#5a8f29'], tags: ['Nuevo'],
+  desc: 'Porta termo y mate a medida, con lugar para la yerbera o la bombilla y tu nombre al frente. Medís el termo y el mate y sale justo.',
+  params: [
+    P.num('dt', 'Diámetro del termo (mm)', 92, 50, 130, 0.5), P.num('dm', 'Diámetro del mate (mm)', 75, 45, 110, 0.5),
+    P.sel('extra', 'Hueco extra', 'bombilla', [['ninguno', 'Ninguno'], ['bombilla', 'Bombilla'], ['yerbera', 'Yerbera (cuadrada)'], ['ambos', 'Yerbera y bombilla']]),
+    P.num('ye', 'Lado de la yerbera (mm)', 70, 40, 110, 0.5, { if: p => p.extra === 'yerbera' || p.extra === 'ambos' }),
+    P.num('alto', 'Alto de las paredes (mm)', 60, 25, 140, 1), P.num('hol', 'Holgura (mm)', 1.5, 0.4, 4, 0.1),
+    P.num('pared', 'Grosor de las paredes (mm)', 3, 2, 6, 0.2), P.num('gbase', 'Grosor de la base (mm)', 3, 1.6, 6, 0.2),
+    P.text('texto', 'Texto al frente', 'Matera'), P.font('font', 'Tipografía', 'Pacifico'), P.num('tam', 'Alto del texto (mm)', 14, 5, 30, 0.5),
+    P.hdr('Colores'), P.color('c1', 'Matera', '#7a4b2a'), P.color('c2', 'Texto', '#f3e6c8'),
+  ],
+  async build(p) {
+    const t = p.pared, items = [{ c: p.dt + p.hol }, { c: p.dm + p.hol }];
+    if (p.extra === 'yerbera' || p.extra === 'ambos') items.push({ s: p.ye + p.hol });
+    if (p.extra === 'bombilla' || p.extra === 'ambos') items.push({ c: 13 });
+    let cur = t; for (const it of items) { const s = it.c || it.s; it.x = cur + s / 2; cur += s + t; }
+    const W = cur, D = Math.max(...items.map(i => i.c || i.s)) + 2 * t, r = Math.min(10, D / 3);
+    const sh = rrShape(0, 0, W, D, r);
+    for (const it of items) sh.holes.push(it.c ? circleShape(it.x - W / 2, 0, it.c / 2, true) : rrHole(it.x - W / 2, 0, it.s, it.s, 4));
+    const body = merge([extrude([rrShape(0, 0, W, D, r)], 0, p.gbase, 24), extrude([sh], p.gbase - 0.01, p.alto - p.gbase + 0.01, 48)]);
+    const parts = [part('Matera', body, p.c1)];
+    if (String(p.texto).trim()) { await ensureFont(p.font); const sz = Math.min(p.tam, fitText(p.texto, p.font, W * 0.85, p.alto * 0.7)); parts.push(part('Texto', await frontText(p.texto, p.font, sz, 1, 0, -D / 2, p.alto / 2), p.c2)); }
+    return { parts, note: `Matera de ${W.toFixed(0)} × ${D.toFixed(0)} × ${p.alto} mm. Se imprime tal cual, sin soportes. Medí el termo en la parte más ancha que entra en el hueco.${bedWarn(W, D)}` };
+  }
+});
+
+/* ---------- YERBERA / AZUCARERA ---------- */
+tool({
+  id: 'yerbera', name: 'Yerberas y azucareras', cat: 'org', emo: '🫙', grad: ['#f6d365', '#8a6d3b'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Latas para yerba, azúcar, café o lo que quieras, redondas o cuadradas, con tapa a presión y el nombre en relieve.',
+  params: [
+    P.seg('forma', 'Forma', 'redonda', [['redonda', 'Redonda'], ['cuadrada', 'Cuadrada']]),
+    P.num('d', 'Ancho interior (mm)', 85, 40, 150, 1), P.num('alto', 'Alto interior (mm)', 120, 30, 200, 1),
+    P.num('pared', 'Grosor de pared (mm)', 2.4, 1.6, 5, 0.2), P.num('gbase', 'Grosor de la base (mm)', 2, 1.2, 5, 0.2),
+    P.num('hol', 'Holgura de la tapa (mm)', 0.3, 0.1, 0.8, 0.05),
+    P.text('texto', 'Texto', 'YERBA'), P.font('font', 'Tipografía', 'Bebas Neue'), P.num('tam', 'Alto del texto (mm)', 24, 6, 60, 0.5),
+    P.hdr('Colores'), P.color('c1', 'Lata', '#f4f1ea'), P.color('c2', 'Texto', '#3b6b35'), P.color('c3', 'Tapa', '#3b6b35'),
+  ],
+  async build(p) {
+    const rd = p.forma === 'redonda', a = p.d, t = p.pared, A = a + 2 * t, H = p.gbase + p.alto, seg = 96;
+    const outer = (s, hole) => rd ? circleShape(0, 0, s / 2, hole) : (hole ? rrHole(0, 0, s, s, Math.max(1, s * 0.08)) : rrShape(0, 0, s, s, Math.max(1, s * 0.08)));
+    const ring = (o, i) => { const s = outer(o); s.holes.push(outer(i, true)); return s; };
+    const body = merge([extrude([outer(A)], 0, p.gbase, seg), extrude([ring(A, a)], p.gbase - 0.01, p.alto + 0.01, seg)]);
+    const off = A / 2 + A / 2 + 1 + 8, li = a - 2 * p.hol;
+    const lid = merge([extrude([outer(A + 1)], 0, 2.4, seg), extrude([ring(li, li - 3.2)], 2.39, 8, seg)]); lid.translate(off, 0, 0);
+    const parts = [part('Lata', body, p.c1), part('Tapa', lid, p.c3)];
+    if (String(p.texto).trim()) {
+      await ensureFont(p.font); const sz = Math.min(p.tam, fitText(p.texto, p.font, (rd ? Math.PI * A * 0.4 : A * 0.85), p.alto * 0.6));
+      parts.push(part('Texto', rd ? await cylText(p.texto, p.font, sz, A / 2, H * 0.55, 1) : await frontText(p.texto, p.font, sz, 1, 0, -A / 2, H * 0.55), p.c2));
+    }
+    const vol = (rd ? Math.PI * a * a / 4 : a * a) * p.alto / 1000;
+    return { parts, note: `Capacidad: ${vol.toFixed(0)} cm³, unos ${Math.round(vol * 0.38)} g de yerba o ${Math.round(vol * 0.85)} g de azúcar (aproximado). La tapa se imprime boca abajo, al lado de la lata, y entra a presión. Para alimentos usa PETG y mejor no lavarla con agua caliente.${bedWarn(A + off, A, H)}` };
+  }
+});
+
+/* ---------- JABONERA ---------- */
+tool({
+  id: 'jabonera', name: 'Jaboneras', cat: 'org', emo: '🧼', grad: ['#a1c4fd', '#c2e9fb'], tags: ['Nuevo'],
+  desc: 'Jaboneras con nervios para que el jabón no quede en el agua y agujeros de desagüe. Elegís tamaño, forma y alto del borde.',
+  params: [
+    P.num('largo', 'Largo (mm)', 110, 60, 200, 1), P.num('ancho', 'Ancho (mm)', 75, 40, 150, 1), P.num('radio', 'Redondeo de las esquinas (mm)', 14, 2, 40, 1),
+    P.num('alto', 'Alto del borde (mm)', 10, 4, 30, 0.5), P.num('nerv', 'Alto de los nervios (mm)', 4, 1.5, 10, 0.5), P.num('paso', 'Separación de los nervios (mm)', 9, 5, 20, 0.5),
+    P.chk('desag', 'Agujeros de desagüe', true), P.num('gbase', 'Grosor de la base (mm)', 2.4, 1.6, 5, 0.2), P.num('pared', 'Grosor del borde (mm)', 2.4, 1.6, 5, 0.2),
+    P.hdr('Colores'), P.color('c1', 'Jabonera', '#e8f3f8'),
+  ],
+  async build(p) {
+    const L = p.largo, A = p.ancho, t = p.pared, r = Math.min(p.radio, A / 2 - 1, L / 2 - 1), n = Math.max(1, Math.floor((L - 2 * t - 6) / p.paso)), x0 = -(n - 1) * p.paso / 2;
+    const floor = rrShape(0, 0, L, A, r);
+    if (p.desag) for (let k = 0; k < n - 1; k++) for (const fy of [-0.25, 0, 0.25]) floor.holes.push(circleShape(x0 + (k + 0.5) * p.paso, fy * A, 1.8, true));
+    const wall = rrShape(0, 0, L, A, r); wall.holes.push(rrHole(0, 0, L - 2 * t, A - 2 * t, Math.max(0.5, r - t)));
+    const ribs = []; for (let k = 0; k < n; k++) ribs.push(extrude([rrShape(x0 + k * p.paso, 0, 2.2, A - 2 * t - 4, 1)], p.gbase - 0.01, p.nerv + 0.01, 4));
+    const g = merge([extrude([floor], 0, p.gbase, 16), extrude([wall], p.gbase - 0.01, p.alto - p.gbase + 0.01, 16), ...ribs]);
+    return { parts: [part('Jabonera', g, p.c1)], note: `Jabonera de ${L} × ${A} mm. Se imprime tal cual, sin soportes. Para el baño usa PETG, aguanta mejor la humedad.${bedWarn(L, A)}` };
+  }
+});
+
+/* ---------- EMBUDO ---------- */
+tool({
+  id: 'embudo', name: 'Embudos', cat: 'org', emo: '🔻', grad: ['#fbc2eb', '#a6c1ee'], tags: ['Nuevo'],
+  desc: 'Embudos a medida para botellas, frascos, aceite o filamento de resina. Con nervios en el pico para que salga el aire y aleta para colgar.',
+  params: [
+    P.num('D', 'Diámetro de la boca (mm)', 100, 30, 210, 1), P.num('d', 'Diámetro del pico (mm)', 12, 4, 40, 0.5), P.num('lp', 'Largo del pico (mm)', 35, 5, 100, 1),
+    P.num('ang', 'Inclinación del cono (°)', 55, 45, 75, 1), P.num('pared', 'Grosor de pared (mm)', 1.6, 0.8, 4, 0.1),
+    P.chk('nerv', 'Nervios en el pico (dejan salir el aire)', true), P.chk('aleta', 'Aleta para colgar', true),
+    P.hdr('Colores'), P.color('c1', 'Embudo', '#ff8a3d'),
+  ],
+  async build(p) {
+    const Ro = p.D / 2, rp = p.d / 2, t = p.pared, Hc = (Ro - rp) * Math.tan(p.ang * Math.PI / 180), Lp = p.lp, rt = rp * 0.85;
+    const prof = [[Ro - t, 0], [Ro, 0], [rp + t, Hc], [rt + t, Hc + Lp], [rt, Hc + Lp], [rp, Hc], [Ro - t, 0]].map(q => new THREE.Vector2(q[0], q[1]));
+    const g = new THREE.LatheGeometry(prof, 96); g.deleteAttribute('uv'); g.rotateX(Math.PI / 2); fixOrientation(g);
+    const flange = circleShape(0, 0, Ro + 3); flange.holes.push(circleShape(0, 0, Ro - t * 0.5, true));
+    const geos = [g, extrude([flange], 0, 2, 96)];
+    if (p.aleta) { const tab = rrShape(Ro + 8, 0, 18, 16, 8); tab.holes.push(circleShape(Ro + 11, 0, 3.5, true)); geos.push(extrude([tab], 0, 2, 24)); }
+    if (p.nerv) for (let k = 0; k < 3; k++) { const rb = extrude([rrShape(rp + t, 0, 2.2, 1.4, 0.3)], Hc, Lp * 0.85, 2); rb.rotateZ(k * Math.PI * 2 / 3); geos.push(rb); }
+    const H = Hc + Lp;
+    return { parts: [part('Embudo', merge(geos), p.c1, { smooth: true })], note: `Embudo de ${(p.D + 6).toFixed(0)} mm de boca y ${H.toFixed(0)} mm de alto. Se imprime con la boca apoyada en la cama, sin soportes.${bedWarn(p.D + 22 + (p.aleta ? 14 : 0), H)}` };
+  }
+});
+
+/* ---------- ORGANIZADORES DE CABLES ---------- */
+tool({
+  id: 'cables', name: 'Organizadores de cables', cat: 'org', emo: '🔌', grad: ['#434343', '#9fa4c4'], tags: ['Nuevo'],
+  desc: 'Peines para cables de escritorio, clips que se enganchan al borde de la mesa y enrolladores para auriculares y cargadores.',
+  params: [
+    P.seg('modo', 'Tipo', 'peine', [['peine', 'Peine'], ['clip', 'Clip de mesa'], ['enrollador', 'Enrollador']]),
+    P.num('n', 'Cantidad de cables', 5, 1, 12, 1, { if: p => p.modo === 'peine' }), P.num('dc', 'Diámetro del cable (mm)', 6, 2, 16, 0.5, { if: p => p.modo !== 'enrollador' }),
+    P.num('alto', 'Alto (mm)', 14, 6, 40, 1, { if: p => p.modo === 'peine' }), P.num('prof', 'Profundidad (mm)', 20, 12, 40, 1, { if: p => p.modo === 'peine' }),
+    P.num('mesa', 'Grosor de la mesa (mm)', 25, 10, 60, 0.5, { if: p => p.modo === 'clip' }), P.num('ancho', 'Ancho del clip (mm)', 18, 8, 40, 1, { if: p => p.modo === 'clip' }),
+    P.num('largo', 'Largo (mm)', 70, 40, 130, 1, { if: p => p.modo === 'enrollador' }), P.num('ae', 'Ancho (mm)', 24, 14, 50, 1, { if: p => p.modo === 'enrollador' }),
+    P.hdr('Colores'), P.color('c1', 'Organizador', '#2b2b2b'),
+  ],
+  async build(p) {
+    const dc = p.dc;
+    if (p.modo === 'peine') {
+      const pitch = dc + 7, W = p.n * pitch + 5, Dp = p.prof;
+      const F = mmField(-W / 2 - 1, -Dp / 2 - 1, W / 2 + 1, Dp / 2 + 1, x => {
+        x.beginPath(); x.roundRect(-W / 2, -Dp / 2, W, Dp, 3); x.fill(); CUT(x);
+        for (let k = 0; k < p.n; k++) { const cx = -W / 2 + 2.5 + pitch * (k + 0.5), cy = Dp * 0.12; x.beginPath(); x.arc(cx, cy, dc / 2, 0, 7); x.fill(); x.fillRect(cx - dc * 0.35, -Dp / 2 - 1, dc * 0.7, cy + Dp / 2 + 1); }
+      });
+      return { parts: [part('Peine', mmGeo(F, null, 0, p.alto), p.c1)], note: `Peine de ${W.toFixed(0)} × ${Dp} mm para ${p.n} cables. Se pega con cinta doble faz. El cable entra a presión por la ranura: si queda flojo, bajá el diámetro.` };
+    }
+    if (p.modo === 'clip') {
+      const t = 3.5, m = p.mesa + 0.4, L = 28, rr = dc / 2 + 2;
+      const F = mmField(-t - 2 * rr - 4, -t - 3, L + 2, m + t + 3, x => {
+        x.fillRect(-t, -t, t, m + 2 * t); x.fillRect(0, m, L, t); x.fillRect(0, -t, L * 0.7, t);
+        x.beginPath(); x.moveTo(L * 0.7 - 3, 0); x.lineTo(L * 0.7, 0); x.lineTo(L * 0.7, 1.2); x.closePath(); x.fill();
+        const cx = -t - rr + 0.6, cy = m * 0.55, gap = Math.asin(clamp(dc * 0.38 / (rr - 1), 0, 0.95));
+        x.lineWidth = 2.4; x.beginPath(); x.arc(cx, cy, rr - 1.2, -Math.PI / 2 + gap, -Math.PI / 2 - gap + Math.PI * 2); x.stroke();
+      });
+      return { parts: [part('Clip', mmGeo(F, null, 0, p.ancho), p.c1)], note: `Clip para mesa de ${p.mesa} mm con un pasacables de ${dc} mm. Se imprime acostado, sin soportes. Si queda flojo en la mesa, bajá el grosor 0,5 mm.` };
+    }
+    const L = p.largo, A = p.ae, nd = Math.min(A * 0.3, 8);
+    const F = mmField(-L / 2 - 1, -A / 2 - 1, L / 2 + 1, A / 2 + 1, x => {
+      x.beginPath(); x.roundRect(-L / 2, -A / 2, L, A, A * 0.3); x.fill(); CUT(x);
+      for (const s of [-1, 1]) { x.beginPath(); x.roundRect(-L / 2 + 14, s > 0 ? A / 2 - nd : -A / 2 - 1, L - 28, nd + 1, 2); x.fill(); }
+      x.fillRect(L / 2 - 11, -1.4, 12, 2.8); x.beginPath(); x.arc(L / 2 - 11, 0, 2.2, 0, 7); x.fill();
+    });
+    return { parts: [part('Enrollador', mmGeo(F, null, 0, 3), p.c1)], note: `Enrollador de ${L} × ${A} mm. El cable se enrolla en el centro y la punta queda trabada en la ranura del costado.` };
+  }
+});
+
+/* ---------- GANCHOS Y PERCHEROS ---------- */
+tool({
+  id: 'ganchos', name: 'Ganchos y percheros', cat: 'org', emo: '🪝', grad: ['#c79081', '#dfa579'], tags: ['Nuevo'],
+  desc: 'Ganchos de pared para camperas, toallas, llaves o auriculares, con agujeros para atornillar. Se imprimen de costado para que sean fuertes.',
+  params: [
+    P.seg('tipo', 'Tipo', 'simple', [['simple', 'Simple'], ['doble', 'Doble'], ['auris', 'Auriculares']]),
+    P.num('ancho', 'Ancho (mm)', 18, 8, 50, 1), P.num('hp', 'Alto de la placa (mm)', 60, 30, 140, 1), P.num('sal', 'Salida desde la pared (mm)', 35, 15, 90, 1),
+    P.num('g', 'Grosor del brazo (mm)', 7, 4, 14, 0.5), P.num('gp', 'Grosor de la placa (mm)', 4, 3, 8, 0.5), P.num('tor', 'Diámetro del tornillo (mm)', 4.5, 3, 6, 0.1),
+    P.hdr('Colores'), P.color('c1', 'Gancho', '#3a3a3a'),
+  ],
+  async build(p) {
+    const gp = p.gp, g = p.g, hp = p.hp, s = p.tipo === 'auris' ? p.sal * 1.3 : p.sal, tip = p.tipo === 'auris' ? 22 : 14, rc = p.tipo === 'auris' ? 14 : 8;
+    const arms = [{ y: g / 2 + 1, s }]; if (p.tipo === 'doble') arms.push({ y: hp * 0.55, s: s * 0.6 });
+    const F = mmField(gp - 2, -1, gp + s + g + 2, hp + tip + 4, x => {
+      x.lineWidth = g; x.lineCap = 'round'; x.lineJoin = 'round';
+      for (const a of arms) { const xe = gp + a.s; x.beginPath(); x.moveTo(gp - 1, a.y); x.lineTo(xe - rc, a.y); x.quadraticCurveTo(xe, a.y, xe, a.y + rc); x.lineTo(xe, a.y + Math.max(rc, tip * (a.s / s))); x.stroke(); }
+      x.fillRect(gp - 2, 0, 2.5, hp);
+    });
+    const plate = rrShape(hp / 2, p.ancho / 2, hp, p.ancho, Math.min(4, p.ancho / 3));
+    const ys = p.tipo === 'doble' ? [(arms[0].y + arms[1].y) / 2 + 2, hp - 9] : [hp * 0.45, hp - 9];
+    for (const y of ys) plate.holes.push(circleShape(y, p.ancho / 2, p.tor / 2, true));
+    const pg = extrude([plate], 0, gp, 24); pg.applyMatrix4(YZ_TO_X());
+    return { parts: [part('Gancho', merge([pg, mmGeo(F, null, 0, p.ancho)]), p.c1)], note: `Gancho de ${(gp + s + g).toFixed(0)} mm de salida. Se imprime acostado de costado (así ya sale en la cama), con 3 o 4 perímetros para que no se parta. Tornillos de ${p.tor} mm con tarugo.` };
+  }
+});
+
+/* ---------- PASTILLERO ---------- */
+tool({
+  id: 'pastillero', name: 'Pastilleros', cat: 'org', emo: '💊', grad: ['#ffecd2', '#fcb69f'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Pastilleros semanales con una tapita por día y un color por toma (mañana, tarde, noche). Las letras van incrustadas en otro color.',
+  params: [
+    P.text('etq', 'Etiquetas (separadas por coma)', 'L,M,Mi,J,V,S,D'), P.num('tomas', 'Tomas por día', 2, 1, 3, 1),
+    P.num('c', 'Tamaño de cada compartimento (mm)', 22, 14, 40, 0.5), P.num('alto', 'Alto (mm)', 18, 10, 40, 0.5),
+    P.num('pared', 'Grosor de pared (mm)', 1.6, 1.2, 3, 0.1), P.num('hol', 'Holgura de las tapas (mm)', 0.25, 0.1, 0.6, 0.05), P.font('font', 'Tipografía', 'Fredoka'),
+    P.hdr('Colores'), P.color('c0', 'Caja', '#f4f4f4'), P.color('cl', 'Letras', '#ffffff'),
+    P.color('k1', 'Tapas: mañana', '#f9c74f'), P.color('k2', 'Tapas: tarde', '#f3722c', { if: p => p.tomas > 1 }), P.color('k3', 'Tapas: noche', '#277da1', { if: p => p.tomas > 2 }),
+  ],
+  async build(p) {
+    await ensureFont(p.font);
+    const lab = String(p.etq).split(',').map(s => s.trim()).filter(Boolean).slice(0, 10); if (!lab.length) lab.push('1');
+    const n = lab.length, m = p.tomas, c = p.c, t = p.pared, W = n * c + (n + 1) * t, D = m * c + (m + 1) * t, gb = 1.6;
+    const sh = rrShape(0, 0, W, D, 3);
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) sh.holes.push(rrHole(-W / 2 + t + c / 2 + i * (c + t), D / 2 - t - c / 2 - j * (c + t), c, c, 2));
+    const parts = [part('Caja', merge([extrude([rrShape(0, 0, W, D, 3)], 0, gb, 8), extrude([sh], gb - 0.01, p.alto - gb + 0.01, 8)]), p.c0)];
+    const lp = c + t - 0.6, pitch = lp + 3, tp = 1.8, pl = c - 2 * p.hol, Wl = n * pitch, cols = [p.k1, p.k2, p.k3], letters = [];
+    for (let j = 0; j < m; j++) {
+      const yc = -D / 2 - 8 - pitch / 2 - j * pitch;
+      const xs = lab.map((_, i) => -Wl / 2 + pitch * (i + 0.5));
+      const plate = mmField(-Wl / 2, yc - pitch / 2, Wl / 2, yc + pitch / 2, x => xs.forEach(cx => { x.beginPath(); x.roundRect(cx - lp / 2, yc - lp / 2, lp, lp, 2.5); x.fill(); }), 8);
+      const let_ = mmField(-Wl / 2, yc - pitch / 2, Wl / 2, yc + pitch / 2, x => lab.forEach((s, i) => mmText(x, s, p.font, fitText(s, p.font, lp * 0.68, lp * 0.6), xs[i], yc, true)), 8);
+      const plugs = xs.map(cx => { const r = rrShape(cx, yc, pl, pl, 2); r.holes.push(rrHole(cx, yc, pl - 2.4, pl - 2.4, 1)); return r; });
+      parts.push(part(`Tapas ${['mañana', 'tarde', 'noche'][j]}`, merge([mmGeo(plate, R.sub(plate.f, let_.f), 0, 0.6), mmGeo(plate, null, 0.59, tp - 0.59), extrude(plugs, tp - 0.01, 2.5, 4)]), cols[j]));
+      letters.push(mmGeo(plate, R.inter(let_.f, plate.f), 0, 0.6, { minArea: 0.3 }));
+    }
+    parts.push(part('Letras', merge(letters.filter(Boolean)), p.cl));
+    return { parts, note: `Pastillero de ${n} días × ${m} toma${m > 1 ? 's' : ''} (${W.toFixed(0)} × ${D.toFixed(0)} mm). Las tapas se imprimen boca abajo: la letra queda incrustada y lisa del lado de la cama. Con el CFS cada toma sale de su color.${bedWarn(W, Wl)}` };
+  }
+});
+
+/* ---------- TAPA DE LUZ (CAJA 5×10) ---------- */
+tool({
+  id: 'tapaluz', name: 'Tapas de luz', cat: 'org', emo: '💡', grad: ['#f5f7fa', '#c3cfe2'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Tapas ciegas o con ventana para cajas rectangulares de 5×10, con texto o dibujo incrustado. Todas las medidas se pueden ajustar.',
+  params: [
+    P.seg('modo', 'Tipo', 'ciega', [['ciega', 'Ciega'], ['ventana', 'Con ventana para bastidor']]),
+    P.num('ancho', 'Ancho (mm)', 72, 50, 120, 0.5), P.num('alto', 'Alto (mm)', 118, 80, 160, 0.5), P.num('grosor', 'Grosor (mm)', 2.4, 1.6, 5, 0.2),
+    P.num('sep', 'Distancia entre tornillos (mm)', 83.5, 50, 130, 0.1), P.num('tor', 'Diámetro del tornillo (mm)', 3.6, 2.5, 5, 0.1),
+    P.num('vw', 'Ancho de la ventana (mm)', 46, 10, 100, 0.5, { if: p => p.modo === 'ventana' }), P.num('vh', 'Alto de la ventana (mm)', 66, 10, 130, 0.5, { if: p => p.modo === 'ventana' }),
+    P.text('texto', 'Texto', 'Luz patio', { if: p => p.modo === 'ciega' }), P.font('font', 'Tipografía', 'Fredoka', { if: p => p.modo === 'ciega' }),
+    P.sel('adorno', 'Adorno', 'ninguno', ORN_OPTS, { if: p => p.modo === 'ciega' }),
+    P.hdr('Colores'), P.color('c1', 'Tapa', '#f7f7f7'), P.color('c2', 'Texto', '#2b2b2b', { if: p => p.modo === 'ciega' }),
+  ],
+  async build(p) {
+    const A = p.ancho, H = p.alto, rr = 4;
+    const holes = x => { CUT(x); for (const s of [-1, 1]) { x.beginPath(); x.arc(0, s * p.sep / 2, p.tor / 2, 0, 7); x.fill(); } if (p.modo === 'ventana') { x.beginPath(); x.roundRect(-p.vw / 2, -p.vh / 2, p.vw, p.vh, 1); x.fill(); } };
+    const B = [-A / 2 - 1, -H / 2 - 1, A / 2 + 1, H / 2 + 1];
+    const plate = mmField(...B, x => { x.beginPath(); x.roundRect(-A / 2, -H / 2, A, H, rr); x.fill(); holes(x); }, 8);
+    const rim = mmField(...B, x => { x.beginPath(); x.roundRect(-A / 2 + 2, -H / 2 + 2, A - 4, H - 4, rr); x.fill(); CUT(x); x.beginPath(); x.roundRect(-A / 2 + 3.6, -H / 2 + 3.6, A - 7.2, H - 7.2, rr); x.fill(); }, 8);
+    let art = null;
+    if (p.modo === 'ciega' && (String(p.texto).trim() || p.adorno !== 'ninguno')) {
+      await ensureFont(p.font);
+      art = mmField(...B, x => {
+        x.save(); x.scale(-1, 1);
+        const orn = p.adorno !== 'ninguno' && ORNAMENTS[p.adorno], hasT = String(p.texto).trim(), aw = A * 0.7, gap = (p.sep - p.tor) / 2 - 6;
+        if (orn) { x.save(); x.translate(0, hasT ? gap * 0.35 : 0); x.scale(1, -1); ORNAMENTS[p.adorno][1](x, 0, 0, Math.min(aw, gap * (hasT ? 0.9 : 1.6))); x.restore(); }
+        if (hasT) mmText(x, p.texto, p.font, fitText(p.texto, p.font, aw, gap * 0.45), 0, orn ? -gap * 0.45 : 0, false);
+        x.restore();
+      }, 8);
+    }
+    const face = art ? R.sub(plate.f, art.f) : plate.f;
+    const parts = [part('Tapa', merge([mmGeo(plate, face, 0, 0.6), mmGeo(plate, null, 0.59, p.grosor - 0.59), mmGeo(rim, R.inter(rim.f, plate.f), p.grosor - 0.01, 4)]), p.c1)];
+    if (art) parts.push(part('Texto', mmGeo(plate, R.inter(art.f, plate.f), 0, 0.6, { minArea: 0.3 }), p.c2));
+    return { parts, note: `Tapa de ${A} × ${H} mm con tornillos a ${p.sep} mm. Se imprime con el frente apoyado en la cama (queda liso) y el refuerzo hacia arriba. Antes de imprimir medí tu caja y tu bastidor: las medidas cambian según la marca.` };
+  }
+});
+
+/* ---------- PANTALLA DE LÁMPARA (E27 / E14) ---------- */
+tool({
+  id: 'pantalla', name: 'Pantallas de lámpara', cat: 'luz', emo: '🏮', grad: ['#fceabb', '#f8b500'], tags: ['Nuevo'],
+  desc: 'Pantallas para lámparas colgantes o de mesa con portalámparas E27 o E14: cilindro, cono, campana o globo, lisas o con texturas.',
+  params: [
+    P.sel('forma', 'Forma', 'cono', [['cilindro', 'Cilindro'], ['cono', 'Cono'], ['campana', 'Campana'], ['globo', 'Globo']]),
+    P.num('db', 'Diámetro de abajo (mm)', 180, 60, 215, 1), P.num('dt', 'Diámetro de arriba (mm)', 90, 50, 200, 1, { if: p => p.forma !== 'cilindro' }),
+    P.num('alto', 'Alto (mm)', 130, 40, 250, 1), P.num('pared', 'Grosor de pared (mm)', 1.2, 0.6, 3, 0.1),
+    P.sel('tex', 'Textura', 'ondas', [['lisa', 'Lisa'], ['ondas', 'Ondas'], ['nervios', 'Nervios'], ['espiral', 'Espiral']]),
+    P.num('amp', 'Profundidad de la textura (mm)', 3, 0.5, 10, 0.5, { if: p => p.tex !== 'lisa' }), P.num('nt', 'Cantidad de ondas', 24, 4, 80, 1, { if: p => p.tex !== 'lisa' }),
+    P.sel('rosca', 'Portalámparas', 'e27', [['e27', 'E27 (rosca común)'], ['e14', 'E14 (rosca fina)'], ['otro', 'Otra medida']]),
+    P.num('dh', 'Diámetro del agujero (mm)', 40.5, 10, 80, 0.5, { if: p => p.rosca === 'otro' }),
+    P.hdr('Colores'), P.color('c1', 'Pantalla', '#f2ede4'),
+  ],
+  async build(p) {
+    const H = p.alto, rb = p.db / 2, rt = p.forma === 'cilindro' ? rb : Math.min(p.dt, p.db) / 2, t = p.pared;
+    const rad = z => { const u = z / H; switch (p.forma) { case 'cilindro': return rb; case 'cono': return lerp(rt, rb, u); case 'campana': return rt + (rb - rt) * u * u; default: return rt + (rb - rt) * Math.sin(Math.PI * 0.5 * Math.min(1, u * 1.15)) * (u > 0.87 ? 1 - (u - 0.87) * 1.2 : 1); } };
+    const tex = (th, u) => p.tex === 'ondas' ? p.amp * 0.5 * (1 + Math.sin(p.nt * th)) : p.tex === 'nervios' ? p.amp * Math.pow(Math.max(0, Math.cos(p.nt * th / 2)), 8) : p.tex === 'espiral' ? p.amp * 0.5 * (1 + Math.sin(p.nt * th + u * Math.PI * 3)) : 0;
+    const nu = p.tex === 'lisa' ? 128 : Math.max(128, p.nt * 10), nv = 90;
+    const pt = (i, j, d) => { const th = i / nu * Math.PI * 2, u = j / (nv - 1), z = u * H, r = rad(z) + tex(th, u) - d; return [r * Math.cos(th), r * Math.sin(th), z]; };
+    const shade = fixOrientation(sheetGeo(nu, nv, (i, j) => pt(i, j, 0), (i, j) => pt(i, j, t), true));
+    const dh = p.rosca === 'e27' ? 40.5 : p.rosca === 'e14' ? 28.5 : p.dh, ri = rad(0) - t / 2, ring = circleShape(0, 0, dh / 2 + 6); ring.holes.push(circleShape(0, 0, dh / 2, true));
+    const geos = [shade, extrude([ring], 0, 2.4, 96)];
+    if (ri > dh / 2 + 8) for (let k = 0; k < 3; k++) { const L = ri - dh / 2 - 4, s = extrude([rrShape(dh / 2 + 4 + L / 2, 0, L + 1, 6, 1)], 0, 2.4, 2); s.rotateZ(k * Math.PI * 2 / 3 + Math.PI / 6); geos.push(s); }
+    const steep = p.forma === 'campana' && 2 * (rb - rt) / H > 1.2 ? ' La campana abre mucho al final: si se cae la pared, subí el alto o achicá el diámetro de abajo.' : '';
+    return { parts: [part('Pantalla', merge(geos), p.c1, { smooth: true })], note: `Pantalla de ${p.db} mm × ${H} mm para ${p.rosca === 'otro' ? `agujero de ${dh} mm` : p.rosca.toUpperCase()}. Se imprime boca abajo: el aro del portalámparas va apoyado en la cama. Usa lámparas LED (no calientan).${steep}${bedWarn(p.db + 2 * (p.tex === 'lisa' ? 0 : p.amp))}` };
+  }
+});
+
+/* ---------- SUJETAPÁGINAS ---------- */
+tool({
+  id: 'sujetapaginas', name: 'Sujetapáginas', cat: 'org', emo: '📖', grad: ['#e0c3fc', '#8ec5fc'], tags: ['Nuevo'],
+  desc: 'Anillo para el pulgar que mantiene el libro abierto con una sola mano. Regalo ideal para quien lee mucho.',
+  params: [
+    P.num('dd', 'Diámetro del dedo (mm)', 22, 14, 32, 0.5), P.num('L', 'Largo (mm)', 80, 50, 120, 1), P.num('g', 'Grosor (mm)', 3, 2, 5, 0.2),
+    P.hdr('Colores'), P.color('c1', 'Sujetapáginas', '#8e6bbf'),
+  ],
+  async build(p) {
+    const L = p.L, r = p.dd / 2, wh = Math.max(r + 3, L * 0.13);
+    const F = mmField(-L / 2 - 1, -wh - 1, L / 2 + 1, wh + 1, x => {
+      for (const s of [-1, 1]) { x.beginPath(); x.ellipse(s * L / 4, 0, L / 4, wh * 0.75, 0, 0, 7); x.fill(); }
+      x.beginPath(); x.arc(0, 0, r + 3, 0, 7); x.fill(); CUT(x); x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill();
+    });
+    return { parts: [part('Sujetapáginas', mmGeo(F, null, 0, p.g), p.c1)], note: `Sujetapáginas de ${L} mm para un dedo de ${p.dd} mm. Se pasa el pulgar por el agujero y las alas sostienen las páginas.` };
+  }
+});
+
+/* ---------- PALETA DE PINTOR ---------- */
+tool({
+  id: 'paleta', name: 'Paletas de pintor', cat: 'org', emo: '🎨', grad: ['#ff9a9e', '#fad0c4'], tags: ['Nuevo'],
+  desc: 'Paleta para pintura con agujero para el pulgar y pocitos para los colores. Sirve para acrílico, témpera y para pintar miniaturas.',
+  params: [
+    P.num('L', 'Largo (mm)', 200, 100, 215, 1), P.num('A', 'Ancho (mm)', 150, 80, 200, 1), P.num('n', 'Cantidad de pocitos', 6, 0, 12, 1), P.num('dp', 'Diámetro de los pocitos (mm)', 26, 12, 40, 1),
+    P.num('dd', 'Diámetro del agujero del pulgar (mm)', 26, 18, 36, 0.5), P.num('g', 'Grosor (mm)', 2.4, 1.6, 4, 0.2),
+    P.hdr('Colores'), P.color('c1', 'Paleta', '#f5f0e6'),
+  ],
+  async build(p) {
+    const L = p.L, A = p.A, th = [-L * 0.26, -A * 0.12], B = [-L / 2 - 1, -A / 2 - 1, L / 2 + 1, A / 2 + 1];
+    const wells = []; for (let k = 0; k < p.n; k++) { const a = Math.PI * (0.62 - 0.95 * k / Math.max(1, p.n - 1)); wells.push([Math.cos(a) * (L / 2 - p.dp * 0.75), Math.sin(a) * (A / 2 - p.dp * 0.75)]); }
+    const F = mmField(...B, x => { x.beginPath(); x.ellipse(0, 0, L / 2, A / 2, 0, 0, 7); x.fill(); CUT(x); x.beginPath(); x.arc(...th, p.dd / 2, 0, 7); x.fill(); x.beginPath(); x.arc(-L / 2, -A * 0.3, A * 0.15, 0, 7); x.fill(); }, 8);
+    const Wf = mmField(...B, x => { x.lineWidth = 2.4; for (const [cx, cy] of wells) { x.beginPath(); x.arc(cx, cy, p.dp / 2 + 1.2, 0, 7); x.stroke(); } x.beginPath(); x.arc(...th, p.dd / 2 + 1.5, 0, 7); x.stroke(); }, 8);
+    return { parts: [part('Paleta', merge([mmGeo(F, null, 0, p.g), mmGeo(Wf, R.inter(Wf.f, F.f), p.g - 0.01, 4)]), p.c1)], note: `Paleta de ${L} × ${A} mm con ${p.n} pocitos. Se imprime plana, sin soportes. Para limpiarla fácil, pintala con una mano de barniz o usa PETG.${bedWarn(L, A)}` };
+  }
+});
+
+/* ---------- PATENTE DECORATIVA ---------- */
+tool({
+  id: 'patente', name: 'Patentes decorativas', cat: 'deco', emo: '🚗', grad: ['#1e3c72', '#f5f5f5'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Patentes en miniatura estilo Mercosur o del modelo viejo, con tu texto: para bicicletas, cuartos, autitos a pedal o de regalo.',
+  params: [
+    P.seg('estilo', 'Estilo', 'nueva', [['nueva', 'Nueva (franja azul)'], ['vieja', 'Vieja (fondo negro)']]),
+    P.text('texto', 'Texto', 'AB 123 CD'), P.text('franja', 'Texto de la franja', 'ARGENTINA', { if: p => p.estilo === 'nueva' }),
+    P.font('font', 'Tipografía', 'Bebas Neue'), P.num('W', 'Ancho (mm)', 150, 60, 215, 1), P.chk('agujeros', 'Agujeros para atornillar', true),
+    P.hdr('Colores'), P.color('cb', 'Fondo', '#f7f7f7', { if: p => p.estilo === 'nueva' }), P.color('cf', 'Franja', '#1d4f91', { if: p => p.estilo === 'nueva' }),
+    P.color('ct', 'Letras y borde', '#111111'),
+  ],
+  async build(p) {
+    await ensureFont(p.font);
+    const W = p.W, H = W * 0.325, nueva = p.estilo === 'nueva', bh = H * 0.2, B = [-W / 2 - 1, -H / 2 - 1, W / 2 + 1, H / 2 + 1];
+    const holes = x => { if (!p.agujeros) return; CUT(x); for (const s of [-1, 1]) { x.beginPath(); x.arc(s * W * 0.38, nueva ? H / 2 - bh / 2 : H * 0.36, Math.max(1.6, W * 0.012), 0, 7); x.fill(); } };
+    const base = mmField(...B, x => { x.beginPath(); x.roundRect(-W / 2, -H / 2, W, H, W * 0.03); x.fill(); holes(x); }, 8);
+    const ink = mmField(...B, x => {
+      x.lineWidth = W * 0.012; x.beginPath(); x.roundRect(-W / 2 + W * 0.02, -H / 2 + W * 0.02, W - W * 0.04, H - W * 0.04, W * 0.02); x.stroke();
+      const cy = nueva ? -bh / 2 : 0; mmText(x, p.texto, p.font, fitText(p.texto, p.font, W * 0.84, (H - (nueva ? bh : 0)) * 0.62), 0, cy - H * 0.02); holes(x);
+    }, 8);
+    const g = 2, top = 0.8, parts = [];
+    if (nueva) {
+      const band = mmField(...B, x => { x.beginPath(); x.roundRect(-W / 2 + W * 0.03, H / 2 - W * 0.03 - bh, W - W * 0.06, bh, W * 0.01); x.fill(); CUT(x); mmText(x, p.franja, p.font, fitText(p.franja, p.font, W * 0.5, bh * 0.7), 0, H / 2 - W * 0.03 - bh / 2, false, '#000'); holes(x); }, 8);
+      parts.push(part('Fondo', mmGeo(base, null, 0, g), p.cb), part('Franja', mmGeo(base, R.sub(band.f, ink.f), g - 0.01, top), p.cf));
+    } else parts.push(part('Fondo', mmGeo(base, null, 0, g), '#151515'));
+    parts.push(part('Letras y borde', mmGeo(base, R.inter(ink.f, base.f), g - 0.01, top), nueva ? p.ct : '#f2f2f2'));
+    return { parts, note: `Patente de ${W} × ${H.toFixed(0)} mm. Es decorativa: no sirve como patente real. Con el CFS sale en ${nueva ? 3 : 2} colores; el cambio de color se hace en una sola capa.${bedWarn(W)}` };
+  }
+});
+
 /* ============================== INTERFAZ ============================== */
 const CATS = [['all', 'Todas'], ['fav', '★ Favoritas'], ['rec', '🕘 Recientes'], ['luz', 'Litofanías y luz'], ['texto', 'Nombres y texto'], ['imagen', 'De imagen a 3D'], ['org', 'Organización'], ['deco', 'Hogar y deco'], ['juegos', 'Juegos'], ['negocio', 'Negocio']];
 tool({ id: 'cotizador', name: 'Cotizador de impresión', cat: 'negocio', emo: '💲', grad: ['#43e97b', '#1a8f5a'], desc: 'Calcula costo y precio de venta: filamento, luz, desgaste, mano de obra y margen.', link: 'quote' });
@@ -8232,7 +8587,7 @@ function cotEditor() {
         <div class="cot-cstb"><button type="button" class="btn ghost sm" data-cstsave>💾 Guardar como Mis costos</button><button type="button" class="btn ghost sm" data-cstreset>↺ Volver a Mis costos</button></div></details>
       <div class="cot-add">
         <button class="btn" id="cotAddM">＋ Pieza manual</button><button class="btn ghost" id="cotAddC">🛍 Del catálogo</button>
-        <label class="btn ghost" style="cursor:pointer">📐 Desde STL / 3MF<input type="file" id="cotAddF" accept=".stl,.3mf" multiple hidden></label>
+        <label class="btn ghost" style="cursor:pointer">📐 Desde STL / 3MF / OBJ / G-code<input type="file" id="cotAddF" accept=".stl,.3mf,.obj,.gcode,.gco,.g,.bgcode" multiple hidden></label>
         ${S.tool && S.parts && S.parts.length ? `<button class="btn ghost" id="cotAddD">🧩 Lo que estás diseñando</button>` : ''}
       </div>
       ${COT.lineas.length ? COT.lineas.map(linea).join('') : '<div class="box" style="text-align:center;color:var(--muted)">Sumá productos con los botones de arriba: una pieza manual, algo de tu catálogo o un archivo STL/3MF.</div>'}
@@ -8315,7 +8670,28 @@ function cotUnzip(buf) { // lector mínimo de ZIP (3MF) con inflateSync
     const ln = dv.getUint16(off + 26, true), le = dv.getUint16(off + 28, true), data = u.subarray(off + 30 + ln + le, off + 30 + ln + le + csz); out[name] = meth === 0 ? data : inflateSync(data); p += 46 + nl + el + cl; }
   return out;
 }
+/* G-code laminado: lee los comentarios que dejan Orca, Creality Print, Bambu Studio, PrusaSlicer y Cura */
+function cotLeerGcode(txt) {
+  const num = s => String(s).split(/[,;]/).reduce((a, v) => a + (parseFloat(v) || 0), 0);
+  const dur = s => { let t = 0; for (const m of String(s).matchAll(/(\d+(?:\.\d+)?)\s*([dhms])/gi)) t += +m[1] * { d: 86400, h: 3600, m: 60, s: 1 }[m[2].toLowerCase()]; return t; };
+  let g = 0, seg = 0, m;
+  if ((m = txt.match(/;\s*total filament weight \[g\]\s*[:=]\s*([^\n]+)/i)) || (m = txt.match(/;\s*filament used \[g\]\s*[:=]\s*([^\n]+)/i))) g = num(m[1]);
+  else if ((m = txt.match(/;\s*filament used \[mm\]\s*[:=]\s*([^\n]+)/i))) g = num(m[1]) * 2.405 / 1000 * Settings.density;
+  else if ((m = txt.match(/;\s*Filament used:\s*([\d.,\s]+)m/i))) g = num(m[1]) * 2.405 * Settings.density;
+  if ((m = txt.match(/;\s*total estimated time\s*[:=]\s*([^;\n]+)/i)) || (m = txt.match(/;\s*estimated printing time[^=:\n]*[:=]\s*([^\n]+)/i)) || (m = txt.match(/;\s*model printing time\s*[:=]\s*([^;\n]+)/i))) seg = dur(m[1]);
+  else if ((m = txt.match(/;\s*TIME:\s*(\d+)/))) seg = +m[1];
+  let cambios = 0; if ((m = txt.match(/total filament change[^\d\n]*(\d+)/i))) cambios = +m[1];
+  else { let prev = null; for (const t of txt.matchAll(/^T(\d+)\b/gm)) { if (prev !== null && t[1] !== prev) cambios++; prev = t[1]; } }
+  return { g, seg, cambios };
+}
+async function cotDesdeGcode(f, txt) {
+  const d = cotLeerGcode(txt); if (!(d.g > 0)) throw new Error('El G-code no trae los gramos: laminalo con Orca, Creality Print, Bambu, Prusa o Cura');
+  const min = Math.round((d.seg || d.g / Math.max(1, printProfile().gph) * 3600) / 60);
+  return cotLinea({ tipo: 'archivo', medido: true, nombre: f.name.replace(/(\.gcode)?\.(gcode|gco|g|bgcode|3mf)$/i, ''), gramos: Math.max(1, Math.round(d.g)), horas: Math.floor(min / 60), mins: min % 60, cambios: d.cambios, notas: `Leído del G-code${d.seg ? '' : ' (tiempo estimado)'}${d.cambios ? ` · ${d.cambios} cambios de color` : ''}` });
+}
 async function cotDesdeArchivo(f) {
+  if (/\.(gcode|gco|g|bgcode)$/i.test(f.name)) { const big = f.size > 2e6, txt = big ? await f.slice(0, 1e6).text() + '\n' + await f.slice(f.size - 1e6).text() : await f.text(); return cotDesdeGcode(f, txt); }
+  if (/\.3mf$/i.test(f.name)) { const z = cotUnzip(await f.arrayBuffer()), gk = Object.keys(z).find(k => /\.gcode$/i.test(k)); if (gk) return cotDesdeGcode(f, strFromU8(z[gk])); }
   if (await orcaListo()) { // Snapmaker Orca en esta PC: gramos y tiempo exactos del laminado real
     toast('Laminando ' + f.name + ' con Orca…');
     try { const d = await orcaLaminar(f); if (d.aviso) toast(d.aviso, true); return cotLinea({ tipo: 'archivo', medido: true, nombre: d.nombre, gramos: d.gramos, horas: Math.floor(d.minutos / 60), mins: d.minutos % 60, cambios: d.cambios || 0, notas: `Laminado con Orca · ${d.perfil}${d.colores > 1 ? ` · ${d.colores} colores` : ''}` }); }
@@ -8323,6 +8699,9 @@ async function cotDesdeArchivo(f) {
   }
   const q = cotCfg(), pp = printProfile(), buf = await f.arrayBuffer(); let cm3 = 0, colores = 1;
   if (/\.stl$/i.test(f.name)) cm3 = Math.abs(signedVolume(parseSTL(buf))) / 1000;
+  else if (/\.obj$/i.test(f.name)) { const v = [], txt = new TextDecoder().decode(buf); let vol = 0;
+    for (const l of txt.split('\n')) { const t = l.trim().split(/\s+/); if (t[0] === 'v') v.push([+t[1], +t[2], +t[3]]); else if (t[0] === 'f') { const ix = t.slice(1).map(s => { const i = parseInt(s); return i < 0 ? v.length + i : i - 1; }); for (let k = 1; k + 1 < ix.length; k++) { const a = v[ix[0]], b = v[ix[k]], c = v[ix[k + 1]]; if (a && b && c) vol += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6; } } }
+    cm3 = Math.abs(vol) / 1000; }
   else {
     const z = cotUnzip(buf), model = Object.keys(z).find(k => /\.model$/i.test(k)); if (!model) throw new Error('No encontré el modelo dentro del 3MF');
     const xml = strFromU8(z[model]); const objs = [...xml.matchAll(/<object\b[^>]*>([\s\S]*?)<\/object>/g)]; const ext = new Set(); let pint = false;
@@ -8335,7 +8714,7 @@ async function cotDesdeArchivo(f) {
   }
   if (!(cm3 > 0)) throw new Error('No pude calcular el volumen');
   const g = Math.max(1, Math.round(cm3 * Settings.density * q.fill / 100)), h = g / Math.max(1, pp.gph);
-  return cotLinea({ tipo: 'archivo', medido: true, nombre: f.name.replace(/\.(stl|3mf)$/i, ''), gramos: g, horas: Math.floor(h), mins: Math.round((h % 1) * 60), cambios: colores > 1 ? (colores - 1) * 20 : 0, notas: `${cm3.toFixed(1)} cm³${colores > 1 ? ` · ${colores} colores` : ''}` });
+  return cotLinea({ tipo: 'archivo', medido: true, nombre: f.name.replace(/\.(stl|3mf|obj)$/i, ''), gramos: g, horas: Math.floor(h), mins: Math.round((h % 1) * 60), cambios: colores > 1 ? (colores - 1) * 20 : 0, notas: `${cm3.toFixed(1)} cm³${colores > 1 ? ` · ${colores} colores` : ''}` });
 }
 
 /* --- salidas --- */
