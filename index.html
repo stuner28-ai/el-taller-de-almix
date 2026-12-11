@@ -4484,6 +4484,172 @@ tool({
   }
 });
 
+/* ============================== TANDA 3: COCINA, ESCRITORIO Y NEGOCIO ============================== */
+/* ---------- TARJETERO ---------- */
+tool({
+  id: 'tarjetero', name: 'Tarjeteros', cat: 'negocio', emo: '💳', grad: ['#1f4037', '#99f2c8'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Porta tarjetas de presentación para el mostrador o tarjetero para tarjetas de crédito, con tu marca en relieve al frente.',
+  params: [
+    P.seg('tipo', 'Tarjetas', 'presentacion', [['presentacion', 'De presentación (90×50)'], ['credito', 'De crédito (86×54)'], ['otra', 'Otra medida']]),
+    P.num('tw', 'Ancho de la tarjeta (mm)', 90, 30, 150, 0.5, { if: p => p.tipo === 'otra' }), P.num('th', 'Alto de la tarjeta (mm)', 50, 20, 120, 0.5, { if: p => p.tipo === 'otra' }),
+    P.num('cap', 'Espacio para tarjetas (mm de pila)', 15, 3, 50, 0.5), P.num('ang', 'Inclinación (°)', 15, 0, 30, 1, { if: p => p.tipo === 'presentacion' }),
+    P.text('texto', 'Texto al frente', 'Almix 3D'), P.font('font', 'Tipografía', 'Righteous'),
+    P.hdr('Colores'), P.color('c1', 'Tarjetero', '#1f4037'), P.color('c2', 'Texto', '#99f2c8'),
+  ],
+  async build(p) {
+    const [cw, ch] = p.tipo === 'credito' ? [85.6, 54] : p.tipo === 'otra' ? [p.tw, p.th] : [90, 50], t = 2.4, gb = 2.4, W = cw + 1.2 + 2 * t, D = p.cap + 2 * t, parts = [];
+    if (p.tipo === 'presentacion') {
+      const a = p.ang * Math.PI / 180, hb = ch * 0.55, hf = ch * 0.3, pr = [[-D / 2, 0], [D / 2 + 6, 0], [D / 2 + 6, gb]];
+      const F = mmField(-D / 2 - 2, -1, D / 2 + 10 + hb * Math.sin(a), hb + 4, x => {
+        x.beginPath(); x.moveTo(-D / 2 - 1, 0); x.lineTo(D / 2 + 9, 0); x.lineTo(D / 2 + 9, gb); x.lineTo(D / 2 + t + Math.tan(a) * gb, gb); x.lineTo(D / 2 + t + Math.tan(a) * hb, hb); x.lineTo(D / 2 + Math.tan(a) * hb, hb); x.lineTo(D / 2 + Math.tan(a) * gb, gb + 0.01);
+        x.lineTo(-D / 2 + t + Math.tan(a) * gb, gb); x.lineTo(-D / 2 + t + Math.tan(a) * hf, hf); x.lineTo(-D / 2 + Math.tan(a) * hf, hf); x.closePath(); x.fill();
+      }, 10);
+      const g = mmGeo(F, null, -W / 2, W); g.applyMatrix4(YZ_TO_X()); void pr;
+      parts.push(part('Tarjetero', g, p.c1));
+      if (String(p.texto).trim()) { await ensureFont(p.font); const sz = fitText(p.texto, p.font, W * 0.8, hf * 0.6), tg = await frontText(p.texto, p.font, sz, 0.8, 0, -D / 2, hf / 2); if (tg) { tg.applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0, 0, 0, Math.tan(a))); parts.push(part('Texto', tg, p.c2)); } }
+      return { parts, note: `Porta tarjetas para ${p.cap} mm de tarjetas (unas ${Math.round(p.cap / 0.35)}). Se imprime acostado de costado, sin soportes.` };
+    }
+    const H = ch * 0.75, nt = 30;
+    const g = merge([boxGeo(-W / 2, -D / 2, W / 2, D / 2, 0, gb), boxGeo(-W / 2, D / 2 - t, W / 2, D / 2, gb - 0.01, H), boxGeo(-W / 2, -D / 2, -W / 2 + t, D / 2, gb - 0.01, H), boxGeo(W / 2 - t, -D / 2, W / 2, D / 2, gb - 0.01, H),
+      boxGeo(-W / 2, -D / 2, -nt / 2, -D / 2 + t, gb - 0.01, H), boxGeo(nt / 2, -D / 2, W / 2, -D / 2 + t, gb - 0.01, H), boxGeo(-nt / 2, -D / 2, nt / 2, -D / 2 + t, gb - 0.01, H * 0.35)]);
+    parts.push(part('Tarjetero', g, p.c1));
+    if (String(p.texto).trim()) { await ensureFont(p.font); parts.push(part('Texto', await frontText(p.texto, p.font, fitText(p.texto, p.font, (W - nt) / 2 - 6, H * 0.3), 0.8, -W / 4 - nt / 4, -D / 2, H * 0.6), p.c2)); }
+    return { parts, note: `Tarjetero de ${W.toFixed(0)} × ${D.toFixed(0)} × ${H.toFixed(0)} mm. El hueco del frente es para sacar las tarjetas con el dedo. Sin soportes.` };
+  }
+});
+
+/* ---------- ORGANIZADOR DE CAJONES ---------- */
+tool({
+  id: 'cajonera', name: 'Organizadores de cajón', cat: 'org', emo: '🗄️', grad: ['#757f9a', '#d7dde8'], tags: ['Nuevo'],
+  desc: 'Bandejas con divisiones a la medida exacta de tu cajón: cubiertos, maquillaje, herramientas o tornillos. Si el cajón es grande, se arma en módulos.',
+  params: [
+    P.num('W', 'Ancho (mm)', 200, 40, 215, 1), P.num('D', 'Profundidad (mm)', 150, 40, 215, 1), P.num('H', 'Alto (mm)', 45, 15, 120, 1),
+    P.num('cols', 'Columnas', 3, 1, 8, 1), P.num('rows', 'Filas', 2, 1, 8, 1), P.chk('larga', 'Primera columna entera (para cubiertos largos)', false),
+    P.num('pared', 'Grosor de pared (mm)', 1.6, 1.2, 3, 0.1), P.num('div', 'Alto de las divisiones (%)', 100, 40, 100, 5),
+    P.hdr('Colores'), P.color('c1', 'Organizador', '#e9edf2'),
+  ],
+  async build(p) {
+    const W = p.W, D = p.D, H = p.H, t = p.pared, gb = 1.6, hd = gb + (H - gb) * p.div / 100, ring = rrShape(0, 0, W, D, 3); ring.holes.push(rrHole(0, 0, W - 2 * t, D - 2 * t, Math.max(0.5, 3 - t)));
+    const g = [extrude([rrShape(0, 0, W, D, 3)], 0, gb, 8), extrude([ring], gb - 0.01, H - gb + 0.01, 8)], cw = (W - 2 * t) / p.cols, rh = (D - 2 * t) / p.rows;
+    for (let i = 1; i < p.cols; i++) { const x = -W / 2 + t + i * cw; g.push(boxGeo(x - t / 2, -D / 2 + t / 2, x + t / 2, D / 2 - t / 2, gb - 0.01, hd)); }
+    for (let j = 1; j < p.rows; j++) { const y = -D / 2 + t + j * rh, xa = p.larga && p.cols > 1 ? -W / 2 + t + cw : -W / 2 + t / 2; g.push(boxGeo(xa, y - t / 2, W / 2 - t / 2, y + t / 2, gb - 0.01, hd)); }
+    return { parts: [part('Organizador', merge(g), p.c1)], note: `Organizador de ${W} × ${D} × ${H} mm con ${p.cols * p.rows} compartimentos. Medí el cajón por dentro y restale 2 mm. Si el cajón es más grande que la cama, armalo en varios módulos.` };
+  }
+});
+
+/* ---------- ABRE FRASCOS Y BOTELLAS ---------- */
+tool({
+  id: 'abrefrascos', name: 'Abre frascos y botellas', cat: 'org', emo: '🫙', grad: ['#ee9ca7', '#ffdde1'], tags: ['Nuevo', 'Accesibilidad'],
+  desc: 'Abridor en V con dientes que agarra tapas de todos los tamaños, con destapador de botellas en el mango. Ideal para manos con poca fuerza.',
+  params: [
+    P.num('dmax', 'Tapa más grande (mm)', 90, 50, 130, 1), P.num('dmin', 'Tapa más chica (mm)', 25, 15, 50, 1), P.num('L', 'Largo total (mm)', 200, 120, 215, 1), P.num('g', 'Grosor (mm)', 8, 5, 14, 0.5),
+    P.chk('dest', 'Destapador de botellas', true), P.text('texto', 'Texto', 'Cocina'), P.font('font', 'Tipografía', 'Fredoka'),
+    P.hdr('Colores'), P.color('c1', 'Abridor', '#e05a6b'),
+  ],
+  async build(p) {
+    const R0 = p.dmax / 2 + 18, L = p.L, hx = -L / 2 + R0, B = [-L / 2 - 1, -R0 - 1, L / 2 + 1, R0 + 1], mouth = hx - R0 - 2, apex = hx + R0 * 0.45, half = p.dmax / 2, hm = p.dmin * 0.2;
+    await ensureFont(p.font);
+    const F = mmField(...B, x => {
+      x.beginPath(); x.arc(hx, 0, R0, 0, 7); x.fill(); x.beginPath(); x.roundRect(hx, -14, L / 2 - hx, 28, 14); x.fill(); CUT(x);
+      x.beginPath(); x.moveTo(mouth, half); x.lineTo(apex, hm); x.lineTo(apex, -hm); x.lineTo(mouth, -half); x.closePath(); x.fill();
+      if (p.dest) { x.beginPath(); x.roundRect(L / 2 - 36, -8, 24, 16, 8); x.fill(); INK(x); x.fillRect(L / 2 - 36, 6, 10, 2.5); CUT(x); }
+      mmText(x, p.texto, p.font, fitText(p.texto, p.font, L / 2 - hx - (p.dest ? 50 : 20), 10), (hx + R0 * 0.2 + L / 2 - (p.dest ? 40 : 10)) / 2, 0, false, '#000');
+    }, 8);
+    const teeth = mmField(...B, x => { for (const s of [-1, 1]) for (let k = 1; k < 12; k++) { const u = k / 12, px = lerp(mouth, apex, u), py = s * lerp(half, hm, u); x.beginPath(); x.moveTo(px - 2.2, py + s * 0.6); x.lineTo(px + 2.2, py + s * 0.6); x.lineTo(px, py - s * 2); x.closePath(); x.fill(); } }, 8);
+    const head = mmField(...B, x => { x.beginPath(); x.arc(hx, 0, R0, 0, 7); x.fill(); }, 8);
+    const body = R.union(F.f, R.inter(teeth.f, head.f));
+    return { parts: [part('Abridor', mmGeo(F, body, 0, p.g), p.c1)], note: `Abridor para tapas de ${p.dmin} a ${p.dmax} mm. Se apoya la tapa en la V hasta que trabe y se gira el frasco. Imprimilo con 4 perímetros y 30 % de relleno para que no se doble.` };
+  }
+});
+
+/* ---------- ADAPTADOR DE MANGUERA ---------- */
+tool({
+  id: 'manguera', name: 'Adaptadores de manguera', cat: 'org', emo: '🚿', grad: ['#4facfe', '#00f2fe'], tags: ['Nuevo'],
+  desc: 'Adaptadores y reducciones con espiga para unir mangueras de distinto diámetro: riego, acuarios, aspiradoras o compresores.',
+  params: [
+    P.num('d1', 'Diámetro interior de la manguera 1 (mm)', 16, 3, 60, 0.5), P.num('d2', 'Diámetro interior de la manguera 2 (mm)', 12, 3, 60, 0.5),
+    P.num('lg', 'Largo de cada espiga (mm)', 25, 10, 60, 1), P.num('pared', 'Grosor de pared (mm)', 1.6, 1, 4, 0.1), P.chk('espiga', 'Espigas con dientes (agarran mejor)', true),
+    P.hdr('Colores'), P.color('c1', 'Adaptador', '#3a7bd5'),
+  ],
+  async build(p) {
+    const r1 = p.d1 / 2, r2 = p.d2 / 2, t = p.pared, lg = p.lg, rc = Math.max(r1, r2) + 3, hc = 6, O = [];
+    const barb = (r, z0, z1, up) => { const n = p.espiga ? Math.max(2, Math.floor((z1 - z0) / 6)) : 1, s = (z1 - z0) / n; for (let k = 0; k < n; k++) { const a = z0 + k * s, b = a + s; if (p.espiga) up ? O.push([r * 1.12, a + 0.01], [r * 0.97, b]) : O.push([r * 0.97, a + 0.01], [r * 1.12, b]); else O.push([r, a + 0.01], [r, b]); } };
+    O.push([r1 * 0.97, 0]); barb(r1, 0, lg, false); O.push([rc, lg], [rc, lg + hc]); barb(r2, lg + hc, 2 * lg + hc, true); O.push([r2 * 0.97, 2 * lg + hc]);
+    const H = 2 * lg + hc, ri = z => z < lg + hc / 2 ? Math.max(1, r1 * 0.97 - t) : Math.max(1, r2 * 0.97 - t);
+    const prof = [...O, [ri(H), H], [ri(lg + hc * 0.5 + 0.01), lg + hc * 0.5 + 0.01], [ri(lg + hc * 0.5 - 0.01), lg + hc * 0.5 - 0.01], [ri(0), 0], O[0]].map(q => new THREE.Vector2(q[0], q[1]));
+    const g = new THREE.LatheGeometry(prof, 64); g.deleteAttribute('uv'); g.rotateX(Math.PI / 2); fixOrientation(g);
+    return { parts: [part('Adaptador', g, p.c1, { smooth: true })], note: `Reducción de ${p.d1} a ${p.d2} mm. Se imprime parado, sin soportes. Para agua usa PETG y ajustá con abrazaderas. Si las espigas quedan muy justas, bajá el diámetro 0,5 mm.` };
+  }
+});
+
+/* ---------- COLADORES ---------- */
+tool({
+  id: 'colador', name: 'Coladores y rejillas', cat: 'org', emo: '🥣', grad: ['#c9d6ff', '#e2e2e2'], tags: ['Nuevo'],
+  desc: 'Rejillas para la pileta de la cocina o el baño, filtros para la ducha y coladores chicos para té. Elegís diámetro, agujeros y borde.',
+  params: [
+    P.num('d', 'Diámetro (mm)', 80, 30, 200, 1), P.num('h', 'Profundidad (mm)', 12, 0, 60, 1), P.num('ag', 'Diámetro de los agujeros (mm)', 2.5, 1, 8, 0.1), P.num('sep', 'Separación de los agujeros (mm)', 5, 2.5, 15, 0.5),
+    P.num('ala', 'Ala del borde (mm)', 6, 0, 20, 0.5), P.chk('manija', 'Perilla para sacarlo', true), P.num('g', 'Grosor (mm)', 1.6, 1, 4, 0.1),
+    P.hdr('Colores'), P.color('c1', 'Colador', '#9aa5b1'),
+  ],
+  async build(p) {
+    const R0 = p.d / 2, t = p.g, B = [-R0 - p.ala - 1, -R0 - p.ala - 1, R0 + p.ala + 1, R0 + p.ala + 1];
+    const F = mmField(...B, x => { x.beginPath(); x.arc(0, 0, R0, 0, 7); x.fill(); CUT(x); const s = p.sep, rr = R0 - 3 - p.ag; for (let j = -Math.ceil(rr / s); j <= rr / s; j++) for (let i = -Math.ceil(rr / s) - 1; i <= rr / s + 1; i++) { const cx = (i + (j % 2 ? 0.5 : 0)) * s, cy = j * s * 0.866; if (Math.hypot(cx, cy) < rr && (!p.manija || Math.hypot(cx, cy) > 8)) { x.beginPath(); x.arc(cx, cy, p.ag / 2, 0, 7); x.fill(); } } }, 10);
+    const g = [mmGeo(F, null, 0, t)];
+    if (p.h > 0) { const ring = circleShape(0, 0, R0); ring.holes.push(circleShape(0, 0, R0 - t, true)); g.push(extrude([ring], t - 0.01, p.h, 96)); }
+    if (p.ala > 0) { const fl = circleShape(0, 0, R0 + p.ala); fl.holes.push(circleShape(0, 0, R0 - t, true)); g.push(extrude([fl], Math.max(0, p.h + t - t), t, 96)); }
+    if (p.manija) { const kn = new THREE.CylinderGeometry(4, 5, p.h + 10, 32); kn.deleteAttribute('uv'); kn.rotateX(Math.PI / 2); kn.translate(0, 0, (p.h + 10) / 2 + t - 0.01); g.push(kn); }
+    return { parts: [part('Colador', merge(g), p.c1)], note: `Colador de ${p.d} mm. Se imprime con la base en la cama, sin soportes. Para cocina usa PETG. Si los agujeros salen tapados, subí el diámetro o usa una boquilla de 0,4 mm con 0,2 mm de capa.` };
+  }
+});
+
+/* ---------- PROYECTOR DE SOMBRAS (VELADOR DE ESTRELLAS) ---------- */
+tool({
+  id: 'proyector', name: 'Proyectores de sombras', cat: 'luz', emo: '✨', grad: ['#0f2027', '#2c5364'], tags: ['Nuevo'],
+  desc: 'Velador cilíndrico calado que proyecta estrellas, corazones o lunas en las paredes. Va con una velita LED o una luz chica adentro.',
+  params: [
+    P.sel('motivo', 'Motivo', 'estrella', [['estrella', 'Estrellas'], ['corazon', 'Corazones'], ['luna', 'Lunas y estrellas'], ['mezcla', 'Mezcla']]),
+    P.num('d', 'Diámetro (mm)', 90, 50, 180, 1), P.num('H', 'Alto (mm)', 110, 40, 200, 1), P.num('n', 'Cantidad de figuras', 45, 10, 150, 1), P.num('tam', 'Tamaño de las figuras (mm)', 10, 4, 25, 0.5),
+    P.num('pared', 'Grosor de pared (mm)', 1.6, 1, 3, 0.1), P.num('seed', 'Semilla', 3, 1, 999, 1), P.text('texto', 'Nombre calado (opcional)', ''), P.font('font', 'Tipografía', 'Fredoka'),
+    P.hdr('Colores'), P.color('c1', 'Velador', '#1d2b3a'),
+  ],
+  async build(p) {
+    const R0 = p.d / 2, C = Math.PI * p.d, H = p.H, rnd = rng(p.seed), kinds = { estrella: ['estrella'], corazon: ['corazon'], luna: ['luna', 'estrella', 'estrella'], mezcla: ['estrella', 'corazon', 'luna'] }[p.motivo], items = [];
+    for (let k = 0, tries = 0; k < p.n && tries < p.n * 40; tries++) { const s = p.tam * (0.6 + rnd() * 0.7), x = rnd() * C, y = 8 + s / 2 + rnd() * (H - 16 - s); if (items.some(o => Math.min(Math.abs(o.x - x), C - Math.abs(o.x - x)) < (o.s + s) * 0.6 && Math.abs(o.y - y) < (o.s + s) * 0.6)) continue; items.push({ x, y, s, k: kinds[Math.floor(rnd() * kinds.length)], r: rnd() * 6 }); k++; }
+    if (String(p.texto).trim()) await ensureFont(p.font);
+    const F = mmField(-0.6, 0, C + 0.6, H, x => {
+      x.fillRect(-0.6, 0, C + 1.2, H); CUT(x);
+      for (const o of items) for (const dx of [0, C, -C]) { x.save(); x.translate(o.x + dx, o.y); x.rotate(o.r); x.scale(1, -1); ORNAMENTS[o.k][1](x, 0, 0, o.s); x.restore(); }
+      if (String(p.texto).trim()) { x.fillStyle = '#000'; mmText(x, p.texto, p.font, fitText(p.texto, p.font, C * 0.35, H * 0.25), C * 0.25, H / 2, false, '#000'); }
+    }, 7);
+    const flat = mmGeo(F, null, 0, p.pared), g = tesselate(flat, 2), a = g.attributes.position.array;
+    for (let k = 0; k < a.length; k += 3) { const u = a[k], v = a[k + 1], w = a[k + 2], r = R0 - w, ph = u / R0; a[k] = r * Math.cos(ph); a[k + 1] = r * Math.sin(ph); a[k + 2] = v; }
+    g.computeVertexNormals(); fixOrientation(g);
+    const base = circleShape(0, 0, R0 - 0.2); base.holes.push(circleShape(0, 0, Math.min(20, R0 * 0.4), true));
+    return { parts: [part('Velador', merge([g, extrude([base], 0, 2, 96)]), p.c1)], note: `Velador de ${p.d} × ${H} mm con ${items.length} figuras caladas. Se imprime parado, sin soportes. Por el agujero de la base entra una velita LED (nunca una vela de verdad). Las sombras se ven mejor con una luz chica y en un cuarto oscuro.` };
+  }
+});
+
+/* ---------- SELLO SECO ---------- */
+tool({
+  id: 'selloseco', name: 'Sellos secos', cat: 'negocio', emo: '🔏', grad: ['#bdc3c7', '#2c3e50'], tags: ['Nuevo'],
+  desc: 'Par de placas macho y hembra para marcar en relieve papel, tarjetas, invitaciones o etiquetas, sin tinta. Con tu logo de texto o iniciales.',
+  params: [
+    P.text('texto', 'Texto', 'Almix'), P.font('font', 'Tipografía', 'Great Vibes'), P.seg('forma', 'Forma', 'circulo', [['circulo', 'Círculo'], ['cuadrado', 'Cuadrado']]),
+    P.chk('aro', 'Aro alrededor', true), P.num('d', 'Diámetro (mm)', 40, 20, 70, 1), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 1.5, 0.05), P.num('hol', 'Holgura de la hembra (mm)', 0.35, 0.15, 0.8, 0.05),
+    P.hdr('Colores'), P.color('c1', 'Placas', '#2c3e50'),
+  ],
+  async build(p) {
+    await ensureFont(p.font);
+    const D = p.d, r = D / 2, B = [-r - 1, -r - 1, r + 1, r + 1], plateDraw = x => { x.beginPath(); if (p.forma === 'circulo') x.arc(0, 0, r, 0, 7); else x.roundRect(-r, -r, D, D, 3); x.fill(); };
+    const art = mirror => mmField(...B, x => { x.save(); if (mirror) x.scale(-1, 1); mmText(x, p.texto, p.font, fitText(p.texto, p.font, D * 0.7, D * 0.45), 0, 0); if (p.aro) { x.lineWidth = 1; x.beginPath(); if (p.forma === 'circulo') x.arc(0, 0, r - 3, 0, 7); else x.roundRect(-r + 3, -r + 3, D - 6, D - 6, 2); x.stroke(); } x.restore(); }, 12);
+    const pl = mmField(...B, plateDraw, 12), m = art(false), f = art(true), fd = R.dilate(R.bin(f.f), f.w, f.h, p.hol * f.pxmm), gp = 3;
+    const male = merge([mmGeo(pl, null, 0, gp), mmGeo(pl, R.inter(m.f, pl.f), gp - 0.01, p.rel, { minArea: 0.2 })]);
+    const female = merge([mmGeo(pl, null, 0, gp - p.rel - 0.2), mmGeo(pl, R.sub(pl.f, fd), gp - p.rel - 0.21, p.rel + 0.21, { minArea: 0.2 })]);
+    male.translate(-r - 4, 0, 0); female.translate(r + 4, 0, 0);
+    return { parts: [part('Placas', merge([male, female]), p.c1)], note: `Placa macho (izquierda, con el texto en relieve) y hembra (derecha, con el texto hundido y espejado). Pegalas enfrentadas en una pinza o prensita: la macho abajo y la hembra arriba. Imprimí a 0,12 mm de capa para más detalle.` };
+  }
+});
+
 /* ============================== INTERFAZ ============================== */
 const CATS = [['all', 'Todas'], ['fav', '★ Favoritas'], ['rec', '🕘 Recientes'], ['luz', 'Litofanías y luz'], ['texto', 'Nombres y texto'], ['imagen', 'De imagen a 3D'], ['org', 'Organización'], ['deco', 'Hogar y deco'], ['juegos', 'Juegos'], ['negocio', 'Negocio']];
 tool({ id: 'cotizador', name: 'Cotizador de impresión', cat: 'negocio', emo: '💲', grad: ['#43e97b', '#1a8f5a'], desc: 'Calcula costo y precio de venta: filamento, luz, desgaste, mano de obra y margen.', link: 'quote' });
