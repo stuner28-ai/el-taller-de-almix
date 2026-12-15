@@ -435,9 +435,10 @@ tool({
   params: [
     P.area('texto', 'Texto', 'Acercá tu celular\ny seguinos'), P.text('sub', 'Debajo', '@eltallerdealmix'), P.font('font', 'Tipografía', 'Montserrat'),
     P.chk('icono', 'Ícono "acerca tu celular"', true),
+    P.chk('qrAtras', 'QR en la parte de atrás <em>para celulares sin NFC: abre el mismo enlace que el chip</em>', false), P.text('url', 'Enlace del QR (el mismo que grabás en el chip)', 'https://instagram.com/eltallerdealmix', { if: p => p.qrAtras }),
     P.sel('tag', 'Chip NFC (sticker)', '25', [['25', 'Redondo 25 mm (NTAG213/215)'], ['30', 'Redondo 30 mm'], ['20', 'Redondo 20 mm']]),
     P.num('ancho', 'Ancho (mm)', 90, 60, 150, 1), P.num('alto', 'Alto (mm)', 120, 70, 180, 1), P.num('grosor', 'Grosor del cartel (mm)', 4, 3, 7, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1),
-    P.hdr('Colores'), P.color('c1', 'Cartel', '#1d3557'), P.color('c2', 'Texto', '#ffffff'),
+    P.hdr('Colores'), P.color('c1', 'Cartel', '#1d3557'), P.color('c2', 'Texto (y fondo del QR de atrás)', '#ffffff'),
     ...TSP(),
   ],
   async build(p) {
@@ -447,7 +448,15 @@ tool({
     const plate = drawField(w, h, x => { x.beginPath(); x.roundRect(x0, y0, Wp, Hp, 6 * pxmm); x.fill(); });
     const slot = drawField(w, h, x => { const r = (td / 2 + 0.4) * pxmm; x.beginPath(); x.arc(cx, chipY, r, 0, 7); x.fill(); x.fillRect(cx - r, y0 - 2, 2 * r, chipY - y0 + 2); });
     const back = 1.2, prof = 0.9, front = Math.max(0.8, p.grosor - back - prof);
-    const body = merge([R.geo(plate, w, h, pxmm, 0, back), R.geo(R.sub(plate, slot), w, h, pxmm, back - 0.01, prof + 0.02), R.geo(plate, w, h, pxmm, back + prof, front)]);
+    // QR atrás: fondo claro (color del texto) incrustado en la cara de atrás, en espejo; los cuadraditos quedan del color del cartel
+    let qbg = null, qMod = 0; const inl = 0.6;
+    if (p.qrAtras && String(p.url || '').trim()) {
+      qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; const q = qrcode(0, 'L'); q.addData(String(p.url).trim()); q.make();
+      const S = Math.min(W - 16, H * 0.5) * pxmm, n = q.getModuleCount(), m = S / (n + 4), bx = cx - S / 2, by = y0 + Hp * 0.68 - S / 2, mir = x => { x.translate(w, 0); x.scale(-1, 1); }; qMod = m / pxmm;
+      const sq = drawField(w, h, x => { mir(x); x.beginPath(); x.roundRect(bx, by, S, S, m); x.fill(); });
+      qbg = R.sub(sq, drawField(w, h, x => { mir(x); drawQR(x, q, bx + 2 * m, by + 2 * m, S - 4 * m); }));
+    }
+    const body = merge([qbg ? merge([R.geo(R.sub(plate, qbg), w, h, pxmm, 0, inl + 0.01), R.geo(plate, w, h, pxmm, inl, back - inl)]) : R.geo(plate, w, h, pxmm, 0, back), R.geo(R.sub(plate, slot), w, h, pxmm, back - 0.01, prof + 0.02), R.geo(plate, w, h, pxmm, back + prof, front)]);
     const top = drawField(w, h, x => {
       if (p.icono) NFC_ICON(x, cx, chipY, Math.min(Wp * 0.42, (td + 8) * pxmm));
       const t0 = chipY + (td / 2 + 8) * pxmm, t1 = y0 + Hp - (p.sub ? 16 : 8) * pxmm;
@@ -459,8 +468,8 @@ tool({
     const baseF = drawField(bw, bh, x => { x.beginPath(); x.roundRect(2 * bp, 2 * bp, BW * bp, BD * bp, 6 * bp); x.fill(); });
     const base = R.geo(baseF, bw, bh, bp, 0, 5); base.translate(-bw / bp / 2, -bh / bp / 2, 0);
     const lift = 5 - 0.01 - mg, yPos = T / 2 + 4;
-    const g = standPanel(body, w / pxmm, yPos, lift), r = standPanel(rel, w / pxmm, yPos, lift);
-    return { parts: [part('Cartel', merge([base, g]), p.c1), part('Texto', r, p.c2)], note: `Cartel de ${W} × ${H} mm. Se imprime parado, en una pieza. Al terminar, mete el sticker NFC de ${td} mm por la ranura de arriba hasta el fondo y tapa la ranura con una gota de pegamento. Graba el enlace con la app gratuita “NFC Tools”. Ojo: el texto en otro color obliga a cambiar de filamento en cada capa (mucha purga y tiempo); en un solo color sale mucho más barato.` };
+    const g = standPanel(body, w / pxmm, yPos, lift), r = standPanel(rel, w / pxmm, yPos, lift), qg = qbg ? standPanel(R.geo(qbg, w, h, pxmm, 0, inl, { minArea: 1, eps: 0.2 }), w / pxmm, yPos, lift) : null;
+    return { parts: [part('Cartel', merge([base, g]), p.c1), part('Texto', r, p.c2), qg ? part('Fondo del QR (atrás)', qg, p.c2) : null].filter(Boolean), note: `Cartel de ${W} × ${H} mm.${qg ? ` QR atrás con cuadraditos de ${qMod.toFixed(2)} mm: va incrustado en la cara de atrás y en espejo dentro del archivo, se lee derecho desde atrás. Los cuadraditos salen del color del cartel y el fondo del color del texto.` : p.qrAtras ? ' Falta el enlace del QR.' : ''} Se imprime parado, en una pieza. Al terminar, mete el sticker NFC de ${td} mm por la ranura de arriba hasta el fondo y tapa la ranura con una gota de pegamento. Graba el enlace con la app gratuita “NFC Tools”. Ojo: el texto en otro color obliga a cambiar de filamento en cada capa (mucha purga y tiempo); en un solo color sale mucho más barato.` };
   }
 });
 
@@ -473,12 +482,12 @@ tool({
     P.seg('forma', 'Diseño', 'mochila', [['mochila', 'Mochila'], ['chapita', 'Chapita'], ['llavero', 'Llavero']]),
     P.text('nombre', 'Nombre', 'Valentina'), P.text('curso', 'Curso o grado (opcional)', '3° B'), P.font('font', 'Tipografía', 'Fredoka'),
     P.sel('adorno', 'Ícono (si no lleva QR)', 'estrella', ORN_OPTS.filter(o => o[0] !== 'imagen')),
-    P.chk('qr', 'Agregar QR (abre la ficha)', true), P.chk('nfc', 'Agregar chip NFC (abre la misma ficha)', false),
+    P.chk('qr', 'Agregar QR (abre la ficha)', true), P.chk('qrAtras', 'QR en la parte de atrás <em>adelante quedan el nombre, el ícono y “Escaneá atrás”</em>', false, { if: p => p.qr }), P.chk('nfc', 'Agregar chip NFC (abre la misma ficha)', false),
     P.sel('tag', 'Chip NFC (sticker)', '25', [['25', 'Redondo 25 mm (NTAG213/215)'], ['20', 'Redondo 20 mm']], { if: p => p.nfc }),
     P.text('idCode', 'Código Almix ID', '', { if: idOn }),
     P.note('<button type="button" class="btn acc sm owner" data-aid="escolar">🎟 Usar un código nuevo</button> El QR y el chip abren almix-id.vercel.app con este código. La familia lo activa con la tarjeta (código y PIN) y carga a quién avisar; el nombre del chico nunca se muestra.', { if: idOn }),
     P.num('ancho', 'Ancho (mm)', 62, 40, 100, 1), P.num('gbase', 'Grosor (mm)', 3.2, 2.4, 6, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1),
-    P.hdr('Colores'), P.color('c1', 'Cuerpo', '#3a86ff'), P.color('c3', 'Bolsillo', '#ffd166', { if: p => p.forma === 'mochila' }), P.color('c2', 'Nombre y QR', '#1d1f2b'),
+    P.hdr('Colores'), P.color('c1', 'Cuerpo', '#3a86ff'), P.color('c3', 'Bolsillo', '#ffd166', { if: p => p.forma === 'mochila' }), P.color('c2', 'Nombre y QR', '#1d1f2b'), P.color('cqr', 'Fondo del QR de atrás', '#ffffff', { if: p => p.qr && p.qrAtras }),
     ...TSP(),
   ],
   async build(p) {
@@ -486,8 +495,8 @@ tool({
     const F = p.forma, W = p.ancho, H = F === 'mochila' ? W * 1.22 : F === 'chapita' ? W * 0.62 : W * 0.42, mg = 8, pxmm = clamp(Math.sqrt(3e6 / ((W + 2 * mg) * (H + 2 * mg))), 8, 14);
     const w = Math.ceil((W + 2 * mg) * pxmm), h = Math.ceil((H + 2 * mg) * pxmm), x0 = mg * pxmm, y0 = mg * pxmm, Wp = W * pxmm, Hp = H * pxmm, cx = w / 2;
     let q = null; if (p.qr) { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; q = qrcode(0, 'L'); q.addData(aidURL(p.idCode)); q.make(); }
-    const td = p.nfc ? (F === 'llavero' ? 20 : +p.tag) : 0;
-    let shape, hole, pocket = null, qx = 0, qy = 0, qs = 0, chip = null, textBox, ornBox = null;
+    const td = p.nfc ? (F === 'llavero' ? 20 : +p.tag) : 0, atras = !!(q && p.qrAtras), qf = atras ? null : q, hint = atras ? 'Escaneá atrás' : '';
+    let shape, hole, pocket = null, qx = 0, qy = 0, qs = 0, chip = null, textBox, ornBox = null, hintBox = null, qbS = 0, qbY = 0;
     if (F === 'mochila') {
       const bt = y0 + 0.17 * Hp, hc = y0 + 0.13 * Hp;
       shape = drawField(w, h, x => { x.beginPath(); x.roundRect(x0, bt, Wp, Hp - (bt - y0), 0.2 * Wp); x.fill(); x.beginPath(); x.arc(cx, hc, 0.17 * Wp, 0, 7); x.fill(); x.fillRect(x0 + 0.06 * Wp, bt + 0.05 * Hp, 0.05 * Wp, 0.5 * Hp); x.fillRect(x0 + 0.89 * Wp, bt + 0.05 * Hp, 0.05 * Wp, 0.5 * Hp); });
@@ -495,41 +504,50 @@ tool({
       const py0 = y0 + 0.62 * Hp, py1 = y0 + 0.95 * Hp;
       pocket = drawField(w, h, x => { x.beginPath(); x.roundRect(x0 + 0.1 * Wp, py0, 0.8 * Wp, py1 - py0, 0.08 * Wp); x.fill(); });
       textBox = [cx, (py0 + py1) / 2, 0.72 * Wp, (py1 - py0) * 0.8];
-      if (q) { qs = Math.min(0.38 * Hp, 0.66 * Wp); qx = cx - qs / 2; qy = y0 + 0.215 * Hp; } else ornBox = [cx, y0 + 0.4 * Hp, 0.32 * Hp];
+      if (qf) { qs = Math.min(0.38 * Hp, 0.66 * Wp); qx = cx - qs / 2; qy = y0 + 0.215 * Hp; } else if (atras) { ornBox = [cx, y0 + 0.365 * Hp, 0.25 * Hp]; hintBox = [cx, y0 + 0.555 * Hp, 0.62 * Wp, 0.065 * Hp]; } else ornBox = [cx, y0 + 0.4 * Hp, 0.32 * Hp];
+      qbS = Math.min(0.66 * W, 0.62 * H); qbY = y0 + 0.585 * Hp;
       chip = [cx, (py0 + py1) / 2];
     } else {
       const tabR = (F === 'chapita' ? 4.6 : 4.2) * pxmm, tx = x0 + 1 * pxmm;
       shape = drawField(w, h, x => { x.beginPath(); x.roundRect(x0, y0, Wp, Hp, Math.min(Hp * 0.18, 5 * pxmm)); x.fill(); x.beginPath(); x.arc(tx - 3 * pxmm, y0 + Hp / 2, tabR, 0, 7); x.fill(); });
       hole = drawField(w, h, x => { x.beginPath(); x.arc(tx - 3.6 * pxmm, y0 + Hp / 2, 1.9 * pxmm, 0, 7); x.fill(); });
       const m = 3 * pxmm; let left = x0 + m, right = x0 + Wp - m;
-      if (q) { qs = Hp - 2 * m; qx = right - qs; qy = y0 + m; right = qx - 2 * pxmm; }
+      if (qf) { qs = Hp - 2 * m; qx = right - qs; qy = y0 + m; right = qx - 2 * pxmm; }
       else if (F === 'chapita') { ornBox = [left + (Hp - 2 * m) * 0.45, y0 + Hp / 2, (Hp - 2 * m) * 0.8]; left += (Hp - 2 * m) * 0.95; }
       textBox = [(left + right) / 2, y0 + Hp / 2, right - left, Hp - 2 * m];
-      chip = [x0 + Wp * (q ? 0.36 : 0.5), y0 + Hp / 2];
+      chip = [x0 + Wp * (qf ? 0.36 : 0.5), y0 + Hp / 2]; qbS = H - 4; qbY = y0 + Hp / 2;
     }
     const base = R.sub(shape, hole);
     const txt = drawField(w, h, x => {
-      const [tcx, tcy, tw, th] = textBox, rows = [[p.nombre, p.font, p.curso ? 0.62 : 1], [p.curso, 'Poppins', 0.28]].filter(r => String(r[0]).trim());
+      const [tcx, tcy, tw, th] = textBox, rows = [[p.nombre, p.font, hint && !hintBox ? (p.curso ? 0.48 : 0.66) : p.curso ? 0.62 : 1], [p.curso, 'Poppins', hint && !hintBox ? 0.22 : 0.28], [hintBox ? '' : hint, 'Poppins', 0.2]].filter(r => String(r[0]).trim());
       let y = tcy - th * (rows.length > 1 ? 0.45 : 0.5) + 0;
       if (rows.length === 1) drawText(x, rows[0][0], rows[0][1], fitText(rows[0][0], rows[0][1], tw / pxmm, th * 0.9 / pxmm) * pxmm, tcx, tcy);
       else for (const r of rows) { const rh = th * r[2]; drawText(x, r[0], r[1], fitText(r[0], r[1], tw / pxmm, rh * 0.9 / pxmm) * pxmm, tcx, y + rh / 2); y += rh + th * 0.06; }
       if (ornBox && p.adorno !== 'ninguno') ORNAMENTS[p.adorno][1](x, ornBox[0], ornBox[1], ornBox[2]);
+      if (hintBox) drawText(x, hint, 'Poppins', fitText(hint, 'Poppins', hintBox[2] / pxmm, hintBox[3] / pxmm) * pxmm, hintBox[0], hintBox[1]);
     });
-    const qrF = q ? drawField(w, h, x => drawQR(x, q, qx, qy, qs)) : null;
+    const qrF = qf ? drawField(w, h, x => drawQR(x, q, qx, qy, qs)) : null;
+    // QR atrás: incrustado en la cara que apoya en la cama, en espejo para que se lea derecho desde atrás, con fondo claro y margen de 2 cuadraditos
+    let qbg = null, qb = null; const inl = 0.6;
+    if (atras) { const n = q.getModuleCount(), S = qbS * pxmm, mq = S / (n + 4), bx = cx - S / 2, by = qbY - S / 2, mir = x => { x.translate(w, 0); x.scale(-1, 1); };
+      qbg = drawField(w, h, x => { mir(x); x.beginPath(); x.roundRect(bx, by, S, S, mq); x.fill(); });
+      qb = drawField(w, h, x => { mir(x); drawQR(x, q, bx + 2 * mq, by + 2 * mq, S - 4 * mq); }); }
+    const floor = z => qbg ? merge([R.geo(R.sub(base, qbg), w, h, pxmm, 0, inl + 0.01), R.geo(base, w, h, pxmm, inl, z - inl)]) : R.geo(base, w, h, pxmm, 0, z);
     const top = R.dilate(R.bin(txt), w, h, 0.16 * pxmm);
     let body, pauseZ = 0;
     if (td) {
       const z1 = 0.8, pr = 0.9, rest = Math.max(0.8, p.gbase - z1 - pr); pauseZ = z1 + pr;
       const ch = drawField(w, h, x => { x.beginPath(); x.arc(chip[0], chip[1], (td / 2 + 0.3) * pxmm, 0, 7); x.fill(); });
-      body = merge([R.geo(base, w, h, pxmm, 0, z1), R.geo(R.sub(base, ch), w, h, pxmm, z1 - 0.01, pr + 0.02), R.geo(base, w, h, pxmm, pauseZ, rest)]);
-    } else body = R.geo(base, w, h, pxmm, 0, p.gbase);
+      body = merge([floor(z1), R.geo(R.sub(base, ch), w, h, pxmm, z1 - 0.01, pr + 0.02), R.geo(base, w, h, pxmm, pauseZ, rest)]);
+    } else body = floor(p.gbase);
     const G = td ? 0.8 + 0.9 + Math.max(0.8, p.gbase - 1.7) : p.gbase, pk = 0.6;
     const parts = [part('Cuerpo', body, p.c1)];
-    if (pocket) { parts.push(part('Bolsillo', R.geo(R.inter(pocket, base), w, h, pxmm, G - 0.01, pk + 0.01), p.c3)); parts.push(part('Nombre y QR', merge([R.geo(R.inter(top, pocket), w, h, pxmm, G + pk - 0.01, p.rel + 0.01, { minArea: 1.5 }), qrF ? R.geo(qrF, w, h, pxmm, G - 0.01, p.rel + 0.01, { minArea: 1, eps: 0.2 }) : null, R.geo(R.sub(R.inter(top, base), pocket), w, h, pxmm, G - 0.01, p.rel + 0.01, { minArea: 1.5 })]), p.c2)); }
-    else parts.push(part('Nombre y QR', R.geo(R.inter(R.union(top, qrF), base), w, h, pxmm, G - 0.01, p.rel + 0.01, { minArea: 1.5, eps: 0.2 }), p.c2));
+    if (pocket) { parts.push(part('Bolsillo', R.geo(R.inter(pocket, base), w, h, pxmm, G - 0.01, pk + 0.01), p.c3)); parts.push(part(qf ? 'Nombre y QR' : 'Nombre', merge([R.geo(R.inter(top, pocket), w, h, pxmm, G + pk - 0.01, p.rel + 0.01, { minArea: 1.5 }), qrF ? R.geo(qrF, w, h, pxmm, G - 0.01, p.rel + 0.01, { minArea: 1, eps: 0.2 }) : null, R.geo(R.sub(R.inter(top, base), pocket), w, h, pxmm, G - 0.01, p.rel + 0.01, { minArea: 1.5 })]), p.c2)); }
+    else parts.push(part(qf ? 'Nombre y QR' : 'Nombre', R.geo(R.inter(R.union(top, qrF), base), w, h, pxmm, G - 0.01, p.rel + 0.01, { minArea: 1.5, eps: 0.2 }), p.c2));
+    if (qbg) { parts.push(part('Fondo del QR (atrás)', R.geo(R.sub(qbg, qb), w, h, pxmm, 0, inl, { minArea: 1, eps: 0.2 }), p.cqr || '#ffffff')); parts.push(part('QR (atrás)', R.geo(R.inter(qb, qbg), w, h, pxmm, 0, inl, { minArea: 1, eps: 0.2 }), p.c2)); }
     if (td) parts[0].chip = true;
-    const mod = q ? qs / q.getModuleCount() / pxmm : 0, notes = [];
-    if (q) notes.push(mod < 0.8 ? `⚠ Los cuadraditos del QR miden ${mod.toFixed(2)} mm: agranda el ancho a ${Math.ceil(W * 0.8 / mod)} mm para que se escanee bien.` : `QR con cuadraditos de ${mod.toFixed(2)} mm.`);
+    const mod = qf ? qs / q.getModuleCount() / pxmm : atras ? qbS / (q.getModuleCount() + 4) : 0, notes = [];
+    if (q) notes.push(mod < 0.8 ? `⚠ Los cuadraditos del QR miden ${mod.toFixed(2)} mm: agranda el ancho a ${Math.ceil(W * 0.8 / mod)} mm para que se escanee bien.` : `QR con cuadraditos de ${mod.toFixed(2)} mm.${atras ? ' El QR va atrás, incrustado en las primeras capas (0 a 0.6 mm) y en espejo dentro del archivo: se lee derecho desde atrás. No lo des vuelta en el laminador.' : ''}`);
     if (idOn(p)) notes.push(p.idCode ? `Almix ID ${String(p.idCode).toUpperCase()}: incluye su tarjeta de activación en el paquete.` : CUSTOMER ? 'El código y el PIN para activarlo vienen con tu pedido.' : '⚠ Falta el código Almix ID: el QR abre la demo. Toca “🎟 Usar un código nuevo” antes de descargar.');
     if (td) notes.push(`Chip NFC de ${td} mm: pausa la impresión a ${pauseZ.toFixed(2)} mm, mete el sticker en el hueco y sigue. Graba en el chip el mismo enlace del QR (${aidURL(p.idCode)}) con la app “NFC Tools”.`);
     return { parts, note: notes.join(' '), html: td ? `<b>Pausa para el chip</b><br>A los <b>${pauseZ.toFixed(2)} mm</b>: mete el sticker NFC y sigue imprimiendo.` : undefined };

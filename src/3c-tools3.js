@@ -21,10 +21,11 @@ tool({
     P.seg('forma', 'Formato', 'tarjeta', [['tarjeta', 'Tarjeta'], ['llavero', 'Llavero'], ['redondo', 'Redondo']]),
     P.text('titulo', 'Nombre', 'El taller de Almix'), P.text('sub', 'Subtítulo', '@eltallerdealmix'), P.font('font', 'Tipografía', 'Montserrat'),
     P.chk('icono', 'Ícono "acerca tu celular"', true),
+    P.chk('qrAtras', 'QR en la parte de atrás <em>para celulares sin NFC: abre el mismo enlace que el chip</em>', false), P.text('url', 'Enlace del QR (el mismo que grabás en el chip)', 'https://wa.me/5491100000000', { if: p => p.qrAtras }),
     P.sel('tag', 'Chip NFC (sticker)', '25', [['25', 'Redondo 25 mm (NTAG213/215)'], ['30', 'Redondo 30 mm'], ['20', 'Redondo 20 mm']]),
     P.num('prof', 'Hueco para el chip (mm)', 0.8, 0.4, 2, 0.1),
     P.num('fondo', 'Grosor bajo el chip (mm)', 0.8, 0.4, 2, 0.1), P.num('grosor', 'Grosor total (mm)', 2.8, 1.8, 6, 0.1), P.num('rel', 'Relieve del texto (mm)', 0.6, 0.2, 2, 0.1),
-    P.hdr('Colores'), P.color('c1', 'Tarjeta', '#1d3557'), P.color('c2', 'Texto', '#ffffff'),
+    P.hdr('Colores'), P.color('c1', 'Tarjeta', '#1d3557'), P.color('c2', 'Texto (y fondo del QR de atrás)', '#ffffff'),
     ...RELIEFP(false),
   ],
   async build(p) {
@@ -34,7 +35,20 @@ tool({
     const tcx = p.forma === 'llavero' ? 4 : 0, tcy = p.forma === 'redondo' ? -3 : 0;
     const mid = outline(); mid.holes.push(circleShape(tcx, tcy, td / 2 + 0.3, true));
     const z1 = p.fondo, z2 = z1 + p.prof;
-    const body = merge([extrude([outline()], 0, z1, 48), extrude([mid], z1, p.prof, 48), extrude([outline()], z2, Math.max(0.4, p.grosor - z2), 48)]);
+    // QR atrás: fondo claro (color del texto) incrustado en las primeras capas; los cuadraditos quedan del color de la tarjeta. En espejo, para que se lea desde atrás.
+    let qbgB = null, inl = Math.min(0.6, z1 - 0.2); const bp = 10, bw = Math.ceil(W * bp), bh = Math.ceil(H * bp);
+    if (p.qrAtras && String(p.url || '').trim()) {
+      qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; const q = qrcode(0, 'L'); q.addData(String(p.url).trim()); q.make();
+      const [qcx, qcy, S] = { tarjeta: [0, 0, H - 8], llavero: [4, 0, H - 6], redondo: [0, -1, 26] }[p.forma], n = q.getModuleCount(), m = S / (n + 4);
+      const X = v => (v + W / 2) * bp, Y = v => bh - (v + H / 2) * bp, mir = x => { x.translate(bw, 0); x.scale(-1, 1); };
+      const sq = drawField(bw, bh, x => { mir(x); x.beginPath(); x.roundRect(X(qcx - S / 2), Y(qcy + S / 2), S * bp, S * bp, m * bp); x.fill(); });
+      const mods = drawField(bw, bh, x => { mir(x); drawQR(x, q, X(qcx - S / 2 + 2 * m), Y(qcy + S / 2 - 2 * m), (S - 4 * m) * bp); });
+      qbgB = R.sub(sq, mods); var qMod = m;
+    }
+    const cutG = qbgB ? (() => { const g = R.geo(qbgB, bw, bh, bp, 0, inl, { minArea: 1, eps: 0.2 }); if (g) g.translate(-W / 2, -H / 2, 0); return g; })() : null;
+    const outF = qbgB ? drawField(bw, bh, x => { x.beginPath(); if (p.forma === 'redondo') x.arc(bw / 2, bh / 2, W / 2 * bp, 0, 7); else x.roundRect(0, 0, bw, bh, (p.forma === 'tarjeta' ? 3.2 : 6) * bp); x.fill(); x.globalCompositeOperation = 'destination-out'; x.beginPath(); if (p.forma === 'llavero') x.arc(6 * bp, bh / 2, (ringR - 0.8) * bp, 0, 7); else if (p.forma === 'redondo') x.arc(bw / 2, 5 * bp, (ringR - 0.8) * bp, 0, 7); x.fill(); }) : null;
+    const piso = qbgB ? (() => { const g = R.geo(R.sub(outF, qbgB), bw, bh, bp, 0, inl + 0.01); if (g) g.translate(-W / 2, -H / 2, 0); return merge([g, extrude([outline()], inl, z1 - inl, 48)]); })() : extrude([outline()], 0, z1, 48);
+    const body = merge([piso, extrude([mid], z1, p.prof, 48), extrude([outline()], z2, Math.max(0.4, p.grosor - z2), 48)]);
     const pxmm = 10, w = Math.ceil(W * pxmm), h = Math.ceil(H * pxmm);
     const top = drawField(w, h, x => {
       const cx = w / 2 + tcx * pxmm, ic = p.icono ? 1 : 0;
@@ -50,7 +64,7 @@ tool({
       }
     });
     const tg = R.geo(top, w, h, pxmm, p.grosor - 0.01, p.rel + 0.01, { minArea: 2, eps: 0.25 }); if (tg) tg.translate(-W / 2, -H / 2, 0);
-    return { parts: [part('Cuerpo', body, p.c1), part('Texto', tg, p.c2)], html: `<b>Pausa para insertar el chip</b><br>Agrega una pausa a <b>${z2.toFixed(2)} mm</b> (capa ${Math.round(z2 / 0.2) + 1} con capa de 0.2 mm). Coloca el sticker NFC en el hueco y reanuda.<br>Graba el chip con la app gratuita <i>NFC Tools</i> con tu enlace de WhatsApp o Instagram.`, note: 'El chip queda oculto dentro de la pieza. No uses filamento con carga metálica.' };
+    return { parts: [part('Cuerpo', body, p.c1), part('Texto', tg, p.c2), cutG ? part('Fondo del QR (atrás)', cutG, p.c2) : null].filter(Boolean), html: `<b>Pausa para insertar el chip</b><br>Agrega una pausa a <b>${z2.toFixed(2)} mm</b> (capa ${Math.round(z2 / 0.2) + 1} con capa de 0.2 mm). Coloca el sticker NFC en el hueco y reanuda.<br>Graba el chip con la app gratuita <i>NFC Tools</i> con tu enlace de WhatsApp o Instagram.`, note: 'El chip queda oculto dentro de la pieza. No uses filamento con carga metálica.' + (cutG ? ` QR atrás con cuadraditos de ${qMod.toFixed(2)} mm${qMod < 0.8 ? ' (chicos: probá la forma Tarjeta o un enlace más corto)' : ''}: va incrustado en las primeras capas y en espejo dentro del archivo, se lee derecho desde atrás. Los cuadraditos salen del color de la tarjeta y el fondo del color del texto: usá tarjeta oscura y texto claro.` : p.qrAtras ? ' Falta el enlace del QR.' : '') };
   }
 });
 
