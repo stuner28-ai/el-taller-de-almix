@@ -494,6 +494,24 @@ function stlBuffer(geos) {
   }
   return buf;
 }
+/* Nombre en castellano del color más parecido, para que el laminador muestre "Nombre · blanco #FFFFFF" en cada parte
+   (Snapmaker Orca no lee los colores de los filamentos de un 3MF externo sin pisar la configuración de la impresora). */
+const COLOR_NOMBRES = [['blanco', '#ffffff'], ['negro', '#000000'], ['negro', '#1d1f2b'], ['gris', '#8a8a8a'], ['rojo', '#c8352b'], ['rosa', '#e0457b'], ['rosa claro', '#f7b6c9'], ['fucsia', '#d01c8b'],
+  ['naranja', '#f28c28'], ['amarillo', '#f2c230'], ['verde', '#2e8b57'], ['verde claro', '#8bd17c'], ['celeste', '#7ec8e3'], ['azul', '#2f5da8'], ['azul oscuro', '#1d3557'], ['violeta', '#6a3fa0'],
+  ['lila', '#c9a0dc'], ['marrón', '#8b5a2b'], ['beige', '#e8d5b0'], ['dorado', '#d4a72c'], ['turquesa', '#2ec4b6']];
+function colorNombre(hex) {
+  const h = String(hex || '').replace('#', ''), rgb = x => [0, 2, 4].map(i => parseInt(x.slice(i, i + 2), 16));
+  if (!/^[0-9a-f]{6}$/i.test(h)) return '';
+  const [r, g, b] = rgb(h); let best = '', d0 = Infinity;
+  for (const [n, c] of COLOR_NOMBRES) { const [R2, G2, B2] = rgb(c.slice(1)), d = 2 * (r - R2) ** 2 + 4 * (g - G2) ** 2 + 3 * (b - B2) ** 2; if (d < d0) { d0 = d; best = n; } }
+  return best;
+}
+const colorEtiqueta = hex => { const n = colorNombre(hex); return n ? `${n} #${String(hex).replace('#', '').toUpperCase()}` : ''; };
+/* Qué color va en cada filamento: [{ slot, color, partes }] en orden de filamento */
+function filamentosDe(parts, slots) {
+  const m = new Map(); parts.forEach((p, i) => { const k = slots[i] || 1; if (!m.has(k)) m.set(k, { slot: k, color: p.color, partes: [] }); m.get(k).partes.push(p.name); });
+  return [...m.values()].sort((a, b) => a.slot - b.slot);
+}
 /* 3MF con todas las piezas como un solo objeto y cada pieza asignada a un filamento/cabezal
    (formato de proyecto de OrcaSlicer, que usan Creality Print, Snapmaker Orca y Bambu Studio) */
 function threeMF(parts, slots, name, pcfg = null) {
@@ -512,7 +530,7 @@ function threeMF(parts, slots, name, pcfg = null) {
   const asm = parts.length + 1;
   out.push(`<object id="${asm}" type="model"><components>${parts.map((p, i) => `<component objectid="${i + 1}"/>`).join('')}</components></object>\n</resources>\n<build><item objectid="${asm}" transform="1 0 0 0 1 0 0 0 1 ${BX / 2} ${BY / 2} 0" printable="1"/></build>\n</model>`);
   const cfg = `<?xml version="1.0" encoding="UTF-8"?>\n<config>\n  <object id="${asm}">\n    <metadata key="name" value="${xe(name)}"/>\n    <metadata key="extruder" value="${slots[0] || 1}"/>\n` + (pcfg ? Object.entries(cfgToOrca(pcfg)).map(([k, v]) => `    <metadata key="${k}" value="${xe(v)}"/>\n`).join('') : '') +
-    parts.map((p, i) => `    <part id="${i + 1}" subtype="normal_part">\n      <metadata key="name" value="${xe(p.name)}"/>\n      <metadata key="extruder" value="${slots[i] || 1}"/>\n` + (pcfg && p.print ? Object.entries(cfgToOrca({ ...pcfg, ...p.print })).filter(([k, v]) => cfgToOrca(pcfg)[k] !== v).map(([k, v]) => `      <metadata key="${k}" value="${xe(v)}"/>\n`).join('') : '') + `    </part>\n`).join('') + '  </object>\n</config>\n';
+    parts.map((p, i) => `    <part id="${i + 1}" subtype="normal_part">\n      <metadata key="name" value="${xe(p.name + (colorEtiqueta(p.color) ? ' · ' + colorEtiqueta(p.color) : ''))}"/>\n      <metadata key="extruder" value="${slots[i] || 1}"/>\n` + (pcfg && p.print ? Object.entries(cfgToOrca({ ...pcfg, ...p.print })).filter(([k, v]) => cfgToOrca(pcfg)[k] !== v).map(([k, v]) => `      <metadata key="${k}" value="${xe(v)}"/>\n`).join('') : '') + `    </part>\n`).join('') + '  </object>\n</config>\n';
   const files = {
     '[Content_Types].xml': strToU8('<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="config" ContentType="text/xml"/><Default Extension="png" ContentType="image/png"/></Types>'),
     '_rels/.rels': strToU8('<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>'),

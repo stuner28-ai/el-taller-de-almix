@@ -129,8 +129,9 @@ async function kitRefresh() {
   else {
     $('#kZip').onclick = async () => {
       if (kitHasFicha(s) && !s.idCode && !confirm('Falta el código Almix ID: el QR va a abrir la demo. ¿Descargar igual?')) return;
-      const files = {}; toast('Generando el kit…');
-      try { for (const r of list) { await nextFrame(); const parts = await buildFor(r.t, r.st), cfg = printCfg(r.tool, r.st); files[`${slug(who)}_${r.id}_x${r.q}.3mf`] = threeMF(parts, slotsFor(parts), `${r.t.name} · ${who}`, cfg); }
+      const files = {}, txt = [`${k.title} · ${who}`, 'Qué filamento cargar en cada posición para cada archivo.', '']; toast('Generando el kit…');
+      try { for (const r of list) { await nextFrame(); const parts = await buildFor(r.t, r.st), cfg = printCfg(r.tool, r.st); const fn = `${slug(who)}_${r.id}_x${r.q}.3mf`, sl = slotsFor(parts); files[fn] = threeMF(parts, sl, `${r.t.name} · ${who}`, cfg); txt.push(`${fn}  (imprimir ${r.q})`, ...filamentosDe(parts, sl).map(f => `  Filamento ${f.slot}: ${colorEtiqueta(f.color) || f.color}  (${f.partes.join(', ')})`), ''); }
+        files['colores.txt'] = strToU8(txt.join('\r\n'));
         download(new Blob([zipSync(files, { level: 6 })], { type: 'application/zip' }), `${slug(k.title)}_${slug(who)}.zip`); toast('Kit listo ✔'); }
       catch (e) { toast('No se pudo generar el kit: ' + e.message, true); }
     };
