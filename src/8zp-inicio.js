@@ -31,7 +31,7 @@ function renderInicio() {
   const ultimos = [...all].sort((a, b) => String(b.creado || b.fecha || '').localeCompare(String(a.creado || a.fecha || ''))).slice(0, 4);
   const ESTC = { borrador: '📝', enviado: '📤', aceptado: '✅', rechazado: '❌' };
   P.innerHTML = `<div class="in-hero"><div><p class="in-kick">${esc(Settings.brand)}</p><h1>${hr >= 6 && hr < 20 ? '☀' : '🌙'} ${saludo}</h1><p>${new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}${imprimiendo.length ? ` · 🖨 imprimiendo: ${imprimiendo.map(o => esc(o.producto || 'pedido')).join(', ')}` : ''}</p></div>
-      <div class="in-acc"><a class="btn acc" href="#/quote" data-in-cot>＋ Nuevo presupuesto</a><a class="btn ghost" href="#/buscar3d">🔎 Buscar modelo</a><a class="btn ghost" href="#/orders">📋 Pedidos</a><a class="btn ghost" href="#/">🛠 Herramientas de diseño</a></div></div>
+      <div class="in-acc"><a class="btn acc" href="#/quote" data-in-cot>＋ Nuevo presupuesto</a><a class="btn ghost" href="#/kit">🎒 Kit escolar</a><a class="btn ghost" href="#/buscar3d">🔎 Buscar modelo</a><a class="btn ghost" href="#/orders">📋 Pedidos</a><a class="btn ghost" href="#/">🛠 Herramientas de diseño</a></div></div>
     <div class="in-stats">${stat(toPrint.length, 'Para imprimir', '#/hoy')}${stat(late.length, 'Atrasados', '#/hoy', late.length)}${stat(listos.length, 'Listos para entregar', '#/hoy')}${stat(money(saldo), 'Por cobrar', '#/orders')}</div>
     ${avisos.length ? `<div class="box in-avisos">${avisos.map(a => `<div>${a}</div>`).join('')}<a href="#/hoy">Ver el día completo →</a></div>` : `<div class="box in-avisos ok">✔ Nada urgente. <a href="#/hoy">Ver el día completo →</a></div>`}
     <h2 class="in-h2">Recorrido del taller</h2><div class="in-etapas">${etapas}</div>
