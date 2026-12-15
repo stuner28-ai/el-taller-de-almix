@@ -1,0 +1,211 @@
+/* Almix · panel de la tienda: productos (fotos, descripción, stock, precio y precio por cantidad) y contacto */
+(function () {
+  'use strict';
+  const A = window.ALMIX, $ = id => document.getElementById(id);
+  const sb = window.supabase.createClient(A.SB.url, A.SB.key, { auth: { persistSession: true, detectSessionInUrl: true } });
+  let productos = [], ed = null, iniciado = false;
+
+  let tt;
+  function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('ver'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('ver'), 2600); }
+  const ver = id => { for (const v of ['vLogin', 'vNo', 'vPanel']) $(v).classList.toggle('oculto', v !== id); };
+  const esArchivo = f => f && !/^(https?:)?\//.test(f);
+  document.addEventListener('click', e => { const b = e.target.closest('[data-cerrar]'); if (b) b.closest('dialog').close(); });
+
+  /* ---------- sesión ---------- */
+  async function arrancar() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) { ver('vLogin'); $('salir').classList.add('oculto'); return; }
+    $('salir').classList.remove('oculto');
+    if (iniciado) return; iniciado = true;
+    const { data: ok, error } = await sb.rpc('es_admin_tienda');
+    if (error || !ok) { $('noMail').textContent = session.user.email; ver('vNo'); return; }
+    ver('vPanel'); await Promise.all([cargar(), cargarConf()]);
+  }
+  sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_IN') arrancar(); if (ev === 'SIGNED_OUT') { iniciado = false; ver('vLogin'); } });
+  $('salir').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  $('fLogin').onsubmit = async e => {
+    e.preventDefault(); const out = e.target.querySelector('output'), b = e.target.querySelector('button'); b.disabled = true; out.textContent = 'Enviando…';
+    const { error } = await sb.auth.signInWithOtp({ email: $('lMail').value.trim(), options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: false } });
+    b.disabled = false;
+    out.textContent = error ? 'No se pudo enviar: ' + error.message : '📩 Listo. Abrí el link que te llegó al correo desde este mismo dispositivo.';
+  };
+
+  /* ---------- pestañas ---------- */
+  for (const t of document.querySelectorAll('[data-tab]')) t.onclick = () => {
+    for (const o of document.querySelectorAll('[data-tab]')) { o.setAttribute('aria-selected', String(o === t)); $(o.dataset.tab).classList.toggle('oculto', o !== t); }
+  };
+
+  /* ---------- lista ---------- */
+  async function cargar() {
+    const { data, error } = await sb.from('tienda_productos').select('*').order('orden').order('nombre');
+    if (error) { $('lista').innerHTML = '<p>Error cargando productos: ' + A.esc(error.message) + '</p>'; return; }
+    productos = data || [];
+    const cats = [...new Set(productos.map(p => p.categoria))].sort((a, b) => a.localeCompare(b, 'es'));
+    const sel = $('aCat'), prev = sel.value;
+    sel.replaceChildren(new Option('Todas las categorías', ''), ...cats.map(c => new Option(c, c))); sel.value = cats.includes(prev) ? prev : '';
+    $('cats').replaceChildren(...cats.map(c => new Option(c)));
+    pintar();
+  }
+  function pintar() {
+    const q = $('aBuscar').value.trim().toLowerCase(), f = $('aFiltro').value, c = $('aCat').value;
+    const vis = productos.filter(p => p.activo).length, sp = productos.filter(p => !(+p.precio > 0)).length;
+    $('resumen').innerHTML = `<span>${productos.length} productos</span><span>${vis} visibles</span><span>${productos.length - vis} ocultos</span><span>${sp} sin precio</span>`;
+    const l = productos.filter(p => (!c || p.categoria === c) && (!q || (p.nombre + ' ' + p.categoria).toLowerCase().includes(q)) &&
+      (f === 'todos' || (f === 'visibles' && p.activo) || (f === 'ocultos' && !p.activo) || (f === 'sinprecio' && !(+p.precio > 0)) || (f === 'sinstock' && p.stock === 0)));
+    if (!l.length) { $('lista').innerHTML = '<p class="nota">No hay productos con ese filtro.</p>'; return; }
+    $('lista').replaceChildren(...l.map(p => {
+      const d = document.createElement('div'); d.className = 'item' + (p.activo ? '' : ' apagado');
+      const img = A.foto((p.fotos || [])[0]), esc = A.escalas(p);
+      const precio = +p.precio > 0 ? A.plata(p.precio) + (esc.length ? ` · ${esc.length} precio${esc.length > 1 ? 's' : ''} x cantidad` : '') : '<span class="pill warn">sin precio</span>';
+      const stock = p.stock == null ? 'a pedido' : p.stock === 0 ? '<span class="pill warn">sin stock</span>' : 'stock ' + p.stock;
+      d.innerHTML = `${img ? `<img loading="lazy" src="${A.esc(img)}" alt="">` : '<span class="ph">🧩</span>'}
+        <div><strong>${A.esc(p.nombre)} <span class="pill ${p.activo ? 'si' : 'no'}">${p.activo ? 'visible' : 'oculto'}</span>${p.destacado ? '<span class="pill si">★</span>' : ''}</strong>
+        <small>${A.esc(p.categoria)} · ${precio} · ${stock}</small></div>
+        <div class="acc"><button class="chico" data-a="vis">${p.activo ? 'Ocultar' : 'Mostrar'}</button><button class="chico primario" data-a="ed">Editar</button></div>`;
+      d.querySelector('[data-a=ed]').onclick = () => abrir(p);
+      d.querySelector('[data-a=vis]').onclick = async ev => {
+        const nuevo = !p.activo;
+        if (nuevo && !(+p.precio > 0) && !confirm('Este producto no tiene precio: en la tienda va a decir "Consultar precio". ¿Mostrarlo igual?')) return;
+        ev.target.disabled = true;
+        const { error } = await sb.from('tienda_productos').update({ activo: nuevo }).eq('id', p.id);
+        if (error) { ev.target.disabled = false; return toast('No se pudo: ' + error.message); }
+        p.activo = nuevo; pintar(); toast(nuevo ? 'Visible en la tienda' : 'Oculto');
+      };
+      return d;
+    }));
+  }
+  $('aBuscar').oninput = pintar; $('aFiltro').onchange = pintar; $('aCat').onchange = pintar;
+  $('nuevo').onclick = () => abrir(null);
+
+  /* ---------- editor ---------- */
+  function abrir(p) {
+    ed = { nuevo: !p, id: p ? p.id : crypto.randomUUID(), fotos: [...((p && p.fotos) || [])], borrar: [], subidas: [], escalas: p ? A.escalas(p) : [], guardado: false };
+    $('eTitulo').textContent = p ? 'Editar producto' : 'Nuevo producto';
+    $('eNombre').value = p ? p.nombre : ''; $('eCat').value = p ? p.categoria : ($('aCat').value || '');
+    $('eDesc').value = p ? p.descripcion || '' : '';
+    $('ePrecio').value = p && +p.precio > 0 ? +p.precio : ''; $('eStock').value = p && p.stock != null ? p.stock : '';
+    $('eOrden').value = p ? p.orden : 0;
+    $('eActivo').checked = p ? p.activo : true; $('eDest').checked = p ? p.destacado : false; $('ePerso').checked = p ? p.personalizable : false;
+    $('eBorrar').classList.toggle('oculto', !p); $('eOut').textContent = ''; $('eSubiendo').textContent = '';
+    pintarFotos(); pintarEscalas();
+    $('editor').showModal(); $('fProd').scrollTop = 0;
+  }
+  $('editor').addEventListener('close', () => {
+    // fotos subidas en un producto que no se guardó: se borran para no dejar basura
+    if (ed && !ed.guardado && ed.subidas.length) sb.storage.from('tienda').remove(ed.subidas);
+    ed = null;
+  });
+
+  function pintarFotos() {
+    const box = $('eFotos');
+    box.replaceChildren(...ed.fotos.map((f, i) => {
+      const d = document.createElement('div'); d.className = 'f' + (i === 0 ? ' portada' : '');
+      d.innerHTML = `<img src="${A.esc(A.foto(f))}" alt="Foto ${i + 1}">${i === 0 ? '<span class="tag">Portada</span>' : ''}<div class="bts">${i ? '<button type="button" data-a="p">Portada</button>' : '<span></span>'}<button type="button" data-a="x" aria-label="Quitar foto">✕</button></div>`;
+      const p = d.querySelector('[data-a=p]'); if (p) p.onclick = () => { ed.fotos.unshift(...ed.fotos.splice(i, 1)); pintarFotos(); };
+      d.querySelector('[data-a=x]').onclick = () => { const [q] = ed.fotos.splice(i, 1); if (esArchivo(q)) ed.borrar.push(q); pintarFotos(); };
+      return d;
+    }));
+    if (ed.fotos.length < 10) {
+      const l = document.createElement('label'); l.className = 'subir';
+      l.innerHTML = '<span>📷<br>Agregar fotos</span><input type="file" accept="image/*" multiple>';
+      l.querySelector('input').onchange = e => subir([...e.target.files]);
+      box.append(l);
+    }
+  }
+  async function achicar(file, max = 1600) {
+    let bmp;
+    try { bmp = await createImageBitmap(file); }
+    catch (e) { bmp = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('No se pudo leer ' + file.name + '. Probá con JPG o PNG.')); i.src = URL.createObjectURL(file); }); }
+    const w = bmp.width, h = bmp.height, s = Math.min(1, max / Math.max(w, h));
+    const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
+  }
+  async function subir(files) {
+    const lugar = 10 - ed.fotos.length; if (files.length > lugar) toast(`Solo entran ${lugar} foto${lugar === 1 ? '' : 's'} más`);
+    files = files.slice(0, lugar); if (!files.length) return;
+    $('eGuardar').disabled = true;
+    try {
+      for (const [i, f] of files.entries()) {
+        $('eSubiendo').textContent = `Subiendo foto ${i + 1} de ${files.length}…`;
+        const blob = await achicar(f);
+        const ruta = ed.id + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '.jpg';
+        const { error } = await sb.storage.from('tienda').upload(ruta, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
+        if (error) throw new Error(error.message);
+        ed.fotos.push(ruta); ed.subidas.push(ruta); pintarFotos();
+      }
+      $('eSubiendo').textContent = '';
+    } catch (e) { $('eSubiendo').textContent = 'No se pudo subir: ' + (e.message || e); }
+    finally { $('eGuardar').disabled = false; }
+  }
+
+  function pintarEscalas() {
+    const cab = document.createElement('div'); cab.className = 'esc-fila nota'; cab.innerHTML = '<span>Desde (unidades)</span><span>Precio c/u ($)</span><span></span>';
+    $('eEscalas').replaceChildren(...(ed.escalas.length ? [cab] : []), ...ed.escalas.map((e, i) => {
+      const d = document.createElement('div'); d.className = 'esc-fila';
+      d.innerHTML = `<input type="number" min="2" step="1" inputmode="numeric" aria-label="Desde cuántas unidades" placeholder="Ej.: 10" value="${e.desde || ''}"><input type="number" min="0" step="1" inputmode="decimal" aria-label="Precio por unidad" placeholder="Ej.: 900" value="${e.precio || ''}"><button type="button" class="chico" aria-label="Quitar">✕</button>`;
+      const [a, b] = d.querySelectorAll('input');
+      a.oninput = () => { e.desde = +a.value; }; b.oninput = () => { e.precio = +b.value; };
+      d.querySelector('button').onclick = () => { ed.escalas.splice(i, 1); pintarEscalas(); };
+      return d;
+    }));
+  }
+  $('eAddEsc').onclick = () => { const u = ed.escalas[ed.escalas.length - 1]; ed.escalas.push({ desde: u ? u.desde * 2 || '' : 10, precio: '' }); pintarEscalas(); };
+
+  $('fProd').onsubmit = async e => {
+    e.preventDefault(); const out = $('eOut');
+    const nombre = $('eNombre').value.trim(), categoria = $('eCat').value.trim();
+    const precio = +$('ePrecio').value || 0, stockV = $('eStock').value.trim();
+    if (!nombre) return ($('eNombre').focus(), out.textContent = 'Falta el nombre.');
+    if (!categoria) return ($('eCat').focus(), out.textContent = 'Falta la categoría.');
+    const esc = ed.escalas.filter(x => x.desde || x.precio);
+    for (const x of esc) {
+      if (!(Math.floor(x.desde) >= 2) || !(+x.precio > 0)) return out.textContent = 'Revisá los precios por cantidad: "desde" tiene que ser 2 o más y el precio mayor a 0.';
+      if (precio > 0 && +x.precio >= precio) return out.textContent = `El precio desde ${x.desde} unidades (${A.plata(x.precio)}) tendría que ser menor al precio por unidad (${A.plata(precio)}).`;
+    }
+    if (new Set(esc.map(x => Math.floor(x.desde))).size !== esc.length) return out.textContent = 'Hay dos precios por cantidad con el mismo "desde".';
+    if (esc.length && !(precio > 0)) return out.textContent = 'Para usar precio por cantidad, cargá primero el precio por unidad.';
+    const activo = $('eActivo').checked;
+    if (activo && !(precio > 0) && !confirm('Sin precio: en la tienda va a decir "Consultar precio". ¿Guardar igual?')) return;
+    const fila = {
+      nombre, categoria, descripcion: $('eDesc').value.trim(), precio,
+      escalas: esc.map(x => ({ desde: Math.floor(x.desde), precio: +x.precio })).sort((a, b) => a.desde - b.desde),
+      stock: stockV === '' ? null : Math.max(0, Math.floor(+stockV)), fotos: ed.fotos, activo,
+      destacado: $('eDest').checked, personalizable: $('ePerso').checked, orden: Math.floor(+$('eOrden').value || 0)
+    };
+    $('eGuardar').disabled = true; out.textContent = 'Guardando…';
+    const q = ed.nuevo ? sb.from('tienda_productos').insert({ id: ed.id, ...fila }) : sb.from('tienda_productos').update(fila).eq('id', ed.id);
+    const { error } = await q;
+    $('eGuardar').disabled = false;
+    if (error) return out.textContent = 'No se pudo guardar: ' + error.message;
+    if (ed.borrar.length) await sb.storage.from('tienda').remove(ed.borrar);
+    ed.guardado = true; $('editor').close(); toast('Guardado ✔'); cargar();
+  };
+  $('eBorrar').onclick = async () => {
+    const p = productos.find(x => x.id === ed.id); if (!p) return;
+    if (!confirm(`¿Borrar "${p.nombre}"? No se puede deshacer. Si solo querés sacarlo de la tienda, usá "Ocultar".`)) return;
+    const { error } = await sb.from('tienda_productos').delete().eq('id', p.id);
+    if (error) return toast('No se pudo borrar: ' + error.message);
+    const archivos = [...(p.fotos || []), ...ed.subidas, ...ed.borrar].filter(esArchivo);
+    if (archivos.length) await sb.storage.from('tienda').remove([...new Set(archivos)]);
+    ed.guardado = true; $('editor').close(); toast('Borrado'); cargar();
+  };
+
+  /* ---------- contacto y aviso ---------- */
+  async function cargarConf() {
+    const { data } = await sb.from('tienda_config').select('*').eq('id', 1).maybeSingle();
+    const c = data || {};
+    $('cWa').value = c.whatsapp || ''; $('cIg').value = c.instagram || ''; $('cAviso').value = c.aviso || ''; $('cAvisoLink').value = c.aviso_link || '';
+  }
+  $('fConf').onsubmit = async e => {
+    e.preventDefault(); const out = e.target.querySelector('output');
+    let wa = A.soloDigitos($('cWa').value).replace(/^0+/, '');
+    if (wa.length === 10) wa = '549' + wa; // número argentino sin código de país (ej. 11 2233 4455)
+    if (wa && (wa.length < 11 || wa.length > 15)) return out.textContent = 'Revisá el número: código de área + número, sin 0 ni 15. Ej.: 11 2345 6789';
+    $('cWa').value = wa;
+    const { error } = await sb.from('tienda_config').update({ whatsapp: wa || null, instagram: $('cIg').value.trim().replace(/^@/, '') || null, aviso: $('cAviso').value.trim() || null, aviso_link: $('cAvisoLink').value.trim() || null, actualizado: new Date().toISOString() }).eq('id', 1);
+    out.textContent = error ? 'No se pudo guardar: ' + error.message : 'Guardado ✔ Ya se ve en la tienda.';
+  };
+
+  arrancar();
+})();
