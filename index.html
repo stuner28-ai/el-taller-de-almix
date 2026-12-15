@@ -3541,6 +3541,40 @@ tool({
   }
 });
 
+/* ---------- TOPE DE LÁPIZ CON INICIAL ---------- */
+tool({
+  id: 'tope', name: 'Topes de lápiz con inicial', cat: 'texto', emo: '✏️', grad: ['#a1c4fd', '#fbc2eb'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Tapita para la punta de atrás del lápiz, con la inicial incrustada en otro color. Parte del kit escolar.',
+  params: [
+    P.text('texto', 'Inicial', 'V'), P.font('font', 'Tipografía', 'Fredoka'),
+    P.seg('forma', 'Forma', 'circulo', [['circulo', 'Círculo'], ['estrella', 'Estrella'], ['corazon', 'Corazón']]),
+    P.num('ancho', 'Ancho del escudo (mm)', 18, 14, 30, 0.5), P.num('agujero', 'Diámetro del lápiz (mm)', 8.2, 6, 12, 0.1), P.num('largo', 'Largo del tubo (mm)', 12, 6, 20, 0.5),
+    P.num('gbase', 'Grosor del escudo (mm)', 2.4, 1.6, 4, 0.2),
+    P.hdr('Colores'), P.color('c1', 'Tope', '#2F5DA8'), P.color('c2', 'Inicial', '#ffffff'),
+  ],
+  async build(p) {
+    await ensureFont(p.font);
+    const S = p.ancho, D = p.agujero, ro = D / 2 + 1.6, pxmm = 12, w = Math.ceil((S + 6) * pxmm), h = w, c = w / 2, s = S * pxmm;
+    const shape = drawField(w, h, x => {
+      if (p.forma === 'estrella') { starPath(x, c, c, s / 2, Math.max(s * 0.3, (ro + 1) * pxmm)); x.fill(); }
+      else if (p.forma === 'corazon') { heartPath(x, c, c + s * 0.04, s * 1.1); x.fill(); }
+      else { x.beginPath(); x.arc(c, c, s / 2, 0, 7); x.fill(); }
+    });
+    const L = ([...(p.texto || '').trim()][0] || '').toUpperCase(), k = { estrella: 0.4, corazon: 0.45, circulo: 0.58 }[p.forma] || 0.58;
+    // La inicial va incrustada en la cara que apoya en la cama: se dibuja en espejo para que se lea derecha.
+    const letter = drawField(w, h, x => { if (!L) return; x.translate(w, 0); x.scale(-1, 1); drawText(x, L, p.font, fitText(L, p.font, S * k, S * k) * pxmm, c, c - (p.forma === 'corazon' ? s * 0.02 : 0)); });
+    const tube = drawField(w, h, x => { x.beginPath(); x.arc(c, c, ro * pxmm, 0, 7); x.fill(); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(c, c, D / 2 * pxmm, 0, 7); x.fill(); });
+    const inl = Math.min(0.6, p.gbase - 1), lt = R.inter(letter, shape);
+    const parts = [
+      part('Tope', R.geo(R.sub(shape, lt), w, h, pxmm, 0, inl + 0.01), p.c1),
+      part('Tope (cuerpo)', R.geo(shape, w, h, pxmm, inl, p.gbase - inl + 0.01), p.c1),
+      part('Tubo', R.geo(tube, w, h, pxmm, p.gbase, p.largo), p.c1),
+      part('Inicial', R.geo(lt, w, h, pxmm, 0, inl, { minArea: 1 }), p.c2),
+    ].filter(Boolean);
+    return { parts, note: `Tope de ${S} mm con tubo de ${D} mm. Se imprime con el escudo apoyado en la cama y el tubo hacia arriba: no lleva soportes y la inicial queda incrustada y lisa. Si queda flojo en el lápiz, baja 0.2 mm; si no entra, súbelo.` };
+  }
+});
+
 /* ---------- MEDALLA DE IDENTIFICACIÓN PARA PERSONAS MAYORES ---------- */
 const rndTok = n => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', b = crypto.getRandomValues(new Uint8Array(n)); return [...b].map(v => a[v % a.length]).join(''); };
 function fichaCur() { let c = store.get('fichaCur'); if (!c || !c.token) { c = { token: rndTok(16), key: rndTok(24) }; store.set('fichaCur', c); const ks = store.get('fichaKeys') || {}; ks[c.token] = c.key; store.set('fichaKeys', ks); } return c; }
@@ -5637,6 +5671,7 @@ const I18N_TOOLS = {
   servilletero: ['Napkin holders', 'Napkin holders with a name, phrase or ornament, raised or cut out, for home, events or restaurants. One piece, no supports.', 'Porta-guardanapos', 'Porta-guardanapos com nome, frase ou enfeite em relevo ou vazado, para casa, eventos ou restaurantes. Uma peça só, sem suportes.'],
   centromesa: ['Table centerpieces', 'Centerpieces for weddings, birthdays and events: table number, initials or name standing on a base with room for tea lights.', 'Centros de mesa', 'Centros de mesa para casamentos, aniversários e eventos: número da mesa, iniciais ou nome em pé sobre uma base com espaço para velinhas.'],
   regla: ['Custom rulers', 'School ruler with a name and an icon, half-centimetre marks and numbers.', 'Réguas personalizadas', 'Régua escolar com nome e ícone, marcas a cada meio centímetro e números.'],
+  tope: ['Pencil toppers with initial', 'Cap for the back end of the pencil with the initial inlaid in another color. Part of the school kit.', 'Ponteiras de lápis com inicial', 'Ponteira para a parte de trás do lápis com a inicial incrustada em outra cor. Parte do kit escolar.'],
   lapiz: ['Pencil flags', 'Name flag that slides onto a pencil so it does not get lost.', 'Bandeirinhas para lápis', 'Bandeirinha com nome que se encaixa no lápis para não perder.'],
   etiqueta: ['Name labels', 'Thin name plates with an icon to stick on notebooks, pencil cases, lunch boxes or bottles.', 'Etiquetas com nome', 'Plaquinhas finas com nome e ícone para colar em cadernos, estojos, lancheiras ou garrafas.'],
   medallaid: ['ID tag for older people', 'Tag or medal for older people or people with Alzheimer who may get lost. The QR opens a page with their details and a button to alert the family with the location.', 'Medalha de identificação para idosos', 'Medalha ou plaquinha para idosos ou pessoas com Alzheimer que podem se perder. O QR abre uma ficha com os dados e um botão para avisar a família com a localização.'],
@@ -6449,7 +6484,7 @@ const CFG_TOOL = {
   braille: ['texto', { layer: 0.12, walls: 3, infill: 30, ironing: false, tips: ['Capa de 0.12 mm: los puntos de braille salen redondos.', 'Sin planchado, para no aplastar los puntos.', 'Pide que una persona que lea braille revise el cartel.'] }],
   colgante: ['texto', { walls: 3, infill: 25 }], copa: ['texto', { walls: 3, infill: 100, material: 'PETG o TPU', tips: ['PETG o TPU: el anillo se abre sin quebrarse.'] }],
   servilletero: ['pieza', { walls: 3, infill: 20, support: false, tips: ['Se imprime parado, como sale en pantalla: no necesita soportes.', 'Para gastronomía usa PETG.'] }], centromesa: ['pieza', { walls: 3, infill: 15, support: false, tips: ['Usa velitas LED: una vela encendida derrite el plástico.', 'Si el cartel es muy alto, elige “Cartel aparte” e imprímelo acostado.'] }],
-  regla: ['texto', { walls: 3, infill: 100, tips: ['100 % de relleno para que la regla no se doble.'] }], lapiz: ['texto', { walls: 3, infill: 100 }], etiqueta: ['texto', { walls: 2, infill: 100 }], medallaid: ['texto', { walls: 3, infill: 100, material: 'PETG o TPU', tips: ['Medalla clara y QR oscuro: se escanea mejor.', 'PETG o TPU aguantan el uso diario y el agua.'] }],
+  regla: ['texto', { walls: 3, infill: 100, tips: ['100 % de relleno para que la regla no se doble.'] }], lapiz: ['texto', { walls: 3, infill: 100 }], tope: ['texto', { walls: 3, infill: 100, ironing: false, tips: ['Escudo apoyado en la cama y tubo hacia arriba: no necesita soportes.', 'Cambio de color en las primeras capas para la inicial, o usa el 3MF multicolor.'] }], etiqueta: ['texto', { walls: 2, infill: 100 }], medallaid: ['texto', { walls: 3, infill: 100, material: 'PETG o TPU', tips: ['Medalla clara y QR oscuro: se escanea mejor.', 'PETG o TPU aguantan el uso diario y el agua.'] }],
   tarjeta: ['texto', { layer: 0.12, walls: 2, infill: 100, tips: ['Capa de 0.12 mm para que las letras chicas salgan nítidas.', 'Cambia de filamento en la primera capa del relieve o usa el 3MF multicolor.'] }], pin: ['texto', { walls: 3, infill: 40, tips: ['Imprime con el rebaje hacia abajo: queda oculto y la cara de adelante sale lisa.'] }],
   estaca: ['texto', { walls: 4, infill: 30, material: 'PETG o ASA (exterior)', tips: ['Imprímela acostada: la estaca queda más fuerte.', 'PETG o ASA aguantan sol y riego mejor que el PLA.'] }], stencil: ['texto', { walls: 2, infill: 100, ironing: false, layer: 0.2, top: 3, bottom: 3, tips: ['Primera capa bien pegada: las partes finas se levantan fácil.', 'Despega la plantilla despacio, con la cama fría.'] }],
   iman: ['texto'], posavasos: ['texto', { walls: 3, tips: ['Para tazas calientes imprime en PETG.'] }], senalador: ['texto', { walls: 3, infill: 100, ironing: false, tips: ['100 % de relleno: queda flexible y no se quiebra.'] }], qr: ['texto', { tips: ['Planchado para un QR más fácil de escanear.', 'Colores con mucho contraste.'] }], senal: ['texto'], medalla: ['texto'], nfc: ['texto', { tips: ['Agrega la pausa para insertar el chip.'] }], bebe: ['texto'], cancion: ['texto'], camiseta: ['texto'], mascotaqr: ['texto', { walls: 4 }], topper: ['texto', { walls: 4, infill: 100, ironing: false, tips: ['100 % de relleno: los palitos quedan firmes.', 'Usa PLA nuevo y limpio si tocará la torta.'] }], estrellas: ['texto', { layer: 0.12 }], marco: ['texto', { ironing: false, layer: 0.2 }],
@@ -6540,6 +6575,7 @@ const PRESETS = {
   servilletero: [['🍽️ Buen provecho', { texto: 'Buen provecho', font: 'Pacifico', tope: 'arco', estilo: 'relieve', c1: '#fdfbfb', c2: '#c9a227' }], ['🏠 Familia', { texto: 'Familia', font: 'Dancing Script', adorno: 'corazon', tope: 'ondas', estilo: 'relieve', c1: '#264653', c2: '#e9c46a' }], ['💍 Boda', { texto: 'Ana & Leo', font: 'Great Vibes', tope: 'arco', estilo: 'calado', c1: '#ffffff' }], ['🍕 Resto', { texto: 'PIZZERÍA', font: 'Big Shoulders Stencil Display', tope: 'recto', estilo: 'calado', c1: '#c0392b' }]],
   centromesa: [['🥂 Mesa 1', { texto: 'Mesa 1', font: 'Lobster', adorno: 'corazon', c1: '#ffffff', c2: '#c9a227' }], ['💍 Iniciales', { texto: 'A & L', font: 'Great Vibes', adorno: 'ninguno', cantV: 2, c1: '#ffffff', c2: '#b08d57' }], ['🎂 Quince', { texto: 'Sofi 15', font: 'Pacifico', adorno: 'estrella', cantV: 1, c1: '#ffd6e0', c2: '#c9184a' }], ['🎓 Egresados', { texto: 'Promo 2026', font: 'Bebas Neue', adorno: 'ninguno', vela: false, baseF: 'rect', c1: '#1d3557', c2: '#e9c46a' }]],
   regla: [['⭐ Clásica', { texto: 'Valentina', font: 'Baloo 2', adorno: 'estrella', c1: '#2a9d8f', c2: '#ffffff' }], ['🦖 Dino', { texto: 'Mateo', font: 'Luckiest Guy', adorno: 'hoja', c1: '#38b000', c2: '#1d1f2b' }], ['🌸 Flores', { texto: 'Sofía', font: 'Pacifico', adorno: 'flor', c1: '#ffafcc', c2: '#ffffff' }]],
+  tope: [['⭐ Estrella', { texto: 'V', font: 'Fredoka', forma: 'estrella', ancho: 22, c1: '#6A3FA0', c2: '#ffffff' }], ['❤️ Corazón', { texto: 'S', font: 'Fredoka', forma: 'corazon', ancho: 20, c1: '#E0457B', c2: '#ffffff' }]],
   lapiz: [['🚩 Banderín', { texto: 'Mateo', font: 'Fredoka', forma: 'bandera', c1: '#ffa751', c2: '#ffffff' }], ['☁️ Nube', { texto: 'Sofi', font: 'Pacifico', forma: 'nube', c1: '#bde0fe', c2: '#1d3557' }]],
   etiqueta: [['💙 Cuaderno', { texto: 'Sofía\n3° B', font: 'Fredoka', adorno: 'corazon', forma: 'rect', c1: '#81a4fd', c2: '#ffffff' }], ['☁️ Nube', { texto: 'Mateo', font: 'Baloo 2', adorno: 'estrella', forma: 'nube', c1: '#ffffff', c2: '#3a86ff' }], ['🥤 Botella', { texto: 'Lola', font: 'Pacifico', adorno: 'flor', forma: 'ovalo', c1: '#ffafcc', c2: '#ffffff', anchoC: 45, altoC: 18 }]],
   medallaid: [['🪪 Chapita', { forma: 'chapa', qrModo: 'ficha' }], ['⭕ Medalla', { forma: 'medalla', ancho: 54, qrModo: 'ficha' }], ['⌚ Pulsera', { forma: 'pulsera', ancho: 60, qrModo: 'llamada', linea: 'Si me ves perdido, llamá', nombre: 'Jorge' }]],
@@ -7418,24 +7454,33 @@ async function openFichas() {
 /* ============================== KITS (escolar, NFC e identificación) ============================== */
 /* Un solo formulario arma todas las piezas del kit con el mismo estilo, con precio total y descarga o carrito. */
 const FONT_OPTS = () => FONTS.filter(f => !/Stencil|Arial|Georgia/.test(f[0])).map(f => [f[0], f[0]]);
+/* Paletas del kit escolar: las mismas que muestra la web de Almix ID (color principal, color de detalle). */
+const KIT_PALETAS = [['oceano', '🌊 Océano', '#2F5DA8', '#7EC8E3'], ['arcoiris', '🌈 Arcoíris', '#6A3FA0', '#F2C230'], ['dino', '🦖 Dino', '#2E8B57', '#F28C28'], ['princesa', '👑 Princesa', '#E0457B', '#C9A0DC'], ['clasica', '❤️ Clásica', '#C8352B', '#F2C230']];
+const kitPal = s => { const p = KIT_PALETAS.find(x => x[0] === s.paleta); return p ? [p[2], p[3]] : [s.bg || '#2F5DA8', s.ac || '#7EC8E3']; };
 const KITS = {
   escolar: {
-    name: 'Kit escolar completo', emo: '🎒', title: 'Kit escolar', grad: ['#ffecd2', '#fcb69f'], key: 'kit', who: s => s.nombre,
-    desc: 'Arma en un paso etiquetas, banderitas para lápices, regla, llavero, señalador y sello con el mismo nombre, letra y colores. Con precio total y descarga de todo junto.',
-    intro: 'Escribe el nombre una vez y elige letra, colores e ícono: armamos todas las piezas iguales. Elige cuántas quieres de cada una.',
+    name: 'Kit escolar completo', emo: '🎒', title: 'Kit escolar', grad: ['#ffecd2', '#fcb69f'], key: 'kitEscolar2', who: s => s.nombre,
+    desc: 'El mismo kit que se vende en la web: llavero para la mochila, señalador, etiqueta para la cartuchera y 3 topes de lápiz con la inicial. Con Almix ID, el llavero es la mochilita con chip y QR.',
+    intro: 'Escribe el nombre una vez y elige la paleta y el ícono: armamos las piezas del kit iguales a las de la web. Abajo puedes sumar extras.',
     aid: s => !!(s.qr || s.nfc), aidTpl: 'escolar',
-    fields: [['nombre', 'Nombre', 'text', 'Valentina'], ['curso', 'Curso o grado <em>opcional, va en las etiquetas</em>', 'text', '3° B'], ['font', 'Tipografía', 'font', 'Fredoka'], ['icono', 'Ícono', 'orn', 'estrella'], ['bg', 'Color de fondo', 'color', '#3a86ff'], ['fg', 'Color de las letras', 'color', '#ffffff'],
-      ['qr', '➕ Identificación con QR <em>abre una ficha para avisar a la familia (suma al precio)</em>', 'chk', false], ['nfc', '➕ Chip NFC <em>al acercar un celular abre la misma ficha (suma el chip al precio)</em>', 'chk', false],
-      ['idForma', 'Diseño del identificador', 'sel', 'mochila', [['mochila', '🎒 Forma de mochila'], ['chapita', '🪪 Chapita'], ['llavero', '🔑 Llavero']], s => s.qr || s.nfc],
+    fields: [['nombre', 'Nombre', 'text', 'Valentina'], ['curso', 'Curso o grado <em>opcional, va en la etiqueta</em>', 'text', ''],
+      ['nivel', 'Kit', 'sel', 'escuela', [['escuela', '🎒 Mi Nombre (primaria, con topes de lápiz)'], ['jardin', '🧸 Jardín (sin topes: piezas chicas)']]],
+      ['paleta', 'Paleta', 'sel', 'oceano', KIT_PALETAS.map(([v, l]) => [v, l]).concat([['propia', '🎨 Colores a elección']])],
+      ['font', 'Tipografía', 'font', 'Fredoka'], ['icono', 'Ícono', 'sel', 'estrella', [['estrella', '⭐ Estrella'], ['corazon', '❤️ Corazón']]],
+      ['bg', 'Color principal', 'color', '#2F5DA8', null, s => s.paleta === 'propia'], ['ac', 'Color de detalle', 'color', '#7EC8E3', null, s => s.paleta === 'propia'],
+      ['qr', '➕ Almix ID con QR <em>la mochilita reemplaza al llavero y abre la página para avisar a la familia</em>', 'chk', false], ['nfc', '➕ Chip NFC <em>al acercar un celular abre la misma página (suma el chip al precio)</em>', 'chk', false],
+      ['idForma', 'Diseño del identificador', 'sel', 'mochila', [['mochila', '🎒 Mochilita (como en la web)'], ['chapita', '🪪 Chapita'], ['llavero', '🔑 Llavero']], s => s.qr || s.nfc],
       ['idCode', 'Código Almix ID', 'text', '', null, s => s.qr || s.nfc]],
     items: [
-      ['etiqueta', 'etiqueta', '🏷️ Etiquetas para cuadernos y loncheras', 6, s => ({ texto: s.nombre + (s.curso ? '\n' + s.curso : ''), font: s.font, adorno: s.icono, c1: s.bg, c2: s.fg })],
-      ['lapiz', 'lapiz', '✏️ Banderitas para lápices', 6, s => ({ texto: s.nombre, font: s.font, adorno: 'ninguno', c1: s.bg, c2: s.fg })],
-      ['regla', 'regla', '📏 Regla de 15 cm', 1, s => ({ texto: s.nombre, font: s.font, adorno: s.icono, largo: '15', c1: s.bg, c2: s.fg })],
-      ['llavero', 'llavero', '🔑 Llavero para la mochila', 1, s => ({ fuente: 'texto', texto: s.nombre, font: s.font, adorno: s.icono, adPos: 'izquierda', c1: s.fg, c2: s.bg })],
-      ['senalador', 'senalador', '🔖 Señalador', 1, s => ({ texto: s.nombre, font: s.font, adorno: s.icono, c1: s.bg, c2: s.fg })],
-      ['sello', 'sello', '🖍️ Sello con el nombre', 0, s => ({ fuente: 'texto', texto: s.nombre, font: s.font, adorno: 'ninguno', c1: s.bg, c2: '#ffffff' })],
-      ['ident', 'idescolar', '🎒 Identificador para la mochila', 1, s => ({ forma: s.idForma || 'mochila', nombre: s.nombre, curso: s.curso, font: s.font, adorno: s.icono, qr: !!s.qr, nfc: !!s.nfc, idCode: s.idCode, c1: s.bg, c2: s.fg === '#ffffff' ? '#1d1f2b' : s.fg, c3: '#ffd166' }), s => s.qr || s.nfc],
+      ['llavero', 'llavero', '🔑 Llavero con el nombre para la mochila', 1, s => ({ fuente: 'texto', texto: s.nombre, font: s.font, adorno: s.icono, adPos: 'izquierda', c1: '#ffffff', c2: kitPal(s)[0] }), s => !(s.qr || s.nfc)],
+      ['ident', 'idescolar', '🎒 Mochilita Almix ID con chip y QR', 1, s => ({ forma: s.idForma || 'mochila', nombre: s.nombre, curso: s.curso, font: s.font, adorno: s.icono, qr: !!s.qr, nfc: !!s.nfc, idCode: s.idCode, c1: kitPal(s)[0], c2: '#1d1f2b', c3: kitPal(s)[1] }), s => s.qr || s.nfc],
+      ['senalador', 'senalador', '🔖 Señalador 40 × 150 mm', 1, s => ({ texto: s.nombre, font: s.font, adorno: s.icono, largo: 150, ancho: 40, c1: kitPal(s)[0], c2: '#ffffff' })],
+      ['cartuchera', 'etiqueta', '🏷️ Etiqueta para la cartuchera', 1, s => ({ texto: s.nombre + (s.curso ? '\n' + s.curso : ''), font: s.font, adorno: s.icono, anchoC: 60, altoC: 22, c1: kitPal(s)[0], c2: '#ffffff' })],
+      ['tope', 'tope', '✏️ Topes de lápiz con la inicial', 3, s => ({ texto: s.nombre, font: s.font, forma: s.icono === 'corazon' ? 'corazon' : 'estrella', ancho: s.icono === 'corazon' ? 20 : 22, c1: kitPal(s)[0], c2: '#ffffff' }), s => s.nivel !== 'jardin'],
+      ['etiqueta', 'etiqueta', '➕ Extra · Etiquetas para cuadernos', 0, s => ({ texto: s.nombre + (s.curso ? '\n' + s.curso : ''), font: s.font, adorno: s.icono, c1: kitPal(s)[0], c2: '#ffffff' })],
+      ['lapiz', 'lapiz', '➕ Extra · Banderitas para lápices', 0, s => ({ texto: s.nombre, font: s.font, adorno: 'ninguno', c1: kitPal(s)[0], c2: '#ffffff' }), s => s.nivel !== 'jardin'],
+      ['regla', 'regla', '➕ Extra · Regla de 15 cm', 0, s => ({ texto: s.nombre, font: s.font, adorno: s.icono, largo: '15', c1: kitPal(s)[0], c2: '#ffffff' })],
+      ['sello', 'sello', '➕ Extra · Sello con el nombre', 0, s => ({ fuente: 'texto', texto: s.nombre, font: s.font, adorno: 'ninguno', c1: kitPal(s)[0], c2: '#ffffff' })],
     ],
   },
   nfc: {
@@ -7509,7 +7554,7 @@ function renderKit(id = 'escolar') {
       <div class="hdr">Qué lleva el kit</div>
       ${kitItems(s).map(i => `<div class="kitrow"><span style="flex:1">${i[2]}</span><input type="number" min="0" max="100" data-kq="${i[0]}" value="${+s.qty[i[0]] || 0}"><button type="button" class="ibtn" data-kv="${i[0]}" title="Ver y retocar esta pieza">👁</button><b data-kp="${i[0]}" style="min-width:92px;text-align:right">…</b></div>`).join('')}
     </div><div class="box" id="kitSum"><p class="note">Calculando precios…</p></div></div>`;
-  const save = e => { const st = kitState(); el.querySelectorAll('[data-kf]').forEach(i => st[i.dataset.kf] = i.type === 'checkbox' ? i.checked : i.value); if (e && e.target && e.target.type === 'checkbox') { store.set(k.key, st); return renderKit(KIT); } el.querySelectorAll('[data-kq]').forEach(i => st.qty[i.dataset.kq] = Math.max(0, Math.round(+i.value || 0))); store.set(k.key, st); clearTimeout(kitTimer); kitTimer = setTimeout(kitRefresh, 700); kitFichaSt(); };
+  const save = e => { const st = kitState(); el.querySelectorAll('[data-kf]').forEach(i => st[i.dataset.kf] = i.type === 'checkbox' ? i.checked : i.value); if (e && e.target && (e.target.type === 'checkbox' || e.target.tagName === 'SELECT')) { store.set(k.key, st); return renderKit(KIT); } el.querySelectorAll('[data-kq]').forEach(i => st.qty[i.dataset.kq] = Math.max(0, Math.round(+i.value || 0))); store.set(k.key, st); clearTimeout(kitTimer); kitTimer = setTimeout(kitRefresh, 700); kitFichaSt(); };
   el.querySelectorAll('input,select,textarea').forEach(i => i.addEventListener(i.type === 'checkbox' ? 'change' : 'input', save));
   el.querySelectorAll('[data-kv]').forEach(b => b.onclick = () => { const it = k.items.find(x => x[0] === b.dataset.kv); window.open(location.origin + location.pathname + location.search + '#/d/' + it[1] + '/' + packJSON(kitItemState(b.dataset.kv, kitState())), '_blank'); });
   el.querySelectorAll('[data-kaid]').forEach(b => b.onclick = () => {

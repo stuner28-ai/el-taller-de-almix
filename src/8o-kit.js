@@ -2,24 +2,33 @@
 /* ============================== KITS (escolar, NFC e identificación) ============================== */
 /* Un solo formulario arma todas las piezas del kit con el mismo estilo, con precio total y descarga o carrito. */
 const FONT_OPTS = () => FONTS.filter(f => !/Stencil|Arial|Georgia/.test(f[0])).map(f => [f[0], f[0]]);
+/* Paletas del kit escolar: las mismas que muestra la web de Almix ID (color principal, color de detalle). */
+const KIT_PALETAS = [['oceano', '🌊 Océano', '#2F5DA8', '#7EC8E3'], ['arcoiris', '🌈 Arcoíris', '#6A3FA0', '#F2C230'], ['dino', '🦖 Dino', '#2E8B57', '#F28C28'], ['princesa', '👑 Princesa', '#E0457B', '#C9A0DC'], ['clasica', '❤️ Clásica', '#C8352B', '#F2C230']];
+const kitPal = s => { const p = KIT_PALETAS.find(x => x[0] === s.paleta); return p ? [p[2], p[3]] : [s.bg || '#2F5DA8', s.ac || '#7EC8E3']; };
 const KITS = {
   escolar: {
-    name: 'Kit escolar completo', emo: '🎒', title: 'Kit escolar', grad: ['#ffecd2', '#fcb69f'], key: 'kit', who: s => s.nombre,
-    desc: 'Arma en un paso etiquetas, banderitas para lápices, regla, llavero, señalador y sello con el mismo nombre, letra y colores. Con precio total y descarga de todo junto.',
-    intro: 'Escribe el nombre una vez y elige letra, colores e ícono: armamos todas las piezas iguales. Elige cuántas quieres de cada una.',
+    name: 'Kit escolar completo', emo: '🎒', title: 'Kit escolar', grad: ['#ffecd2', '#fcb69f'], key: 'kitEscolar2', who: s => s.nombre,
+    desc: 'El mismo kit que se vende en la web: llavero para la mochila, señalador, etiqueta para la cartuchera y 3 topes de lápiz con la inicial. Con Almix ID, el llavero es la mochilita con chip y QR.',
+    intro: 'Escribe el nombre una vez y elige la paleta y el ícono: armamos las piezas del kit iguales a las de la web. Abajo puedes sumar extras.',
     aid: s => !!(s.qr || s.nfc), aidTpl: 'escolar',
-    fields: [['nombre', 'Nombre', 'text', 'Valentina'], ['curso', 'Curso o grado <em>opcional, va en las etiquetas</em>', 'text', '3° B'], ['font', 'Tipografía', 'font', 'Fredoka'], ['icono', 'Ícono', 'orn', 'estrella'], ['bg', 'Color de fondo', 'color', '#3a86ff'], ['fg', 'Color de las letras', 'color', '#ffffff'],
-      ['qr', '➕ Identificación con QR <em>abre una ficha para avisar a la familia (suma al precio)</em>', 'chk', false], ['nfc', '➕ Chip NFC <em>al acercar un celular abre la misma ficha (suma el chip al precio)</em>', 'chk', false],
-      ['idForma', 'Diseño del identificador', 'sel', 'mochila', [['mochila', '🎒 Forma de mochila'], ['chapita', '🪪 Chapita'], ['llavero', '🔑 Llavero']], s => s.qr || s.nfc],
+    fields: [['nombre', 'Nombre', 'text', 'Valentina'], ['curso', 'Curso o grado <em>opcional, va en la etiqueta</em>', 'text', ''],
+      ['nivel', 'Kit', 'sel', 'escuela', [['escuela', '🎒 Mi Nombre (primaria, con topes de lápiz)'], ['jardin', '🧸 Jardín (sin topes: piezas chicas)']]],
+      ['paleta', 'Paleta', 'sel', 'oceano', KIT_PALETAS.map(([v, l]) => [v, l]).concat([['propia', '🎨 Colores a elección']])],
+      ['font', 'Tipografía', 'font', 'Fredoka'], ['icono', 'Ícono', 'sel', 'estrella', [['estrella', '⭐ Estrella'], ['corazon', '❤️ Corazón']]],
+      ['bg', 'Color principal', 'color', '#2F5DA8', null, s => s.paleta === 'propia'], ['ac', 'Color de detalle', 'color', '#7EC8E3', null, s => s.paleta === 'propia'],
+      ['qr', '➕ Almix ID con QR <em>la mochilita reemplaza al llavero y abre la página para avisar a la familia</em>', 'chk', false], ['nfc', '➕ Chip NFC <em>al acercar un celular abre la misma página (suma el chip al precio)</em>', 'chk', false],
+      ['idForma', 'Diseño del identificador', 'sel', 'mochila', [['mochila', '🎒 Mochilita (como en la web)'], ['chapita', '🪪 Chapita'], ['llavero', '🔑 Llavero']], s => s.qr || s.nfc],
       ['idCode', 'Código Almix ID', 'text', '', null, s => s.qr || s.nfc]],
     items: [
-      ['etiqueta', 'etiqueta', '🏷️ Etiquetas para cuadernos y loncheras', 6, s => ({ texto: s.nombre + (s.curso ? '\n' + s.curso : ''), font: s.font, adorno: s.icono, c1: s.bg, c2: s.fg })],
-      ['lapiz', 'lapiz', '✏️ Banderitas para lápices', 6, s => ({ texto: s.nombre, font: s.font, adorno: 'ninguno', c1: s.bg, c2: s.fg })],
-      ['regla', 'regla', '📏 Regla de 15 cm', 1, s => ({ texto: s.nombre, font: s.font, adorno: s.icono, largo: '15', c1: s.bg, c2: s.fg })],
-      ['llavero', 'llavero', '🔑 Llavero para la mochila', 1, s => ({ fuente: 'texto', texto: s.nombre, font: s.font, adorno: s.icono, adPos: 'izquierda', c1: s.fg, c2: s.bg })],
-      ['senalador', 'senalador', '🔖 Señalador', 1, s => ({ texto: s.nombre, font: s.font, adorno: s.icono, c1: s.bg, c2: s.fg })],
-      ['sello', 'sello', '🖍️ Sello con el nombre', 0, s => ({ fuente: 'texto', texto: s.nombre, font: s.font, adorno: 'ninguno', c1: s.bg, c2: '#ffffff' })],
-      ['ident', 'idescolar', '🎒 Identificador para la mochila', 1, s => ({ forma: s.idForma || 'mochila', nombre: s.nombre, curso: s.curso, font: s.font, adorno: s.icono, qr: !!s.qr, nfc: !!s.nfc, idCode: s.idCode, c1: s.bg, c2: s.fg === '#ffffff' ? '#1d1f2b' : s.fg, c3: '#ffd166' }), s => s.qr || s.nfc],
+      ['llavero', 'llavero', '🔑 Llavero con el nombre para la mochila', 1, s => ({ fuente: 'texto', texto: s.nombre, font: s.font, adorno: s.icono, adPos: 'izquierda', c1: '#ffffff', c2: kitPal(s)[0] }), s => !(s.qr || s.nfc)],
+      ['ident', 'idescolar', '🎒 Mochilita Almix ID con chip y QR', 1, s => ({ forma: s.idForma || 'mochila', nombre: s.nombre, curso: s.curso, font: s.font, adorno: s.icono, qr: !!s.qr, nfc: !!s.nfc, idCode: s.idCode, c1: kitPal(s)[0], c2: '#1d1f2b', c3: kitPal(s)[1] }), s => s.qr || s.nfc],
+      ['senalador', 'senalador', '🔖 Señalador 40 × 150 mm', 1, s => ({ texto: s.nombre, font: s.font, adorno: s.icono, largo: 150, ancho: 40, c1: kitPal(s)[0], c2: '#ffffff' })],
+      ['cartuchera', 'etiqueta', '🏷️ Etiqueta para la cartuchera', 1, s => ({ texto: s.nombre + (s.curso ? '\n' + s.curso : ''), font: s.font, adorno: s.icono, anchoC: 60, altoC: 22, c1: kitPal(s)[0], c2: '#ffffff' })],
+      ['tope', 'tope', '✏️ Topes de lápiz con la inicial', 3, s => ({ texto: s.nombre, font: s.font, forma: s.icono === 'corazon' ? 'corazon' : 'estrella', ancho: s.icono === 'corazon' ? 20 : 22, c1: kitPal(s)[0], c2: '#ffffff' }), s => s.nivel !== 'jardin'],
+      ['etiqueta', 'etiqueta', '➕ Extra · Etiquetas para cuadernos', 0, s => ({ texto: s.nombre + (s.curso ? '\n' + s.curso : ''), font: s.font, adorno: s.icono, c1: kitPal(s)[0], c2: '#ffffff' })],
+      ['lapiz', 'lapiz', '➕ Extra · Banderitas para lápices', 0, s => ({ texto: s.nombre, font: s.font, adorno: 'ninguno', c1: kitPal(s)[0], c2: '#ffffff' }), s => s.nivel !== 'jardin'],
+      ['regla', 'regla', '➕ Extra · Regla de 15 cm', 0, s => ({ texto: s.nombre, font: s.font, adorno: s.icono, largo: '15', c1: kitPal(s)[0], c2: '#ffffff' })],
+      ['sello', 'sello', '➕ Extra · Sello con el nombre', 0, s => ({ fuente: 'texto', texto: s.nombre, font: s.font, adorno: 'ninguno', c1: kitPal(s)[0], c2: '#ffffff' })],
     ],
   },
   nfc: {
@@ -93,7 +102,7 @@ function renderKit(id = 'escolar') {
       <div class="hdr">Qué lleva el kit</div>
       ${kitItems(s).map(i => `<div class="kitrow"><span style="flex:1">${i[2]}</span><input type="number" min="0" max="100" data-kq="${i[0]}" value="${+s.qty[i[0]] || 0}"><button type="button" class="ibtn" data-kv="${i[0]}" title="Ver y retocar esta pieza">👁</button><b data-kp="${i[0]}" style="min-width:92px;text-align:right">…</b></div>`).join('')}
     </div><div class="box" id="kitSum"><p class="note">Calculando precios…</p></div></div>`;
-  const save = e => { const st = kitState(); el.querySelectorAll('[data-kf]').forEach(i => st[i.dataset.kf] = i.type === 'checkbox' ? i.checked : i.value); if (e && e.target && e.target.type === 'checkbox') { store.set(k.key, st); return renderKit(KIT); } el.querySelectorAll('[data-kq]').forEach(i => st.qty[i.dataset.kq] = Math.max(0, Math.round(+i.value || 0))); store.set(k.key, st); clearTimeout(kitTimer); kitTimer = setTimeout(kitRefresh, 700); kitFichaSt(); };
+  const save = e => { const st = kitState(); el.querySelectorAll('[data-kf]').forEach(i => st[i.dataset.kf] = i.type === 'checkbox' ? i.checked : i.value); if (e && e.target && (e.target.type === 'checkbox' || e.target.tagName === 'SELECT')) { store.set(k.key, st); return renderKit(KIT); } el.querySelectorAll('[data-kq]').forEach(i => st.qty[i.dataset.kq] = Math.max(0, Math.round(+i.value || 0))); store.set(k.key, st); clearTimeout(kitTimer); kitTimer = setTimeout(kitRefresh, 700); kitFichaSt(); };
   el.querySelectorAll('input,select,textarea').forEach(i => i.addEventListener(i.type === 'checkbox' ? 'change' : 'input', save));
   el.querySelectorAll('[data-kv]').forEach(b => b.onclick = () => { const it = k.items.find(x => x[0] === b.dataset.kv); window.open(location.origin + location.pathname + location.search + '#/d/' + it[1] + '/' + packJSON(kitItemState(b.dataset.kv, kitState())), '_blank'); });
   el.querySelectorAll('[data-kaid]').forEach(b => b.onclick = () => {

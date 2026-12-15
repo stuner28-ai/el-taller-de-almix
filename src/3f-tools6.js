@@ -175,6 +175,40 @@ tool({
   }
 });
 
+/* ---------- TOPE DE LÁPIZ CON INICIAL ---------- */
+tool({
+  id: 'tope', name: 'Topes de lápiz con inicial', cat: 'texto', emo: '✏️', grad: ['#a1c4fd', '#fbc2eb'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Tapita para la punta de atrás del lápiz, con la inicial incrustada en otro color. Parte del kit escolar.',
+  params: [
+    P.text('texto', 'Inicial', 'V'), P.font('font', 'Tipografía', 'Fredoka'),
+    P.seg('forma', 'Forma', 'circulo', [['circulo', 'Círculo'], ['estrella', 'Estrella'], ['corazon', 'Corazón']]),
+    P.num('ancho', 'Ancho del escudo (mm)', 18, 14, 30, 0.5), P.num('agujero', 'Diámetro del lápiz (mm)', 8.2, 6, 12, 0.1), P.num('largo', 'Largo del tubo (mm)', 12, 6, 20, 0.5),
+    P.num('gbase', 'Grosor del escudo (mm)', 2.4, 1.6, 4, 0.2),
+    P.hdr('Colores'), P.color('c1', 'Tope', '#2F5DA8'), P.color('c2', 'Inicial', '#ffffff'),
+  ],
+  async build(p) {
+    await ensureFont(p.font);
+    const S = p.ancho, D = p.agujero, ro = D / 2 + 1.6, pxmm = 12, w = Math.ceil((S + 6) * pxmm), h = w, c = w / 2, s = S * pxmm;
+    const shape = drawField(w, h, x => {
+      if (p.forma === 'estrella') { starPath(x, c, c, s / 2, Math.max(s * 0.3, (ro + 1) * pxmm)); x.fill(); }
+      else if (p.forma === 'corazon') { heartPath(x, c, c + s * 0.04, s * 1.1); x.fill(); }
+      else { x.beginPath(); x.arc(c, c, s / 2, 0, 7); x.fill(); }
+    });
+    const L = ([...(p.texto || '').trim()][0] || '').toUpperCase(), k = { estrella: 0.4, corazon: 0.45, circulo: 0.58 }[p.forma] || 0.58;
+    // La inicial va incrustada en la cara que apoya en la cama: se dibuja en espejo para que se lea derecha.
+    const letter = drawField(w, h, x => { if (!L) return; x.translate(w, 0); x.scale(-1, 1); drawText(x, L, p.font, fitText(L, p.font, S * k, S * k) * pxmm, c, c - (p.forma === 'corazon' ? s * 0.02 : 0)); });
+    const tube = drawField(w, h, x => { x.beginPath(); x.arc(c, c, ro * pxmm, 0, 7); x.fill(); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(c, c, D / 2 * pxmm, 0, 7); x.fill(); });
+    const inl = Math.min(0.6, p.gbase - 1), lt = R.inter(letter, shape);
+    const parts = [
+      part('Tope', R.geo(R.sub(shape, lt), w, h, pxmm, 0, inl + 0.01), p.c1),
+      part('Tope (cuerpo)', R.geo(shape, w, h, pxmm, inl, p.gbase - inl + 0.01), p.c1),
+      part('Tubo', R.geo(tube, w, h, pxmm, p.gbase, p.largo), p.c1),
+      part('Inicial', R.geo(lt, w, h, pxmm, 0, inl, { minArea: 1 }), p.c2),
+    ].filter(Boolean);
+    return { parts, note: `Tope de ${S} mm con tubo de ${D} mm. Se imprime con el escudo apoyado en la cama y el tubo hacia arriba: no lleva soportes y la inicial queda incrustada y lisa. Si queda flojo en el lápiz, baja 0.2 mm; si no entra, súbelo.` };
+  }
+});
+
 /* ---------- MEDALLA DE IDENTIFICACIÓN PARA PERSONAS MAYORES ---------- */
 const rndTok = n => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', b = crypto.getRandomValues(new Uint8Array(n)); return [...b].map(v => a[v % a.length]).join(''); };
 function fichaCur() { let c = store.get('fichaCur'); if (!c || !c.token) { c = { token: rndTok(16), key: rndTok(24) }; store.set('fichaCur', c); const ks = store.get('fichaKeys') || {}; ks[c.token] = c.key; store.set('fichaKeys', ks); } return c; }
