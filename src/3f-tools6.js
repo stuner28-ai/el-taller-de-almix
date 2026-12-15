@@ -433,9 +433,9 @@ tool({
   id: 'nfcstand', name: 'Cartel de mostrador NFC', cat: 'negocio', emo: '🪧', grad: ['#c2e9fb', '#1d3557'], tags: ['Nuevo', 'Multicolor'],
   desc: 'Cartel parado para el mostrador o la mesa con un chip NFC escondido: tus clientes acercan el celular y se abre tu Instagram, WhatsApp, menú o reseñas.',
   params: [
-    P.area('texto', 'Texto', 'Acercá tu celular\ny seguinos'), P.text('sub', 'Debajo', '@eltallerdealmix'), P.font('font', 'Tipografía', 'Montserrat'),
+    P.area('texto', 'Texto', 'Acercá tu celular\ny seguinos'), P.text('sub', 'Debajo', '@almix.3d'), P.font('font', 'Tipografía', 'Montserrat'),
     P.chk('icono', 'Ícono "acerca tu celular"', true),
-    P.chk('qrAtras', 'QR en la parte de atrás <em>para celulares sin NFC: abre el mismo enlace que el chip</em>', false), P.text('url', 'Enlace del QR (el mismo que grabás en el chip)', 'https://instagram.com/eltallerdealmix', { if: p => p.qrAtras }),
+    P.chk('qrAtras', 'QR en la parte de atrás <em>para celulares sin NFC: abre el mismo enlace que el chip</em>', false), P.text('url', 'Enlace del QR (el mismo que grabás en el chip)', 'https://instagram.com/almix.3d', { if: p => p.qrAtras }),
     P.sel('tag', 'Chip NFC (sticker)', '25', [['25', 'Redondo 25 mm (NTAG213/215)'], ['30', 'Redondo 30 mm'], ['20', 'Redondo 20 mm']]),
     P.num('ancho', 'Ancho (mm)', 90, 60, 150, 1), P.num('alto', 'Alto (mm)', 120, 70, 180, 1), P.num('grosor', 'Grosor del cartel (mm)', 4, 3, 7, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1),
     P.hdr('Colores'), P.color('c1', 'Cartel', '#1d3557'), P.color('c2', 'Texto (y fondo del QR de atrás)', '#ffffff'),

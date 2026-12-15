@@ -19,7 +19,7 @@ tool({
   desc: 'Tarjeta de presentación o llavero con un chip NFC escondido: al acercar el celular abre tu WhatsApp o Instagram.',
   params: [
     P.seg('forma', 'Formato', 'tarjeta', [['tarjeta', 'Tarjeta'], ['llavero', 'Llavero'], ['redondo', 'Redondo']]),
-    P.text('titulo', 'Nombre', 'El taller de Almix'), P.text('sub', 'Subtítulo', '@eltallerdealmix'), P.font('font', 'Tipografía', 'Montserrat'),
+    P.text('titulo', 'Nombre', 'El taller de Almix'), P.text('sub', 'Subtítulo', '@almix.3d'), P.font('font', 'Tipografía', 'Montserrat'),
     P.chk('icono', 'Ícono "acerca tu celular"', true),
     P.chk('qrAtras', 'QR en la parte de atrás <em>para celulares sin NFC: abre el mismo enlace que el chip</em>', false), P.text('url', 'Enlace del QR (el mismo que grabás en el chip)', 'https://wa.me/5491100000000', { if: p => p.qrAtras }),
     P.sel('tag', 'Chip NFC (sticker)', '25', [['25', 'Redondo 25 mm (NTAG213/215)'], ['30', 'Redondo 30 mm'], ['20', 'Redondo 20 mm']]),

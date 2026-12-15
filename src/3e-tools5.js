@@ -208,9 +208,9 @@ tool({
   params: [
     P.text('nombre', 'Nombre o marca', 'El taller de Almix'), P.font('font', 'Tipografía del nombre', 'Righteous'),
     P.text('cargo', 'Debajo del nombre', 'Impresiones 3D'),
-    P.area('datos', 'Datos de contacto (uno por renglón)', 'WhatsApp 11 5555-5555\n@eltallerdealmix'), P.font('font2', 'Tipografía de los datos', 'Poppins'),
+    P.area('datos', 'Datos de contacto (uno por renglón)', 'WhatsApp 11 5555-5555\n@almix.3d'), P.font('font2', 'Tipografía de los datos', 'Poppins'),
     P.img('logo', 'Logo (opcional)', null), P.sel('silueta', 'Cómo recortar el logo', 'oscuro', SIL_OPTS.filter(o => o[0] !== 'ia'), { if: p => p.logo }), P.num('umbral', 'Umbral del logo', 0.5, 0.05, 0.95, 0.01, { if: p => p.logo }),
-    P.chk('qr', 'Código QR', true), P.text('qrTxt', 'El QR lleva a', 'https://instagram.com/eltallerdealmix', { if: p => p.qr }),
+    P.chk('qr', 'Código QR', true), P.text('qrTxt', 'El QR lleva a', 'https://instagram.com/almix.3d', { if: p => p.qr }),
     P.num('ancho', 'Ancho (mm)', 85, 60, 120, 1), P.num('alto', 'Alto (mm)', 55, 35, 90, 1), P.num('radio', 'Redondeo de esquinas (mm)', 3, 0, 12, 0.5),
     P.num('gbase', 'Grosor (mm)', 1.2, 0.8, 3, 0.1), P.num('rel', 'Relieve (mm)', 0.6, 0.4, 1.6, 0.1), P.chk('borde', 'Borde en relieve', true), P.chk('grueso', 'Engrosar las letras chicas (se imprimen mejor)', true),
     P.hdr('Colores'), P.color('c1', 'Tarjeta', '#1d1f2b'), P.color('c2', 'Relieve', '#ffffff'),

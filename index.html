@@ -387,7 +387,7 @@ body.trkview header nav,body.trkview #hubHint{display:none!important}
       <select id="setDensity"><option value="1.24">PLA (1.24 g/cm³)</option><option value="1.27">PETG (1.27 g/cm³)</option><option value="1.04">ABS (1.04 g/cm³)</option><option value="1.21">TPU (1.21 g/cm³)</option></select></div>
     <div class="fld"><label class="l">Símbolo de moneda</label><input type="text" id="setCur" maxlength="4"></div>
     <div class="fld"><label class="l">WhatsApp del negocio <em>con código de país</em></label><input type="text" id="setWa" placeholder="5491122334455"></div>
-    <div class="fld"><label class="l">Instagram</label><input type="text" id="setIg" placeholder="@eltallerdealmix"></div>
+    <div class="fld"><label class="l">Instagram</label><input type="text" id="setIg" placeholder="@almix.3d"></div>
     <div class="fld"><label class="l">Logo (para presupuestos y catálogo)</label><label class="drop" id="setLogoDrop"><img id="setLogoImg" alt=""><div><b>Elegir imagen</b>PNG o JPG</div><input type="file" accept="image/*" hidden id="setLogo"></label></div>
   </div>
   <div class="df"><button class="btn ghost" id="setCancel">Cancelar</button><button class="btn acc" id="setSave">Guardar</button></div>
@@ -1511,7 +1511,7 @@ tool({
   desc: 'QR para tu Instagram, WhatsApp, WiFi o menú. Con texto y agujero de llavero opcional.',
   params: [
     P.sel('tipo', 'Tipo de QR', 'url', [['url', 'Enlace / URL'], ['wa', 'WhatsApp'], ['wifi', 'Red WiFi'], ['texto', 'Texto libre']]),
-    P.text('url', 'Enlace', 'https://instagram.com/eltallerdealmix', { if: p => p.tipo === 'url' }),
+    P.text('url', 'Enlace', 'https://instagram.com/almix.3d', { if: p => p.tipo === 'url' }),
     P.text('tel', 'Número (con código de país)', '5491122334455', { if: p => p.tipo === 'wa' }),
     P.text('msg', 'Mensaje inicial', 'Hola, quiero hacer un pedido', { if: p => p.tipo === 'wa' }),
     P.text('ssid', 'Nombre de la red', 'MiWiFi', { if: p => p.tipo === 'wifi' }),
@@ -2606,7 +2606,7 @@ tool({
   desc: 'Tarjeta de presentación o llavero con un chip NFC escondido: al acercar el celular abre tu WhatsApp o Instagram.',
   params: [
     P.seg('forma', 'Formato', 'tarjeta', [['tarjeta', 'Tarjeta'], ['llavero', 'Llavero'], ['redondo', 'Redondo']]),
-    P.text('titulo', 'Nombre', 'El taller de Almix'), P.text('sub', 'Subtítulo', '@eltallerdealmix'), P.font('font', 'Tipografía', 'Montserrat'),
+    P.text('titulo', 'Nombre', 'El taller de Almix'), P.text('sub', 'Subtítulo', '@almix.3d'), P.font('font', 'Tipografía', 'Montserrat'),
     P.chk('icono', 'Ícono "acerca tu celular"', true),
     P.chk('qrAtras', 'QR en la parte de atrás <em>para celulares sin NFC: abre el mismo enlace que el chip</em>', false), P.text('url', 'Enlace del QR (el mismo que grabás en el chip)', 'https://wa.me/5491100000000', { if: p => p.qrAtras }),
     P.sel('tag', 'Chip NFC (sticker)', '25', [['25', 'Redondo 25 mm (NTAG213/215)'], ['30', 'Redondo 30 mm'], ['20', 'Redondo 20 mm']]),
@@ -3310,9 +3310,9 @@ tool({
   params: [
     P.text('nombre', 'Nombre o marca', 'El taller de Almix'), P.font('font', 'Tipografía del nombre', 'Righteous'),
     P.text('cargo', 'Debajo del nombre', 'Impresiones 3D'),
-    P.area('datos', 'Datos de contacto (uno por renglón)', 'WhatsApp 11 5555-5555\n@eltallerdealmix'), P.font('font2', 'Tipografía de los datos', 'Poppins'),
+    P.area('datos', 'Datos de contacto (uno por renglón)', 'WhatsApp 11 5555-5555\n@almix.3d'), P.font('font2', 'Tipografía de los datos', 'Poppins'),
     P.img('logo', 'Logo (opcional)', null), P.sel('silueta', 'Cómo recortar el logo', 'oscuro', SIL_OPTS.filter(o => o[0] !== 'ia'), { if: p => p.logo }), P.num('umbral', 'Umbral del logo', 0.5, 0.05, 0.95, 0.01, { if: p => p.logo }),
-    P.chk('qr', 'Código QR', true), P.text('qrTxt', 'El QR lleva a', 'https://instagram.com/eltallerdealmix', { if: p => p.qr }),
+    P.chk('qr', 'Código QR', true), P.text('qrTxt', 'El QR lleva a', 'https://instagram.com/almix.3d', { if: p => p.qr }),
     P.num('ancho', 'Ancho (mm)', 85, 60, 120, 1), P.num('alto', 'Alto (mm)', 55, 35, 90, 1), P.num('radio', 'Redondeo de esquinas (mm)', 3, 0, 12, 0.5),
     P.num('gbase', 'Grosor (mm)', 1.2, 0.8, 3, 0.1), P.num('rel', 'Relieve (mm)', 0.6, 0.4, 1.6, 0.1), P.chk('borde', 'Borde en relieve', true), P.chk('grueso', 'Engrosar las letras chicas (se imprimen mejor)', true),
     P.hdr('Colores'), P.color('c1', 'Tarjeta', '#1d1f2b'), P.color('c2', 'Relieve', '#ffffff'),
@@ -3831,9 +3831,9 @@ tool({
   id: 'nfcstand', name: 'Cartel de mostrador NFC', cat: 'negocio', emo: '🪧', grad: ['#c2e9fb', '#1d3557'], tags: ['Nuevo', 'Multicolor'],
   desc: 'Cartel parado para el mostrador o la mesa con un chip NFC escondido: tus clientes acercan el celular y se abre tu Instagram, WhatsApp, menú o reseñas.',
   params: [
-    P.area('texto', 'Texto', 'Acercá tu celular\ny seguinos'), P.text('sub', 'Debajo', '@eltallerdealmix'), P.font('font', 'Tipografía', 'Montserrat'),
+    P.area('texto', 'Texto', 'Acercá tu celular\ny seguinos'), P.text('sub', 'Debajo', '@almix.3d'), P.font('font', 'Tipografía', 'Montserrat'),
     P.chk('icono', 'Ícono "acerca tu celular"', true),
-    P.chk('qrAtras', 'QR en la parte de atrás <em>para celulares sin NFC: abre el mismo enlace que el chip</em>', false), P.text('url', 'Enlace del QR (el mismo que grabás en el chip)', 'https://instagram.com/eltallerdealmix', { if: p => p.qrAtras }),
+    P.chk('qrAtras', 'QR en la parte de atrás <em>para celulares sin NFC: abre el mismo enlace que el chip</em>', false), P.text('url', 'Enlace del QR (el mismo que grabás en el chip)', 'https://instagram.com/almix.3d', { if: p => p.qrAtras }),
     P.sel('tag', 'Chip NFC (sticker)', '25', [['25', 'Redondo 25 mm (NTAG213/215)'], ['30', 'Redondo 30 mm'], ['20', 'Redondo 20 mm']]),
     P.num('ancho', 'Ancho (mm)', 90, 60, 150, 1), P.num('alto', 'Alto (mm)', 120, 70, 180, 1), P.num('grosor', 'Grosor del cartel (mm)', 4, 3, 7, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1),
     P.hdr('Colores'), P.color('c1', 'Cartel', '#1d3557'), P.color('c2', 'Texto (y fondo del QR de atrás)', '#ffffff'),
@@ -6591,7 +6591,7 @@ const PRESETS = {
     ['🐾 Mascota', { fuente: 'texto', texto: 'Toby', font: 'Fredoka', adorno: 'huella', adPos: 'derecha', formaBase: 'redondeado', c1: '#5c4033', c2: '#ffd166' }],
     ['💎 Elegante', { fuente: 'texto', texto: 'Valentina', font: 'Great Vibes', tam: 16, adorno: 'diamante', adPos: 'izquierda', formaBase: 'etiqueta', c1: '#c9a227', c2: '#1d1f2b' }],
     ['⚡ Gamer', { fuente: 'texto', texto: 'GG', font: 'Bangers', tam: 18, adorno: 'rayo', adPos: 'ambos', formaBase: 'hexagono', c1: '#00f5d4', c2: '#1a1a2e' }]],
-  qr: [['📸 Instagram', { tipo: 'url', url: 'https://instagram.com/eltallerdealmix', etiqueta: 'Síguenos', icono: 'corazon', modulo: 'redondo', c1: '#833ab4', c2: '#ffffff', agujero: false, lado: 60 }],
+  qr: [['📸 Instagram', { tipo: 'url', url: 'https://instagram.com/almix.3d', etiqueta: 'Síguenos', icono: 'corazon', modulo: 'redondo', c1: '#833ab4', c2: '#ffffff', agujero: false, lado: 60 }],
     ['💬 WhatsApp', { tipo: 'wa', etiqueta: 'Pedidos por WhatsApp', icono: 'ninguno', modulo: 'cuadrado', c1: '#128c4b', c2: '#ffffff', agujero: false, lado: 60 }],
     ['📶 WiFi', { tipo: 'wifi', etiqueta: 'WiFi gratis', icono: 'ninguno', modulo: 'puntos', c1: '#1d3557', c2: '#ffffff', agujero: false, lado: 60 }],
     ['🍽️ Menú', { tipo: 'url', url: 'https://tu-menu.com', etiqueta: 'Ver menú', icono: 'estrella', modulo: 'redondo', c1: '#2b2d42', c2: '#f1faee', lado: 70, agujero: false }],
@@ -6618,7 +6618,7 @@ const PRESETS = {
   posavasos: [['☕ Café', { modo: 'texto', texto: 'Café\ncon amor', font: 'Pacifico', forma: 'circulo', borde: true, fondo: 'ninguno', c1: '#3d2b1f', c2: '#f4a261', c3: '#ffffff' }], ['🌿 Hogar', { modo: 'adorno', adorno: 'flor', forma: 'hexagono', borde: true, fondo: 'puntos', c1: '#f1faee', c2: '#2a9d8f', c3: '#2a9d8f', cFondo: '#a8dadc' }], ['🍺 Bar', { modo: 'texto', texto: 'SALUD!', font: 'Bebas Neue', forma: 'insignia', borde: false, fondo: 'rayas', c1: '#1d1f2b', c3: '#ffd166', cFondo: '#444a5e' }], ['❤️ Pareja', { modo: 'adorno', adorno: 'corazon', forma: 'cuadrado', borde: true, fondo: 'corazones', fondoTam: 8, c1: '#ffffff', c2: '#e63946', c3: '#e63946', cFondo: '#ffc2c7' }]],
   equipaje: [['✈️ Viajera', { texto: 'Valentina Gómez', font: 'Righteous', c1: '#ffd166', c2: '#1d3557' }], ['🎒 Mochila', { texto: 'Mateo', linea: 'Si me encontrás, avisame', font: 'Luckiest Guy', ancho: 75, alto: 45, c1: '#3a86ff', c2: '#ffffff' }], ['🖤 Elegante', { texto: 'A. Martínez', font: 'Montserrat', qrModo: 'ninguno', c1: '#1d1f2b', c2: '#e9c46a' }]],
   idescolar: [['🎒 Mochila con QR', { forma: 'mochila', qr: true, nfc: false, c1: '#3a86ff', c3: '#ffd166', c2: '#1d1f2b' }], ['🎒 Mochila QR + NFC', { forma: 'mochila', qr: true, nfc: true, c1: '#e75480', c3: '#ffffff', c2: '#1d1f2b' }], ['🪪 Chapita', { forma: 'chapita', qr: true, c1: '#ffffff', c2: '#1d3557' }], ['🔑 Llavero NFC', { forma: 'llavero', qr: false, nfc: true, c1: '#2a9d8f', c2: '#ffffff' }]],
-  nfcstand: [['📸 Instagram', { texto: 'Acercá tu celular\ny seguinos', sub: '@eltallerdealmix', c1: '#1d3557', c2: '#ffffff' }], ['⭐ Reseñas', { texto: '¿Te gustó?\nDejanos tu reseña', sub: 'Acercá tu celular', c1: '#ffffff', c2: '#1d3557' }], ['🍽️ Menú', { texto: 'Mirá el menú', sub: 'Acercá tu celular', font: 'Pacifico', c1: '#264653', c2: '#e9c46a' }]],
+  nfcstand: [['📸 Instagram', { texto: 'Acercá tu celular\ny seguinos', sub: '@almix.3d', c1: '#1d3557', c2: '#ffffff' }], ['⭐ Reseñas', { texto: '¿Te gustó?\nDejanos tu reseña', sub: 'Acercá tu celular', c1: '#ffffff', c2: '#1d3557' }], ['🍽️ Menú', { texto: 'Mirá el menú', sub: 'Acercá tu celular', font: 'Pacifico', c1: '#264653', c2: '#e9c46a' }]],
   braille: [['🚻 Baño', { texto: 'Baño', adorno: 'ninguno', c1: '#1d3557', c2: '#ffffff' }], ['🚪 Oficina', { texto: 'Oficina 2', ancho: 160, alto: 90, c1: '#ffffff', c2: '#1d3557' }], ['🩺 Consultorio', { texto: 'Consultorio\n1', alto: 130, c1: '#2a9d8f', c2: '#ffffff' }], ['🔥 Salida', { texto: 'Salida', ancho: 160, alto: 80, c1: '#38b000', c2: '#ffffff' }]],
   colgante: [['🧸 Cuarto', { texto: 'Cuarto\nde Mateo', font: 'Luckiest Guy', adorno: 'estrella', forma: 'arco', c1: '#a1c4fd', c2: '#1d3557' }], ['🤫 No molestar', { texto: 'No\nmolestar', font: 'Pacifico', adorno: 'luna', forma: 'rect', c1: '#1d3557', c2: '#ffd166' }], ['🌸 Princesa', { texto: 'Lola', font: 'Dancing Script', adorno: 'corona', forma: 'nube', c1: '#ffafcc', c2: '#ffffff' }], ['💼 Oficina', { texto: 'En\nreunión', font: 'Bebas Neue', adorno: 'ninguno', forma: 'rect', c1: '#ffffff', c2: '#e63946' }]],
   copa: [['💗 Corazón', { texto: 'Sofi', font: 'Pacifico', forma: 'corazon', c1: '#b5179e', c2: '#ffffff' }], ['⭐ Estrella', { texto: 'Leo', font: 'Fredoka', forma: 'estrella', c1: '#ffd166', c2: '#1d3557' }], ['🏷️ Elegante', { texto: 'Ana', font: 'Great Vibes', forma: 'etiqueta', c1: '#ffffff', c2: '#b08d57' }]],
@@ -6629,7 +6629,7 @@ const PRESETS = {
   lapiz: [['🚩 Banderín', { texto: 'Mateo', font: 'Fredoka', forma: 'bandera', c1: '#ffa751', c2: '#ffffff' }], ['☁️ Nube', { texto: 'Sofi', font: 'Pacifico', forma: 'nube', c1: '#bde0fe', c2: '#1d3557' }]],
   etiqueta: [['💙 Cuaderno', { texto: 'Sofía\n3° B', font: 'Fredoka', adorno: 'corazon', forma: 'rect', c1: '#81a4fd', c2: '#ffffff' }], ['☁️ Nube', { texto: 'Mateo', font: 'Baloo 2', adorno: 'estrella', forma: 'nube', c1: '#ffffff', c2: '#3a86ff' }], ['🥤 Botella', { texto: 'Lola', font: 'Pacifico', adorno: 'flor', forma: 'ovalo', c1: '#ffafcc', c2: '#ffffff', anchoC: 45, altoC: 18 }]],
   medallaid: [['🪪 Chapita', { forma: 'chapa', qrModo: 'ficha' }], ['⭕ Medalla', { forma: 'medalla', ancho: 54, qrModo: 'ficha' }], ['⌚ Pulsera', { forma: 'pulsera', ancho: 60, qrModo: 'llamada', linea: 'Si me ves perdido, llamá', nombre: 'Jorge' }]],
-  tarjeta: [['🖤 Clásica', { nombre: 'El taller de Almix', cargo: 'Impresiones 3D', datos: 'WhatsApp 11 5555-5555\n@eltallerdealmix', font: 'Righteous', c1: '#1d1f2b', c2: '#ffffff' }], ['🌸 Pastel', { nombre: 'Sofía Díaz', cargo: 'Diseño y regalos', datos: 'sofia@correo.com\n@sofi.regalos', font: 'Dancing Script', font2: 'Poppins', c1: '#ffd6e0', c2: '#c9184a', radio: 8 }], ['🧡 Sin QR', { nombre: 'Mateo López', cargo: 'Electricista', datos: 'Tel. 11 4444-4444\nZona norte', font: 'Bebas Neue', qr: false, c1: '#ff6a3d', c2: '#1d1f2b' }]],
+  tarjeta: [['🖤 Clásica', { nombre: 'El taller de Almix', cargo: 'Impresiones 3D', datos: 'WhatsApp 11 5555-5555\n@almix.3d', font: 'Righteous', c1: '#1d1f2b', c2: '#ffffff' }], ['🌸 Pastel', { nombre: 'Sofía Díaz', cargo: 'Diseño y regalos', datos: 'sofia@correo.com\n@sofi.regalos', font: 'Dancing Script', font2: 'Poppins', c1: '#ffd6e0', c2: '#c9184a', radio: 8 }], ['🧡 Sin QR', { nombre: 'Mateo López', cargo: 'Electricista', datos: 'Tel. 11 4444-4444\nZona norte', font: 'Bebas Neue', qr: false, c1: '#ff6a3d', c2: '#1d1f2b' }]],
   pin: [['💖 Amo el 3D', { modo: 'texto', texto: 'Amo\nel 3D', font: 'Luckiest Guy', forma: 'circulo', c1: '#fc6c85', c2: '#ffffff', c3: '#ffffff' }], ['⭐ Estrella', { modo: 'adorno', adorno: 'rayo', forma: 'estrella', c1: '#ffd166', c2: '#1d1f2b', c3: '#1d1f2b' }], ['🐾 Huellita', { modo: 'adorno', adorno: 'huella', forma: 'corazon', c1: '#8ecae6', c2: '#ffffff', c3: '#023047' }], ['✍️ Nombre', { modo: 'texto', texto: 'Lola', font: 'Pacifico', forma: 'contorno', c1: '#7b2cbf', c3: '#ffffff' }]],
   estaca: [['🌿 Albahaca', { texto: 'Albahaca', font: 'Baloo 2', adorno: 'hoja', forma: 'rect', c1: '#2e8b57', c2: '#ffffff' }], ['🍅 Tomate', { texto: 'Tomate\nRiego diario', font: 'Fredoka', adorno: 'sol', forma: 'bandera', c1: '#c0392b', c2: '#ffffff' }], ['🌸 Flores', { texto: 'Mis flores', font: 'Dancing Script', adorno: 'flor', forma: 'nube', c1: '#ffffff', c2: '#e75480' }], ['🦋 Jardín', { texto: 'Jardín de Ana', font: 'Pacifico', adorno: 'mariposa', forma: 'ovalo', anchoC: 90, altoC: 32, c1: '#264653', c2: '#e9c46a' }]],
   stencil: [['🔠 Letras', { fuente: 'texto', texto: 'HOLA', font: 'Allerta Stencil', ancho: 160, alto: 80, puentes: true }], ['📦 Cajas', { fuente: 'texto', texto: 'FRÁGIL', font: 'Big Shoulders Stencil Display', ancho: 200, alto: 70, puentes: true }], ['🏷️ Nombre', { fuente: 'texto', texto: 'Mateo', font: 'Fredoka', ancho: 150, alto: 70, puentes: true, dirP: 'v' }], ['⭐ Dibujo', { fuente: 'imagen', ancho: 120, alto: 120, puentes: true }]],
@@ -7537,7 +7537,7 @@ const KITS = {
     name: 'Kit NFC para negocios', emo: '📶', title: 'Kit NFC', grad: ['#c2e9fb', '#1d3557'], key: 'kitNfc', who: s => s.titulo,
     desc: 'Tarjetas, llaveros, fichas redondas y un cartel de mostrador con chip NFC, todos con la misma marca: al acercar el celular abren tu WhatsApp, Instagram o reseñas.',
     intro: 'Escribe la marca una vez y elige letra y colores: armamos todas las piezas iguales. Después grabas el mismo enlace en cada chip con la app gratuita “NFC Tools”.',
-    fields: [['titulo', 'Nombre o marca', 'text', 'El taller de Almix'], ['sub', 'Debajo del nombre <em>usuario, web o frase</em>', 'text', '@eltallerdealmix'], ['cartel', 'Texto del cartel de mostrador', 'area', 'Acercá tu celular\ny seguinos'], ['qrAtras', 'QR en la parte de atrás <em>para celulares sin NFC: abre el mismo enlace que grabás en los chips</em>', 'chk', false], ['url', 'Enlace del QR', 'text', 'https://wa.me/5491100000000', null, s => s.qrAtras], ['font', 'Tipografía', 'font', 'Montserrat'], ['tag', 'Chip NFC', 'sel', '25', [['25', 'Redondo 25 mm'], ['30', 'Redondo 30 mm'], ['20', 'Redondo 20 mm']]], ['bg', 'Color de fondo', 'color', '#1d3557'], ['fg', 'Color de las letras', 'color', '#ffffff']],
+    fields: [['titulo', 'Nombre o marca', 'text', 'El taller de Almix'], ['sub', 'Debajo del nombre <em>usuario, web o frase</em>', 'text', '@almix.3d'], ['cartel', 'Texto del cartel de mostrador', 'area', 'Acercá tu celular\ny seguinos'], ['qrAtras', 'QR en la parte de atrás <em>para celulares sin NFC: abre el mismo enlace que grabás en los chips</em>', 'chk', false], ['url', 'Enlace del QR', 'text', 'https://wa.me/5491100000000', null, s => s.qrAtras], ['font', 'Tipografía', 'font', 'Montserrat'], ['tag', 'Chip NFC', 'sel', '25', [['25', 'Redondo 25 mm'], ['30', 'Redondo 30 mm'], ['20', 'Redondo 20 mm']]], ['bg', 'Color de fondo', 'color', '#1d3557'], ['fg', 'Color de las letras', 'color', '#ffffff']],
     items: [
       ['tarjetas', 'nfc', '💳 Tarjetas de presentación NFC', 10, s => ({ forma: 'tarjeta', titulo: s.titulo, sub: s.sub, font: s.font, tag: s.tag, qrAtras: !!s.qrAtras, url: s.url, c1: s.bg, c2: s.fg })],
       ['llaveros', 'nfc', '🔑 Llaveros NFC', 5, s => ({ forma: 'llavero', titulo: s.titulo, sub: s.sub, font: s.font, tag: s.tag, qrAtras: !!s.qrAtras, url: s.url, c1: s.bg, c2: s.fg })],
