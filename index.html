@@ -3622,7 +3622,7 @@ tool({
     P.seg('forma', 'Forma', 'chapa', [['chapa', 'Chapita'], ['medalla', 'Medalla'], ['pulsera', 'Para pulsera']]),
     P.sel('qrModo', 'El QR abre', 'almixid', [['almixid', 'Almix ID: la familia carga sus datos (recomendado)'], ['ficha', 'Ficha simple con sus datos'], ['whatsapp', 'WhatsApp del familiar'], ['llamada', 'Llamada al familiar'], ['ninguno', 'Sin QR']]),
     P.text('idCode', 'Código Almix ID', '', { if: p => p.qrModo === 'almixid' }),
-    P.note('<button type="button" class="btn acc sm owner" data-aid="asistencia">🎟 Usar un código nuevo</button> La familia lo activa con la tarjeta (código y PIN) en almix-id.vercel.app y elige qué se muestra.', { if: p => p.qrModo === 'almixid' }),
+    P.note('<button type="button" class="btn acc sm owner" data-aid="asistencia">🎟 Usar un código nuevo</button> La familia lo activa con la tarjeta (código y PIN) en id.almix.com.ar y elige qué se muestra.', { if: p => p.qrModo === 'almixid' }),
     P.text('fNombre', 'Ficha · Nombre completo', 'Rosa Martínez', { if: fichaOn }),
     P.area('fNotas', 'Ficha · Qué tiene que saber quien la encuentre', 'Tengo Alzheimer y puedo estar desorientada. Por favor, quedate conmigo y avisá a mi familia.', { if: fichaOn }),
     P.area('fContactos', 'Ficha · Familiares (uno por renglón: nombre y teléfono)', 'Ana (hija) 5491122334455\nJuan (hijo) 5491166778899', { if: fichaOn }),
@@ -3798,7 +3798,7 @@ tool({
     P.font('font', 'Tipografía', 'Righteous'),
     P.sel('qrModo', 'El QR abre', 'almixid', [['almixid', 'Almix ID: te avisan con su ubicación (recomendado)'], ['whatsapp', 'Tu WhatsApp'], ['ninguno', 'Sin QR']]),
     P.text('idCode', 'Código Almix ID', '', { if: p => p.qrModo === 'almixid' }),
-    P.note('<button type="button" class="btn acc sm owner" data-aid="pertenencias">🎟 Usar un código nuevo</button> El dueño lo activa con la tarjeta (código y PIN) en almix-id.vercel.app y elige qué se muestra.', { if: p => p.qrModo === 'almixid' }),
+    P.note('<button type="button" class="btn acc sm owner" data-aid="pertenencias">🎟 Usar un código nuevo</button> El dueño lo activa con la tarjeta (código y PIN) en id.almix.com.ar y elige qué se muestra.', { if: p => p.qrModo === 'almixid' }),
     P.chk('verTel', 'Mostrar el teléfono', true),
     P.num('ancho', 'Ancho (mm)', 90, 60, 130, 1), P.num('alto', 'Alto (mm)', 55, 40, 90, 1), P.num('gbase', 'Grosor (mm)', 3, 2, 5, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1), P.chk('borde', 'Borde en relieve', true),
     P.hdr('Colores'), P.color('c1', 'Etiqueta (clara)', '#ffd166'), P.color('c2', 'Texto y QR (oscuro)', '#1d3557'),
@@ -3883,7 +3883,7 @@ tool({
     P.chk('qr', 'Agregar QR (abre la ficha)', true), P.chk('qrAtras', 'QR en la parte de atrás <em>adelante quedan el nombre, el ícono y “Escaneá atrás”</em>', false, { if: p => p.qr }), P.chk('nfc', 'Agregar chip NFC (abre la misma ficha)', false),
     P.sel('tag', 'Chip NFC (sticker)', '25', [['25', 'Redondo 25 mm (NTAG213/215)'], ['20', 'Redondo 20 mm']], { if: p => p.nfc }),
     P.text('idCode', 'Código Almix ID', '', { if: idOn }),
-    P.note('<button type="button" class="btn acc sm owner" data-aid="escolar">🎟 Usar un código nuevo</button> El QR y el chip abren almix-id.vercel.app con este código. La familia lo activa con la tarjeta (código y PIN) y carga a quién avisar; el nombre del chico nunca se muestra.', { if: idOn }),
+    P.note('<button type="button" class="btn acc sm owner" data-aid="escolar">🎟 Usar un código nuevo</button> El QR y el chip abren id.almix.com.ar con este código. La familia lo activa con la tarjeta (código y PIN) y carga a quién avisar; el nombre del chico nunca se muestra.', { if: idOn }),
     P.num('ancho', 'Ancho (mm)', 62, 40, 100, 1), P.num('gbase', 'Grosor (mm)', 3.2, 2.4, 6, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1),
     P.hdr('Colores'), P.color('c1', 'Cuerpo', '#3a86ff'), P.color('c3', 'Bolsillo', '#ffd166', { if: p => p.forma === 'mochila' }), P.color('c2', 'Nombre y QR', '#1d1f2b'), P.color('cqr', 'Fondo del QR de atrás', '#ffffff', { if: p => p.qr && p.qrAtras }),
     ...TSP(),
@@ -8039,10 +8039,10 @@ renderQuote = function () {
   $('#nfcChipIn').onchange = e => { store.set('nfcChip', Math.max(0, +e.target.value || 0)); toast('Precio del chip guardado ✔ Vuelve a crear tu enlace para clientes para que lo incluya.'); };
 };
 
-/* ============================== ALMIX ID (almix-id.vercel.app) ============================== */
+/* ============================== ALMIX ID (id.almix.com.ar) ============================== */
 /* Cada pieza con QR o NFC lleva un código de Almix ID. La familia lo activa con el código y el PIN de la tarjeta
    que va en el paquete, y carga sus datos en su panel. El taller genera los códigos y ve si ya los activaron. */
-const AID = 'https://almix-id.vercel.app';
+const AID = 'https://id.almix.com.ar';
 const aidURL = code => AID + '/t/' + (String(code || '').trim().toUpperCase() || 'DEMOESCOLAR');
 const aidCodes = () => store.get('almixIds') || [];
 const aidOk = () => !!store.get('almixIdOk');
@@ -8057,7 +8057,7 @@ async function aidMint(tpl, n) {
 }
 /* Tarjetas de activación para imprimir (van dentro del paquete) */
 function aidCards(list) {
-  const card = c => `<div class="c"><div class="h"><b>Almix ID</b><span>${AID_TPL[c.template] || ''}</span></div><div class="g"><img src="${qrData(AID + '/panel?activar=' + c.code, 3)}"><div><p>Escaneá el QR para activarlo<br>o entrá a <b>almix-id.vercel.app/panel</b></p><p class="k">Código <b>${esc(c.code)}</b></p><p class="k">PIN <b>${esc(c.pin)}</b></p></div></div><p class="s">Guardá esta tarjeta. Paso a paso en almix-id.vercel.app/como-activar · Hecho por ${esc(Settings.brand)}.</p></div>`;
+  const card = c => `<div class="c"><div class="h"><b>Almix ID</b><span>${AID_TPL[c.template] || ''}</span></div><div class="g"><img src="${qrData(AID + '/panel?activar=' + c.code, 3)}"><div><p>Escaneá el QR para activarlo<br>o entrá a <b>id.almix.com.ar/panel</b></p><p class="k">Código <b>${esc(c.code)}</b></p><p class="k">PIN <b>${esc(c.pin)}</b></p></div></div><p class="s">Guardá esta tarjeta. Paso a paso en id.almix.com.ar/como-activar · Hecho por ${esc(Settings.brand)}.</p></div>`;
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Tarjetas Almix ID</title><style>@page{size:A4;margin:10mm}body{font-family:system-ui,sans-serif;margin:0}
   .c{width:85mm;height:54mm;box-sizing:border-box;border:0.3mm dashed #bbb;border-radius:3mm;padding:4mm;display:inline-block;margin:1.5mm;vertical-align:top;position:relative;page-break-inside:avoid}
   .h{display:flex;justify-content:space-between;font-size:4mm;color:#1d3557}.g{display:flex;gap:3mm;align-items:center;margin-top:2mm}.g img{width:20mm;height:20mm;image-rendering:pixelated}
@@ -8066,7 +8066,7 @@ function aidCards(list) {
 async function openAlmixId() {
   const d = $('#formDlg'); $('#formTitle').textContent = '🔗 Almix ID';
   const l = aidCodes(), libres = t => l.filter(x => x.template === t && !x.usado).length;
-  $('#formBody').innerHTML = `<p class="note">Conecta el taller con <a href="${AID}" target="_blank" rel="noopener">almix-id.vercel.app</a>: los QR y chips NFC de tus identificadores (mochila, medallas, kits) abren esa página, y la familia carga sus datos con el código y el PIN de la tarjeta de activación.</p>
+  $('#formBody').innerHTML = `<p class="note">Conecta el taller con <a href="${AID}" target="_blank" rel="noopener">id.almix.com.ar</a>: los QR y chips NFC de tus identificadores (mochila, medallas, kits) abren esa página, y la familia carga sus datos con el código y el PIN de la tarjeta de activación.</p>
     ${aidOk() ? '<p><b style="color:#2a9d8f">✔ Este taller está conectado.</b></p>' : '<div class="box" style="padding:10px"><p style="margin-top:0">Para generar códigos, primero conecta este taller (solo se puede conectar uno).</p><button type="button" class="btn acc" id="aidCon">🔗 Conectar este taller</button></div>'}
     ${aidOk() ? `<div class="two"><div class="fld"><label class="l">Tipo</label><select id="aidT"><option value="escolar">🎒 Escolar (mochilas, kits escolares)</option><option value="asistencia">🧓 Asistencia (medallas, pulseras)</option><option value="pertenencias">🧳 Pertenencias (valijas, mochilas, llaves)</option></select></div><div class="fld"><label class="l">Cantidad</label><input type="number" id="aidN" min="1" max="100" value="10"></div></div>
       <button type="button" class="btn acc" id="aidGen">＋ Generar códigos</button>
@@ -8497,7 +8497,7 @@ function printRemito(o) {
     <div><div class="k">Para</div><b style="font-size:5mm">${esc(o.cliente)}</b><div style="font-size:3.4mm">${[o.direccion, o.localidad, o.contacto].filter(Boolean).map(esc).join(' · ')}</div></div>
     <table><tr><th>Producto</th><th class="r">Cant.</th><th class="r">Importe</th></tr>${items.map(x => `<tr><td>${esc(x.producto)}</td><td class="r">${x.cant || 1}</td><td class="r">${money(x.precio)}</td></tr>`).join('')}
     <tr class="t"><td colspan="2" class="r">Total</td><td class="r"><b>${money(tot)}</b></td></tr><tr class="t"><td colspan="2" class="r">Pagado</td><td class="r">${money(pag)}</td></tr><tr class="t"><td colspan="2" class="r"><b>Saldo</b></td><td class="r"><b>${money(Math.max(0, tot - pag))}</b></td></tr></table>
-    ${aid.length ? `<div class="bx">🪪 <b>Tu identificador Almix ID</b>: actívalo con la tarjeta (código y PIN) que viene en el paquete. Paso a paso: <b>almix-id.vercel.app/como-activar</b></div>` : ''}
+    ${aid.length ? `<div class="bx">🪪 <b>Tu identificador Almix ID</b>: actívalo con la tarjeta (código y PIN) que viene en el paquete. Paso a paso: <b>id.almix.com.ar/como-activar</b></div>` : ''}
     <div class="bx">Revisa tu pedido al recibirlo. Si algo no está bien, escríbenos dentro de las 48 h y lo solucionamos. ¡Gracias por elegir ${esc(Settings.brand)}!</div>
     <div class="ft">${trk ? `<img src="${qrData(trkLink(trk))}"><div>Escanea para ver el estado de tu pedido.</div>` : brandLink() ? `<img src="${qrData(brandLink())}"><div>Seguinos y vuelve a pedir.</div>` : ''}</div></div>`);
   const x = all.find(y => y.id === o.id); if (x) { x.pasos = { ...(x.pasos || {}), remito: today() }; saveList('orders', all); }

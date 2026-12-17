@@ -155,7 +155,7 @@ function printRemito(o) {
     <div><div class="k">Para</div><b style="font-size:5mm">${esc(o.cliente)}</b><div style="font-size:3.4mm">${[o.direccion, o.localidad, o.contacto].filter(Boolean).map(esc).join(' · ')}</div></div>
     <table><tr><th>Producto</th><th class="r">Cant.</th><th class="r">Importe</th></tr>${items.map(x => `<tr><td>${esc(x.producto)}</td><td class="r">${x.cant || 1}</td><td class="r">${money(x.precio)}</td></tr>`).join('')}
     <tr class="t"><td colspan="2" class="r">Total</td><td class="r"><b>${money(tot)}</b></td></tr><tr class="t"><td colspan="2" class="r">Pagado</td><td class="r">${money(pag)}</td></tr><tr class="t"><td colspan="2" class="r"><b>Saldo</b></td><td class="r"><b>${money(Math.max(0, tot - pag))}</b></td></tr></table>
-    ${aid.length ? `<div class="bx">🪪 <b>Tu identificador Almix ID</b>: actívalo con la tarjeta (código y PIN) que viene en el paquete. Paso a paso: <b>almix-id.vercel.app/como-activar</b></div>` : ''}
+    ${aid.length ? `<div class="bx">🪪 <b>Tu identificador Almix ID</b>: actívalo con la tarjeta (código y PIN) que viene en el paquete. Paso a paso: <b>id.almix.com.ar/como-activar</b></div>` : ''}
     <div class="bx">Revisa tu pedido al recibirlo. Si algo no está bien, escríbenos dentro de las 48 h y lo solucionamos. ¡Gracias por elegir ${esc(Settings.brand)}!</div>
     <div class="ft">${trk ? `<img src="${qrData(trkLink(trk))}"><div>Escanea para ver el estado de tu pedido.</div>` : brandLink() ? `<img src="${qrData(brandLink())}"><div>Seguinos y vuelve a pedir.</div>` : ''}</div></div>`);
   const x = all.find(y => y.id === o.id); if (x) { x.pasos = { ...(x.pasos || {}), remito: today() }; saveList('orders', all); }
