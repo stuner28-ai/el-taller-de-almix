@@ -19,7 +19,7 @@
     if (iniciado) return; iniciado = true;
     const { data: ok, error } = await sb.rpc('es_admin_tienda');
     if (error || !ok) { $('noMail').textContent = session.user.email; ver('vNo'); return; }
-    ver('vPanel'); await Promise.all([cargar(), cargarConf()]);
+    ver('vPanel'); await Promise.all([cargar(), cargarConf(), cargarPedidos()]);
   }
   sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_IN') arrancar(); if (ev === 'SIGNED_OUT') { iniciado = false; ver('vLogin'); } });
   $('salir').onclick = async () => { await sb.auth.signOut(); location.reload(); };
@@ -190,6 +190,45 @@
     if (archivos.length) await sb.storage.from('tienda').remove([...new Set(archivos)]);
     ed.guardado = true; $('editor').close(); toast('Borrado'); cargar();
   };
+
+  /* ---------- pedidos ---------- */
+  let pedidos = [];
+  const EST = { nuevo: 'Nuevo', confirmado: 'Confirmado', entregado: 'Entregado', cancelado: 'Cancelado' };
+  async function cargarPedidos() {
+    const { data, error } = await sb.from('tienda_pedidos').select('*').order('creado', { ascending: false }).limit(300);
+    if (error) { $('pLista').innerHTML = '<p>Error cargando pedidos: ' + A.esc(error.message) + '</p>'; return; }
+    pedidos = data || []; pintarPedidos();
+  }
+  function pintarPedidos() {
+    const n = pedidos.filter(p => p.estado === 'nuevo').length;
+    $('nNuevos').textContent = n; $('nNuevos').classList.toggle('oculto', !n);
+    const f = $('pFiltro').value;
+    const l = pedidos.filter(p => f === 'todos' || (f === 'activos' ? (p.estado === 'nuevo' || p.estado === 'confirmado') : p.estado === f));
+    if (!l.length) { $('pLista').innerHTML = '<p class="nota">' + (pedidos.length ? 'No hay pedidos con ese filtro.' : 'Todavía no entraron pedidos desde la tienda. Cuando alguien envíe su carrito, aparece acá.') + '</p>'; return; }
+    $('pLista').replaceChildren(...l.map(p => {
+      const d = document.createElement('div'); d.className = 'pedido';
+      const fecha = new Date(p.creado).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const its = (p.items || []).map(i => `<li>${i.cant} × ${A.esc(i.producto)}${i.total ? ' — ' + A.plata(i.total) : ' — a cotizar'}${i.pid ? '' : ' <small class="nota">(sin stock asociado)</small>'}</li>`).join('');
+      const tel = A.soloDigitos(p.contacto), wa = tel.length >= 8 ? A.waLink(tel.length === 10 ? '549' + tel : tel, `Hola ${p.cliente}! Te escribimos de Almix por tu pedido ${p.nro || ''}.`) : '';
+      d.innerHTML = `<div class="cab"><strong>${A.esc(p.nro || '#' + p.id)} · ${A.esc(p.cliente)} <span class="pill est-${p.estado}">${EST[p.estado]}</span></strong><small class="nota">${fecha}</small></div>
+        <ul>${its}</ul>
+        ${p.notas ? `<p class="nota">${A.esc(p.notas)}</p>` : ''}
+        <div class="cab"><span>📞 ${A.esc(p.contacto)}</span>${+p.total ? `<strong>${A.plata(p.total)}</strong>` : ''}</div>
+        <div class="acc"><label class="sr" for="e${p.id}">Estado</label><select id="e${p.id}">${Object.entries(EST).map(([k, v]) => `<option value="${k}"${k === p.estado ? ' selected' : ''}>${v}</option>`).join('')}</select>
+        ${wa ? `<a class="btn wa chico" target="_blank" rel="noopener" href="${A.esc(wa)}">WhatsApp</a>` : ''}
+        ${p.stock_descontado ? '<small class="nota">Stock descontado</small>' : ''}</div>`;
+      d.querySelector('select').onchange = async ev => {
+        const s = ev.target; s.disabled = true;
+        const { data, error } = await sb.rpc('tienda_pedido_estado', { p_id: p.id, p_estado: s.value });
+        s.disabled = false;
+        if (error) { s.value = p.estado; return toast('No se pudo: ' + error.message); }
+        Object.assign(p, data); pintarPedidos(); cargar();
+        toast(data.stock_descontado ? 'Listo: stock descontado' : 'Estado actualizado');
+      };
+      return d;
+    }));
+  }
+  $('pFiltro').onchange = pintarPedidos; $('pRecargar').onclick = cargarPedidos;
 
   /* ---------- contacto y aviso ---------- */
   async function cargarConf() {

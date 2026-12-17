@@ -160,7 +160,7 @@
     $('ficha').close(); toast(`Agregaste ${n} × ${p.nombre}`);
   };
   $('fCompartir').onclick = async () => {
-    const p = actual; if (!p) return; const url = location.origin + location.pathname + '?p=' + p.id;
+    const p = actual; if (!p) return; const url = location.origin + (/^(localhost|127\.)/.test(location.hostname) ? location.pathname + '?p=' : '/p/') + p.id;
     const data = { title: p.nombre + ' · Almix', text: p.nombre + (+p.precio > 0 ? ' · ' + A.plata(p.precio) : ''), url };
     try { if (navigator.share) return await navigator.share(data); await navigator.clipboard.writeText(url); toast('Link copiado'); } catch (e) { if (e && e.name !== 'AbortError') prompt('Copiá el link:', url); }
   };
@@ -219,7 +219,7 @@
     btn.disabled = true; out.textContent = 'Enviando…';
     try {
       let sub = 0;
-      const lista = items.map(it => { const x = lineaPrecio(it); sub += x.total; return { producto: it.nombre + (it.detalle ? ' · ' + it.detalle : ''), cant: x.n, unit: x.unit, total: x.total, thumb: null, diseno: it.url || '', archivo: it.archivo || null, archivoNombre: it.archivoNombre || '', categoria: it.categoria || '' }; });
+      const lista = items.map(it => { const x = lineaPrecio(it); sub += x.total; return { producto: it.nombre + (it.detalle ? ' · ' + it.detalle : ''), cant: x.n, unit: x.unit, total: x.total, thumb: null, diseno: it.url || '', archivo: it.archivo || null, archivoNombre: it.archivoNombre || '', categoria: it.categoria || '', pid: it.pid || null }; });
       const peso = () => JSON.stringify(lista).length;
       for (const it of [...lista].sort((a, b) => (b.archivo || '').length - (a.archivo || '').length)) { if (peso() < 2400000) break; if (it.archivo) { it.archivo = null; it.producto += ' (archivo muy pesado: pedíselo al cliente)'; } }
       const nombre = f.nombre.value.trim(), tel = f.tel.value.trim(), notas = f.notas.value.trim();
