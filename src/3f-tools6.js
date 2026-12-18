@@ -475,6 +475,69 @@ tool({
 
 /* ---------- IDENTIFICADOR ESCOLAR (mochila, chapita o llavero, con QR y/o chip NFC) ---------- */
 const idOn = p => p.qr || p.nfc;
+/* Mochilita Almix ID: nombre arriba, bolsillo con cierre y tiras en relieve, QR siempre atrás; con chip, el bolsillo lleva el símbolo NFC y un texto */
+function nfcIcon(x, cx, cy, L) {
+  const lw = Math.max(L * 0.085, 1), r = L * 0.2; x.lineWidth = lw; x.lineCap = 'round';
+  x.beginPath(); x.roundRect(cx - L / 2 + lw / 2, cy - L / 2 + lw / 2, L - lw, L - lw, r); x.stroke();
+  const ox = cx - L * 0.22; x.beginPath(); x.arc(ox, cy, L * 0.07, 0, 7); x.fill();
+  for (const k of [0.17, 0.29, 0.41]) { x.beginPath(); x.arc(ox, cy, L * k, -0.85, 0.85); x.stroke(); }
+}
+function mochilaID(p, q, td) {
+  const W = p.ancho, H = W * 1.22, mg = 8, pxmm = clamp(Math.sqrt(3e6 / ((W + 2 * mg) * (H + 2 * mg))), 8, 14), u = pxmm;
+  const w = Math.ceil((W + 2 * mg) * u), h = Math.ceil((H + 2 * mg) * u), x0 = mg * u, y0 = mg * u, Wp = W * u, Hp = H * u, cx = w / 2;
+  const s = 0.065 * Wp, bx0 = x0 + s, bw = Wp - 2 * s, bt = y0 + 0.15 * Hp, bb = y0 + Hp, bh = bb - bt;
+  const bodyPath = () => { const P = new Path2D(); P.roundRect(bx0, bt, bw, bh, [0.36 * bw, 0.36 * bw, 0.14 * bw, 0.14 * bw]); return P; };
+  const hc = y0 + 0.085 * Hp, tabR = 0.15 * Wp;
+  const straps = [[x0, 1], [x0 + Wp - 2 * s, -1]].map(([sx]) => [sx, bt + 0.4 * bh, 2 * s, 0.36 * bh]);
+  const shape = drawField(w, h, x => { x.fill(bodyPath()); x.beginPath(); x.arc(cx, hc, tabR, 0, 7); x.fill(); x.fillRect(cx - tabR, hc, 2 * tabR, bt - hc + 0.1 * bh); for (const [a, b, c, d] of straps) { x.beginPath(); x.roundRect(a, b, c, d, s * 0.6); x.fill(); } });
+  const hole = drawField(w, h, x => { x.beginPath(); x.arc(cx, hc, Math.max(2.4 * u, 0.055 * Wp), 0, 7); x.fill(); });
+  const base = R.sub(shape, hole);
+  // bolsillo, cierre y tirador
+  const px0 = bx0 + 0.1 * bw, pw = bw * 0.8, py0 = bt + 0.5 * bh, py1 = bb - 0.08 * bh, ph = py1 - py0, zy = py0 + 0.2 * ph, lw = Math.max(1.3 * u, 0.022 * Wp);
+  const atras = !!q, hasTxt = td || atras, l1 = td ? String(p.bolsillo ?? 'Acercá el celu') : 'Escaneá atrás', l2 = td && atras ? 'o QR atrás' : '';
+  const det = drawField(w, h, x => {
+    x.lineWidth = lw; x.lineJoin = 'round'; x.beginPath(); x.roundRect(px0, py0, pw, ph, 0.12 * pw); x.stroke();
+    x.fillRect(px0, zy - lw * 0.45, pw, lw * 0.9);
+    x.beginPath(); x.roundRect(px0 + 0.86 * pw - lw * 1.3, zy, lw * 1.3, ph * 0.16, lw * 0.6); x.fill();
+    for (const [a, b, c, d] of straps) { const i = 0.9 * u; x.beginPath(); x.roundRect(a + i, b + i, c - 2 * i, d - 2 * i, s * 0.4); x.fill(); }
+    // nombre (y curso) en la parte de arriba
+    const ny0 = bt + 0.1 * bh, ny1 = py0 - 0.06 * bh, nh = ny1 - ny0, nw = bw * 0.8, nm = String(p.nombre || '').trim(), cu = String(p.curso || '').trim();
+    if (nm && cu) { const h1 = nh * 0.66, h2 = nh * 0.26; drawText(x, nm, p.font, fitText(nm, p.font, nw / u, h1 * 0.92 / u) * u, cx, ny0 + h1 / 2); drawText(x, cu, 'Poppins', fitText(cu, 'Poppins', nw * 0.7 / u, h2 * 0.9 / u) * u, cx, ny1 - h2 / 2); }
+    else if (nm) drawText(x, nm, p.font, fitText(nm, p.font, nw / u, nh * 0.9 / u) * u, cx, ny0 + nh / 2);
+    // contenido del bolsillo
+    const iy0 = zy + ph * 0.16 + lw * 0.6, iy1 = py1 - lw * 1.2, ih = iy1 - iy0, icy = (iy0 + iy1) / 2, ix0 = px0 + lw * 1.8, ix1 = px0 + pw - lw * 1.8;
+    if (td) {
+      const L = Math.min(ih * 0.9, 0.22 * pw); nfcIcon(x, ix0 + L / 2, icy, L);
+      const tx0 = ix0 + L + 1.4 * u, tw = ix1 - tx0, rows = [l1, l2].filter(t => t.trim());
+      if (rows.length === 2) { const rh = ih * 0.4, fs = Math.min(fitText(rows[0], 'Poppins', tw / u, rh / u), fitText(rows[1], 'Poppins', tw / u, rh / u)) * u; drawText(x, rows[0], 'Poppins', fs, tx0 + tw / 2, icy - fs * 0.62); drawText(x, rows[1], 'Poppins', fs, tx0 + tw / 2, icy + fs * 0.62); }
+      else if (rows.length) drawText(x, rows[0], 'Poppins', fitText(rows[0], 'Poppins', tw / u, ih * 0.55 / u) * u, tx0 + tw / 2, icy);
+    } else if (hasTxt) drawText(x, l1, 'Poppins', fitText(l1, 'Poppins', (pw - lw * 4) / u, ih * 0.55 / u) * u, px0 + pw / 2, icy);
+    else if (p.adorno !== 'ninguno' && ORNAMENTS[p.adorno]) ORNAMENTS[p.adorno][1](x, px0 + pw / 2, icy, ih * 0.9);
+  });
+  const top = R.dilate(R.bin(det), w, h, 0.12 * u);
+  const rim = drawField(w, h, x => { x.lineWidth = 2.4 * u; x.stroke(bodyPath()); });
+  // QR atrás: incrustado en la cara que apoya en la cama, en espejo, con margen de 2 cuadraditos
+  let qbg = null, qb = null, qbS = 0; const inl = 0.6;
+  if (atras) { qbS = Math.min(0.66 * (bw / u), 0.6 * (bh / u)); const n = q.getModuleCount(), S = qbS * u, mq = S / (n + 4), bxq = cx - S / 2, byq = bt + bh * 0.52 - S / 2, mir = x => { x.translate(w, 0); x.scale(-1, 1); };
+    qbg = drawField(w, h, x => { mir(x); x.beginPath(); x.roundRect(bxq, byq, S, S, mq); x.fill(); });
+    qb = drawField(w, h, x => { mir(x); drawQR(x, q, bxq + 2 * mq, byq + 2 * mq, S - 4 * mq); }); }
+  const floor = z => qbg ? merge([R.geo(R.sub(base, qbg), w, h, u, 0, inl + 0.01), R.geo(base, w, h, u, inl, z - inl)]) : R.geo(base, w, h, u, 0, z);
+  let body, pauseZ = 0;
+  if (td) { const z1 = 0.8, pr = 0.9, rest = Math.max(0.8, p.gbase - z1 - pr); pauseZ = z1 + pr;
+    const ch = drawField(w, h, x => { x.beginPath(); x.arc(cx, bt + bh * 0.52, (td / 2 + 0.3) * u, 0, 7); x.fill(); });
+    body = merge([floor(z1), R.geo(R.sub(base, ch), w, h, u, z1 - 0.01, pr + 0.02), R.geo(base, w, h, u, pauseZ, rest)]); }
+  else body = floor(p.gbase);
+  const G = td ? 0.8 + 0.9 + Math.max(0.8, p.gbase - 1.7) : p.gbase, rel = p.rel;
+  const parts = [part('Cuerpo', merge([body, R.geo(R.sub(R.inter(rim, base), top), w, h, u, G - 0.01, rel * 0.6 + 0.01, { minArea: 1 })]), p.c1),
+    part('Nombre y detalles', R.geo(R.inter(top, base), w, h, u, G - 0.01, rel + 0.01, { minArea: 1.2 }), p.c2)];
+  if (qbg) { parts.push(part('Fondo del QR (atrás)', R.geo(R.sub(qbg, qb), w, h, u, 0, inl, { minArea: 1, eps: 0.2 }), p.cqr || '#ffffff')); parts.push(part('QR (atrás)', R.geo(R.inter(qb, qbg), w, h, u, 0, inl, { minArea: 1, eps: 0.2 }), p.cqm || '#1d1f2b')); }
+  if (td) parts[0].chip = true;
+  const notes = [];
+  if (q) { const mod = qbS / (q.getModuleCount() + 4); notes.push(mod < 0.8 ? `⚠ Los cuadraditos del QR miden ${mod.toFixed(2)} mm: agranda el ancho a ${Math.ceil(W * 0.8 / mod)} mm para que se escanee bien.` : `QR atrás con cuadraditos de ${mod.toFixed(2)} mm, incrustado en las primeras capas (0 a 0.6 mm) y en espejo dentro del archivo: se lee derecho desde atrás. No lo des vuelta en el laminador.`); }
+  if (idOn(p)) notes.push(p.idCode ? `Almix ID ${String(p.idCode).toUpperCase()}: incluye su tarjeta de activación en el paquete.` : CUSTOMER ? 'El código y el PIN para activarlo vienen con tu pedido.' : '⚠ Falta el código Almix ID: el QR abre la demo. Toca “🎟 Usar un código nuevo” antes de descargar.');
+  if (td) notes.push(`Chip NFC de ${td} mm: pausa la impresión a ${pauseZ.toFixed(2)} mm, mete el sticker en el hueco y sigue. Graba en el chip el mismo enlace del QR (${aidURL(p.idCode)}) con la app “NFC Tools”.`);
+  return { parts: parts.filter(Boolean), note: notes.join(' '), html: td ? `<b>Pausa para el chip</b><br>A los <b>${pauseZ.toFixed(2)} mm</b>: mete el sticker NFC y sigue imprimiendo.` : undefined };
+}
 tool({
   id: 'idescolar', name: 'Identificador para mochilas', cat: 'texto', emo: '🎒', grad: ['#fbc2eb', '#3a86ff'], tags: ['Nuevo', 'Multicolor'],
   desc: 'Identificador con forma de mochila, chapita o llavero, con el nombre y, si quieres, un QR y/o un chip NFC que abren una ficha para avisar a la familia si se pierde.',
@@ -482,12 +545,13 @@ tool({
     P.seg('forma', 'Diseño', 'mochila', [['mochila', 'Mochila'], ['chapita', 'Chapita'], ['llavero', 'Llavero']]),
     P.text('nombre', 'Nombre', 'Valentina'), P.text('curso', 'Curso o grado (opcional)', '3° B'), P.font('font', 'Tipografía', 'Fredoka'),
     P.sel('adorno', 'Ícono (si no lleva QR)', 'estrella', ORN_OPTS.filter(o => o[0] !== 'imagen')),
-    P.chk('qr', 'Agregar QR (abre la ficha)', true), P.chk('qrAtras', 'QR en la parte de atrás <em>adelante quedan el nombre, el ícono y “Escaneá atrás”</em>', false, { if: p => p.qr }), P.chk('nfc', 'Agregar chip NFC (abre la misma ficha)', false),
+    P.chk('qr', 'Agregar QR (abre la ficha)', true), P.chk('qrAtras', 'QR en la parte de atrás <em>adelante quedan el nombre, el ícono y “Escaneá atrás”</em>', false, { if: p => p.qr && p.forma !== 'mochila' }), P.note('En la mochila el QR va siempre atrás: adelante quedan el nombre y el bolsillo.', { if: p => p.qr && p.forma === 'mochila' }), P.chk('nfc', 'Agregar chip NFC (abre la misma ficha)', false),
+    P.text('bolsillo', 'Texto del bolsillo (junto al símbolo NFC)', 'Acercá el celu', { if: p => p.nfc && p.forma === 'mochila' }),
     P.sel('tag', 'Chip NFC (sticker)', '25', [['25', 'Redondo 25 mm (NTAG213/215)'], ['20', 'Redondo 20 mm']], { if: p => p.nfc }),
     P.text('idCode', 'Código Almix ID', '', { if: idOn }),
     P.note('<button type="button" class="btn acc sm owner" data-aid="escolar">🎟 Usar un código nuevo</button> El QR y el chip abren id.almix.com.ar con este código. La familia lo activa con la tarjeta (código y PIN) y carga a quién avisar; el nombre del chico nunca se muestra.', { if: idOn }),
     P.num('ancho', 'Ancho (mm)', 62, 40, 100, 1), P.num('gbase', 'Grosor (mm)', 3.2, 2.4, 6, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 2, 0.1),
-    P.hdr('Colores'), P.color('c1', 'Cuerpo', '#3a86ff'), P.color('c3', 'Bolsillo', '#ffd166', { if: p => p.forma === 'mochila' }), P.color('c2', 'Nombre y QR', '#1d1f2b'), P.color('cqr', 'Fondo del QR de atrás', '#ffffff', { if: p => p.qr && p.qrAtras }),
+    P.hdr('Colores'), P.color('c1', 'Cuerpo', '#3a86ff'), P.color('c2', 'Nombre, detalles y QR de adelante', '#1d1f2b'), P.color('cqr', 'Fondo del QR de atrás', '#ffffff', { if: p => p.qr && (p.qrAtras || p.forma === 'mochila') }), P.color('cqm', 'Cuadraditos del QR de atrás', '#1d1f2b', { if: p => p.qr && p.forma === 'mochila' }),
     ...TSP(),
   ],
   async build(p) {
@@ -496,6 +560,7 @@ tool({
     const w = Math.ceil((W + 2 * mg) * pxmm), h = Math.ceil((H + 2 * mg) * pxmm), x0 = mg * pxmm, y0 = mg * pxmm, Wp = W * pxmm, Hp = H * pxmm, cx = w / 2;
     let q = null; if (p.qr) { qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; q = qrcode(0, 'L'); q.addData(aidURL(p.idCode)); q.make(); }
     const td = p.nfc ? (F === 'llavero' ? 20 : +p.tag) : 0, atras = !!(q && p.qrAtras), qf = atras ? null : q, hint = atras ? 'Escaneá atrás' : '';
+    if (F === 'mochila') return mochilaID(p, q, td);
     let shape, hole, pocket = null, qx = 0, qy = 0, qs = 0, chip = null, textBox, ornBox = null, hintBox = null, qbS = 0, qbY = 0;
     if (F === 'mochila') {
       const bt = y0 + 0.17 * Hp, hc = y0 + 0.13 * Hp;
