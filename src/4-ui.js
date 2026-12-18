@@ -109,7 +109,7 @@ function renderParams() {
   if (keep) { const el = box.querySelector(`.fld[data-i="${keep.i}"] ${keep.tag === 'TEXTAREA' ? 'textarea' : keep.type === 'number' ? 'input[type=number]' : keep.type === 'range' ? 'input[type=range]' : keep.tag === 'SELECT' ? 'select' : 'input[type=text]'}`); if (el) { el.focus({ preventScroll: true }); try { if (keep.a != null) el.setSelectionRange(keep.a, keep.b); } catch (e) { } } }
   t.params.forEach((f, i) => {
     if (!shown.has(i)) return;
-    if (f.t === 'file' && (!f.if || f.if(st))) { const el = $('#f' + i), inp = el.querySelector('input'); inp.addEventListener('change', async () => { const fl = inp.files[0]; if (!fl) return; const v = { name: fl.name, text: await fl.text() }; S.images[t.id + '.' + f.k] = v; st[f.k] = v; renderParams(); rebuild(true); }); return; }
+    if (f.t === 'file' && (!f.if || f.if(st))) { const el = $('#f' + i), inp = el.querySelector('input'); inp.addEventListener('change', async () => { const fl = inp.files[0]; if (!fl) return; const v = f.bin ? { name: fl.name, buf: await fl.arrayBuffer() } : { name: fl.name, text: await fl.text() }; S.images[t.id + '.' + f.k] = v; st[f.k] = v; renderParams(); rebuild(true); }); return; }
     if (f.t !== 'img' || (f.if && !f.if(st))) return;
     const el = $('#f' + i), im = st[f.k], th = el.querySelector('.thumb');
     if (im) { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d'); const s = Math.max(64 / im.width, 64 / im.height); x.drawImage(im, (64 - im.width * s) / 2, (64 - im.height * s) / 2, im.width * s, im.height * s); th.replaceWith(c); }
