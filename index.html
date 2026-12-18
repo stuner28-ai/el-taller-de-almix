@@ -5090,6 +5090,107 @@ tool({
   }
 });
 
+/* ============================== TANDA 5: CORTAR Y REPARAR STL ============================== */
+/* Une vértices repetidos: devuelve posiciones únicas y triángulos como índices */
+function weldMesh(g, tol = 1e-3) {
+  const p = g.attributes.position.array, map = new Map(), verts = [], idx = new Uint32Array(p.length / 3), inv = 1 / tol;
+  for (let i = 0; i < p.length; i += 3) { const k = Math.round(p[i] * inv) + ',' + Math.round(p[i + 1] * inv) + ',' + Math.round(p[i + 2] * inv); let v = map.get(k); if (v === undefined) { v = verts.length / 3; verts.push(p[i], p[i + 1], p[i + 2]); map.set(k, v); } idx[i / 3] = v; }
+  const tris = []; for (let t = 0; t < idx.length; t += 3) tris.push([idx[t], idx[t + 1], idx[t + 2]]);
+  return { verts, tris };
+}
+function meshGeo(verts, tris) { const a = new Float32Array(tris.length * 9); tris.forEach((t, i) => { for (let k = 0; k < 3; k++) for (let c = 0; c < 3; c++) a[i * 9 + k * 3 + c] = verts[t[k] * 3 + c]; }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.computeVertexNormals(); return g; }
+/* Encadena segmentos [a,b] (claves) en lazos cerrados */
+function chainLoops(segs) {
+  const nxt = new Map(); for (const [a, b] of segs) { (nxt.get(a) || nxt.set(a, []).get(a)).push(b); }
+  const loops = []; for (const [start] of nxt) { while ((nxt.get(start) || []).length) { const loop = [start]; let cur = start; for (let guard = 0; guard < 1e6; guard++) { const l = nxt.get(cur); if (!l || !l.length) break; const n = l.pop(); if (n === start) break; loop.push(n); cur = n; } if (loop.length > 2) loops.push(loop); } }
+  return loops;
+}
+const ptIn = (pt, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < (b.x - a.x) * (pt.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
+/* Tapa plana (z = cz) a partir de lazos 2D, con agujeros por anidamiento; up = normal hacia +z */
+function capTris(loops2, cz, up) {
+  const depth = loops2.map((l, i) => loops2.reduce((n, m, j) => n + (j !== i && ptIn(l[0], m) ? 1 : 0), 0)), out = [];
+  loops2.forEach((outer, i) => {
+    if (depth[i] % 2) return;
+    const holes = loops2.filter((h, j) => depth[j] === depth[i] + 1 && ptIn(h[0], outer)), all = [outer, ...holes].flat();
+    for (const f of THREE.ShapeUtils.triangulateShape(outer, holes)) { let [a, b, c] = f.map(k => all[k]); const cr = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); if ((cr > 0) !== up) [b, c] = [c, b]; out.push([a.x, a.y, cz], [b.x, b.y, cz], [c.x, c.y, cz]); }
+  });
+  return out;
+}
+/* Corta una malla por el plano z = c. Devuelve las dos mitades cerradas. */
+function openEdges(g) { const { tris } = weldMesh(g), m = new Map(); for (const t of tris) for (let e = 0; e < 3; e++) { const a = t[e], b = t[(e + 1) % 3], k = a < b ? a + ',' + b : b + ',' + a; m.set(k, (m.get(k) || 0) + 1); } let n = 0; for (const v of m.values()) if (v !== 2) n++; return n; }
+function cutMesh(g, c) {
+  const p = g.attributes.position.array, lo = [], hi = [], segs = [], pts = new Map(), K = v => { const k = Math.round(v[0] * 1e4) + ',' + Math.round(v[1] * 1e4); pts.set(k, v); return k; };
+  const lerp3 = (a, b) => { const t = (c - a[2]) / (b[2] - a[2]); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, c]; };
+  for (let i = 0; i < p.length; i += 9) {
+    const V = [0, 1, 2].map(k => [p[i + k * 3], p[i + k * 3 + 1], p[i + k * 3 + 2]]), s = V.map(v => v[2] >= c), n = s.filter(Boolean).length;
+    if (n === 3) { hi.push(...V); continue; } if (n === 0) { lo.push(...V); continue; }
+    const lone = n === 1 ? s.indexOf(true) : s.indexOf(false), A = V[lone], B = V[(lone + 1) % 3], C = V[(lone + 2) % 3], P1 = lerp3(A, B), Q = lerp3(A, C);
+    const [one, two] = n === 1 ? [hi, lo] : [lo, hi]; one.push(A, P1, Q); two.push(P1, B, C, P1, C, Q);
+    if (n === 1) segs.push([K(P1), K(Q)]); else segs.push([K(Q), K(P1)]);
+  }
+  const loops = chainLoops(segs).map(l => l.map(k => new THREE.Vector2(pts.get(k)[0], pts.get(k)[1])));
+  lo.push(...capTris(loops, c, true)); hi.push(...capTris(loops, c, false));
+  const mk = arr => { if (!arr.length) return null; const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.BufferAttribute(new Float32Array(arr.flat()), 3)); g2.computeVertexNormals(); return g2; };
+  return { lo: mk(lo), hi: mk(hi), loops: loops.length };
+}
+tool({
+  id: 'cortarstl', name: 'Cortar STL', cat: 'negocio', emo: '✂️', grad: ['#f857a6', '#ff5858'], tags: ['Nuevo'],
+  desc: 'Subí un STL y cortalo en dos con un plano: cada parte sale cerrada y apoyada sobre la cara del corte. Sirve para piezas que no entran en la cama o para imprimir sin soportes.',
+  params: [
+    { t: 'file', k: 'stl', label: 'STL para cortar (si no subís uno, usa un ejemplo)', accept: '.stl', bin: true },
+    P.seg('eje', 'Cortar a lo', 'z', [['z', 'Alto (Z)'], ['x', 'Ancho (X)'], ['y', 'Fondo (Y)']]), P.num('pos', 'Dónde cortar (% del tamaño)', 50, 1, 99, 0.5),
+    P.chk('acostar', 'Apoyar las dos caras del corte en la cama', true),
+    P.hdr('Colores'), P.color('c1', 'Parte 1', '#f857a6'), P.color('c2', 'Parte 2', '#4facfe'),
+  ],
+  async build(p) {
+    let g = stlFromParam(p.stl); if (!g) { g = new THREE.TorusKnotGeometry(28, 9, 160, 20).toNonIndexed(); g.deleteAttribute('uv'); g.deleteAttribute('normal'); }
+    if (p.eje === 'x') g.rotateY(-Math.PI / 2); else if (p.eje === 'y') g.rotateX(Math.PI / 2);
+    g.computeBoundingBox(); const b = g.boundingBox; let c = lerp(b.min.z, b.max.z, p.pos / 100);
+    const za = g.attributes.position.array; for (let i = 2; i < za.length; i += 3) if (Math.abs(za[i] - c) < 1e-5) { c += 2e-4; break; }
+    const { lo, hi, loops } = cutMesh(g, c); if (!lo || !hi) throw new Error('El plano no corta la pieza: cambiá la posición');
+    if (p.acostar) { lo.rotateX(Math.PI); lo.translate(0, 0, c); hi.translate(0, 0, -c); }
+    for (const q of [lo, hi]) { q.computeBoundingBox(); const bb = q.boundingBox; q.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -bb.min.z); }
+    const w1 = lo.boundingBox.max.x - lo.boundingBox.min.x, w2 = hi.boundingBox.max.x - hi.boundingBox.min.x; lo.translate(-(w2 + 8) / 2, 0, 0); hi.translate((w1 + 8) / 2, 0, 0);
+    const dims = q => { q.computeBoundingBox(); const s = q.boundingBox; return [s.max.x - s.min.x, s.max.y - s.min.y, s.max.z - s.min.z].map(v => v.toFixed(0)).join(' × '); };
+    const open = openEdges(lo) + openEdges(hi);
+    return { parts: [part('Parte 1', lo, p.c1), part('Parte 2', hi, p.c2)], note: `${open ? `Ojo: quedaron ${open} bordes abiertos; seguramente el STL original tenía errores. Pasalo antes por "Reparar STL" y volvé a cortarlo. ` : ''}Corte con ${loops} contorno${loops === 1 ? '' : 's'} cerrado${loops === 1 ? '' : 's'}. Parte 1: ${dims(lo)} mm. Parte 2: ${dims(hi)} mm. Descargá cada parte con "Piezas (ZIP)" y pegalas con cianoacrilato o epoxi. Si una parte todavía no entra, subila de nuevo y cortala otra vez.` };
+  }
+});
+
+/* ---------- REPARAR STL ---------- */
+function repairMesh(g) {
+  const { verts, tris: T0 } = weldMesh(g), rep = { soldados: g.attributes.position.count - verts.length / 3, degenerados: 0, duplicados: 0, invertidos: 0, agujeros: 0, noManifold: 0 };
+  const V = i => [verts[i * 3], verts[i * 3 + 1], verts[i * 3 + 2]], area2 = t => { const a = V(t[0]), b = V(t[1]), c = V(t[2]), u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; return Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]); };
+  const seen = new Set(), tris = [];
+  for (const t of T0) { if (t[0] === t[1] || t[1] === t[2] || t[0] === t[2] || area2(t) < 1e-9) { rep.degenerados++; continue; } const k = [...t].sort((a, b) => a - b).join(','); if (seen.has(k)) { rep.duplicados++; continue; } seen.add(k); tris.push(t); }
+  const ek = (a, b) => a < b ? a + ',' + b : b + ',' + a, edges = new Map();
+  tris.forEach((t, i) => { for (let e = 0; e < 3; e++) { const k = ek(t[e], t[(e + 1) % 3]); (edges.get(k) || edges.set(k, []).get(k)).push(i); } });
+  for (const l of edges.values()) if (l.length > 2) rep.noManifold++;
+  const dirOf = (t, a, b) => { for (let e = 0; e < 3; e++) { if (t[e] === a && t[(e + 1) % 3] === b) return 1; if (t[e] === b && t[(e + 1) % 3] === a) return -1; } return 0; };
+  const done = new Uint8Array(tris.length), comps = []; let flips = 0;
+  for (let s = 0; s < tris.length; s++) {
+    if (done[s]) continue; const comp = [s], q = [s]; done[s] = 1;
+    while (q.length) { const i = q.pop(), t = tris[i]; for (let e = 0; e < 3; e++) { const a = t[e], b = t[(e + 1) % 3], nb = edges.get(ek(a, b)); if (nb.length !== 2) continue; const j = nb[0] === i ? nb[1] : nb[0]; if (done[j]) continue; if (dirOf(tris[j], a, b) === 1) { tris[j] = [tris[j][0], tris[j][2], tris[j][1]]; flips++; } done[j] = 1; comp.push(j); q.push(j); } }
+    comps.push(comp); rep.invertidos += Math.min(flips, comp.length - flips); flips = 0;
+  }
+  const bnd = []; for (const [k, l] of edges) if (l.length === 1) { const [a, b] = k.split(',').map(Number), t = tris[l[0]]; bnd.push(dirOf(t, a, b) === 1 ? [b, a] : [a, b]); }
+  for (const loop of chainLoops(bnd)) { if (loop.length < 3) continue; let cx = 0, cy = 0, cz = 0; for (const v of loop) { const q = V(v); cx += q[0]; cy += q[1]; cz += q[2]; } const ci = verts.length / 3; verts.push(cx / loop.length, cy / loop.length, cz / loop.length); for (let i = 0; i < loop.length; i++) tris.push([loop[i], loop[(i + 1) % loop.length], ci]); rep.agujeros++; }
+  let geo = meshGeo(verts, tris); if (signedVolume(geo) < 0) { for (const t of tris) [t[1], t[2]] = [t[2], t[1]]; geo = meshGeo(verts, tris); }
+  rep.piezas = comps.length; rep.tris = tris.length; return { geo, rep };
+}
+function brokenDemo() { const g = new THREE.SphereGeometry(25, 40, 24).toNonIndexed(); g.deleteAttribute('uv'); g.deleteAttribute('normal'); const a = Array.from(g.attributes.position.array), out = []; for (let i = 0; i < a.length; i += 9) { const k = i / 9; if (k % 97 === 5 || k % 131 === 7) continue; const t = a.slice(i, i + 9); if (k % 7 === 0) out.push(...t.slice(0, 3), ...t.slice(6, 9), ...t.slice(3, 6)); else out.push(...t); if (k % 53 === 0) out.push(...t); } const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.BufferAttribute(new Float32Array(out), 3)); return r; }
+tool({
+  id: 'repararstl', name: 'Reparar STL', cat: 'negocio', emo: '🩹', grad: ['#11998e', '#38ef7d'], tags: ['Nuevo'],
+  desc: 'Subí un STL con errores (caras dadas vuelta, agujeros, triángulos repetidos o vértices sueltos) y sale arreglado para que el laminador no se queje.',
+  params: [{ t: 'file', k: 'stl', label: 'STL para reparar (si no subís uno, usa una esfera rota de ejemplo)', accept: '.stl', bin: true }, P.hdr('Colores'), P.color('c1', 'Pieza', '#11998e')],
+  async build(p) {
+    const g = stlFromParam(p.stl) || brokenDemo(), { geo, rep } = repairMesh(g);
+    geo.computeBoundingBox(); const b = geo.boundingBox; geo.translate(-(b.min.x + b.max.x) / 2, -(b.min.y + b.max.y) / 2, -b.min.z);
+    const left = openEdges(geo), fx = [rep.degenerados && `${rep.degenerados} triángulos sin área borrados`, rep.duplicados && `${rep.duplicados} triángulos duplicados borrados`, rep.invertidos && `${rep.invertidos} caras dadas vuelta corregidas`, rep.agujeros && `${rep.agujeros} agujero${rep.agujeros > 1 ? 's' : ''} tapado${rep.agujeros > 1 ? 's' : ''}`].filter(Boolean);
+    return { parts: [part('Pieza', geo, p.c1)], note: `${fx.length ? 'Arreglos: ' + fx.join(', ') + '.' : 'No encontré errores para arreglar.'} Quedan ${rep.tris} triángulos en ${rep.piezas} pieza${rep.piezas > 1 ? 's' : ''} suelta${rep.piezas > 1 ? 's' : ''}.${rep.noManifold ? ` Ojo: ${rep.noManifold} bordes compartidos por más de dos caras (geometría que se cruza); eso no se arregla solo, conviene revisarlo en el programa donde se diseñó.` : ''} ${left ? ` Quedaron ${left} bordes sin cerrar.` : ' La pieza quedó cerrada (sin bordes abiertos).'} Los agujeros grandes se tapan con una cara plana. Descargalo con el botón STL.` };
+  }
+});
+
 /* ============================== INTERFAZ ============================== */
 const CATS = [['all', 'Todas'], ['fav', '★ Favoritas'], ['rec', '🕘 Recientes'], ['luz', 'Litofanías y luz'], ['texto', 'Nombres y texto'], ['imagen', 'De imagen a 3D'], ['org', 'Organización'], ['deco', 'Hogar y deco'], ['juegos', 'Juegos'], ['negocio', 'Negocio']];
 tool({ id: 'cotizador', name: 'Cotizador de impresión', cat: 'negocio', emo: '💲', grad: ['#43e97b', '#1a8f5a'], desc: 'Calcula costo y precio de venta: filamento, luz, desgaste, mano de obra y margen.', link: 'quote' });
