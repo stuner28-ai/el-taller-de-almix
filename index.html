@@ -3497,18 +3497,52 @@ tool({
   }
 });
 
+/* Mixo (el panda rojo de Almix) de frente, para la regla: silueta, partes claras y partes oscuras */
+function mixoHead(x, cx, cy, S, capa) {
+  const E = (a, b, rx, ry, rot = 0) => { x.beginPath(); x.ellipse(cx + a * S, cy + b * S, rx * S, ry * S, rot, 0, 7); x.fill(); };
+  if (capa === 'silueta') { E(-0.3, -0.33, 0.16, 0.2, -0.5); E(0.3, -0.33, 0.16, 0.2, 0.5); E(0, 0, 0.5, 0.4); E(-0.4, 0.12, 0.15, 0.13); E(0.4, 0.12, 0.15, 0.13); }
+  else if (capa === 'claro') { E(-0.3, -0.31, 0.085, 0.11, -0.5); E(0.3, -0.31, 0.085, 0.11, 0.5); E(-0.38, 0.12, 0.13, 0.1); E(0.38, 0.12, 0.13, 0.1); E(-0.17, -0.15, 0.065, 0.04); E(0.17, -0.15, 0.065, 0.04); E(0, 0.16, 0.18, 0.13); }
+  else { E(-0.17, -0.01, 0.048, 0.048); E(0.17, -0.01, 0.048, 0.048); E(0, 0.1, 0.055, 0.038);
+    x.lineWidth = Math.max(0.028 * S, 1); x.lineCap = 'round'; x.beginPath(); x.moveTo(cx, cy + 0.12 * S); x.lineTo(cx, cy + 0.17 * S); x.moveTo(cx - 0.07 * S, cy + 0.17 * S); x.quadraticCurveTo(cx - 0.035 * S, cy + 0.215 * S, cx, cy + 0.17 * S); x.quadraticCurveTo(cx + 0.035 * S, cy + 0.215 * S, cx + 0.07 * S, cy + 0.17 * S); x.stroke(); }
+}
+function reglaMixo(p) {
+  const cm = +p.largo, W = Math.max(p.ancho, 28), S = W * 1.1, z0mm = S + 4, L = z0mm + cm * 10 + 6, top = S * 0.45, Ht = W + top + 2;
+  const u = clamp(Math.sqrt(3e6 / ((L + 6) * (Ht + 6))), 5, 12), w = Math.ceil((L + 6) * u), h = Math.ceil((Ht + 6) * u), x0 = 3 * u, yT = (3 + top) * u, Wp = W * u, hcx = x0 + S * u / 2, hcy = yT + 0.1 * Wp;
+  const zx = x0 + z0mm * u, py0 = yT + 0.6 * Wp, py1 = yT + Wp - 1.6 * u, pxa = x0 + 0.6 * u, pxb = x0 + (S + 1) * u;
+  const body = drawField(w, h, x => { x.beginPath(); x.roundRect(x0 + 0.2 * S * u, yT, L * u - 0.2 * S * u, Wp, 3 * u); x.fill(); mixoHead(x, hcx, hcy, S * u, 'silueta'); x.beginPath(); x.roundRect(pxa - 0.6 * u, py0 - 0.6 * u, pxb - pxa + 1.2 * u, py1 - py0 + 1.2 * u, 3 * u); x.fill(); });
+  const fig = Math.min(0.36 * W, 12), fy = yT + 0.71 * Wp, sh = fig * u;
+  const holes = drawField(w, h, x => { const xs = k => zx + (cm * 10) * (k + 0.5) / 5 * u;
+    starPath(x, xs(0), fy + sh * 0.04, sh * 0.56, sh * 0.23); x.fill(); heartPath(x, xs(1), fy + sh * 0.02, sh * 1.05); x.fill();
+    x.beginPath(); x.arc(xs(2), fy, sh / 2, 0, 7); x.fill();
+    x.beginPath(); x.moveTo(xs(3), fy - sh * 0.5); x.lineTo(xs(3) + sh * 0.55, fy + sh * 0.45); x.lineTo(xs(3) - sh * 0.55, fy + sh * 0.45); x.closePath(); x.fill();
+    x.beginPath(); x.roundRect(xs(4) - sh * 0.45, fy - sh * 0.45, sh * 0.9, sh * 0.9, sh * 0.08); x.fill(); });
+  const tw = 0.8 * u, marks = drawField(w, h, x => {
+    const step = p.marcas === 'mm' ? 1 : 5;
+    for (let mm = 0; mm <= cm * 10; mm += step) { const len = mm % 10 === 0 ? 6 : mm % 5 === 0 ? 4.5 : 3, xx = zx + mm * u; x.fillRect(xx - tw / 2, yT, mm % 10 === 0 ? tw * 1.2 : tw, len * u); if (mm % 10 === 0 && mm) { x.font = `800 ${3.6 * u}px Poppins`; x.textAlign = 'center'; x.textBaseline = 'top'; x.fillText(String(mm / 10), xx, yT + 7 * u); } }
+    mixoHead(x, hcx, hcy, S * u, 'claro'); x.beginPath(); x.roundRect(pxa, py0, pxb - pxa, py1 - py0, 2.4 * u); x.fill(); });
+  const name = drawField(w, h, x => { const t = String(p.texto || '').trim(); if (t) drawText(x, t, p.font, fitText(t, p.font, (pxb - pxa) / u - 4, (py1 - py0) / u * 0.72) * u, (pxa + pxb) / 2, (py0 + py1) / 2); });
+  const dark = drawField(w, h, x => mixoHead(x, hcx, hcy, S * u, 'oscuro'));
+  const solid = R.sub(body, holes), light = R.sub(R.sub(R.inter(R.dilate(R.bin(marks), w, h, 0.1 * u), body), name), dark);
+  const parts = [part('Regla', R.geo(solid, w, h, u, 0, p.gbase), p.c1),
+    part('Marcas, Mixo y placa', R.geo(R.inter(light, solid), w, h, u, p.gbase - 0.01, p.rel + 0.01, { minArea: 0.8 }), p.c2),
+    part('Ojos y nariz', R.geo(R.inter(dark, body), w, h, u, p.gbase - 0.01, p.rel + 0.01, { minArea: 0.5 }), p.c3 || '#3b2418')];
+  return { parts, note: `Regla de ${cm} cm con Mixo (${Math.round(L)} × ${Math.round(Ht)} mm) y figuras caladas para dibujar: estrella, corazón, círculo, triángulo y cuadrado. Imprímela plana con 100 % de relleno para que no se doble.${p.marcas === 'mm' ? ' Las marcas cada mm son finas: usa boquilla 0.4 y capa 0.12.' : ''}` };
+}
+
 /* ---------- REGLA PERSONALIZADA ---------- */
 tool({
   id: 'regla', name: 'Reglas personalizadas', cat: 'texto', emo: '📏', grad: ['#a1ffce', '#2a9d8f'], tags: ['Nuevo', 'Multicolor'],
   desc: 'Regla escolar con el nombre y un ícono, marcas cada medio centímetro y números. Perfecta para el kit escolar o como souvenir.',
   params: [
-    P.text('texto', 'Nombre', 'Valentina'), P.font('font', 'Tipografía', 'Baloo 2'), P.sel('adorno', 'Ícono', 'estrella', ORN_OPTS), ADIMG(),
+    P.seg('diseno', 'Diseño', 'clasica', [['clasica', 'Clásica'], ['mixo', 'Con Mixo y figuras']]),
+    P.text('texto', 'Nombre', 'Valentina'), P.font('font', 'Tipografía', 'Baloo 2'), P.sel('adorno', 'Ícono', 'estrella', ORN_OPTS, { if: p => p.diseno !== 'mixo' }), ADIMG(),
     P.seg('largo', 'Largo', '15', [['10', '10 cm'], ['15', '15 cm'], ['20', '20 cm']]), P.seg('marcas', 'Marcas', 'medio', [['medio', 'Cada medio cm'], ['mm', 'Cada mm (fina)']]),
     P.num('ancho', 'Ancho (mm)', 30, 22, 45, 1), P.num('gbase', 'Grosor (mm)', 2.4, 1.6, 4, 0.2), P.num('rel', 'Relieve (mm)', 0.8, 0.4, 1.6, 0.1),
-    P.hdr('Colores'), P.color('c1', 'Regla', '#2a9d8f'), P.color('c2', 'Marcas y nombre', '#ffffff'),
+    P.hdr('Colores'), P.color('c1', 'Regla', '#2a9d8f'), P.color('c2', 'Marcas y nombre', '#ffffff'), P.color('c3', 'Ojos y nariz de Mixo', '#3b2418', { if: p => p.diseno === 'mixo' }),
   ],
   async build(p) {
     await ensureFont(p.font); await ensureFont('Poppins');
+    if (p.diseno === 'mixo') return reglaMixo(p);
     const cm = +p.largo, L = cm * 10 + 12, W = p.ancho, pxmm = clamp(Math.sqrt(3e6 / ((L + 4) * (W + 4))), 5, 12), w = Math.ceil((L + 4) * pxmm), h = Math.ceil((W + 4) * pxmm), x0 = 2 * pxmm, y0 = 2 * pxmm, z = x0 + 6 * pxmm;
     const body = drawField(w, h, x => { x.beginPath(); x.roundRect(x0, y0, L * pxmm, W * pxmm, 3 * pxmm); x.fill(); });
     const tw = 0.8 * pxmm, top = drawField(w, h, x => {
@@ -3604,6 +3638,76 @@ tool({
       part('Inicial', R.geo(lt, w, h, pxmm, 0, inl, { minArea: 1 }), p.c2),
     ].filter(Boolean);
     return { parts, note: `Tope de ${S} mm con tubo de ${D} mm. Se imprime con el escudo apoyado en la cama y el tubo hacia arriba: no lleva soportes y la inicial queda incrustada y lisa. Si queda flojo en el lápiz, baja 0.2 mm; si no entra, súbelo.` };
+  }
+});
+
+/* ---------- PORTA-NOMBRE PARA LÁPIZ (placa con nombre e íconos, tubo a lo largo del lápiz) ---------- */
+const inkBox = (f, w, h) => { let x0 = w, y0 = h, x1 = -1, y1 = -1; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (f[y * w + x] > 0.5) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return x1 < 0 ? null : [x0, y0, x1, y1]; };
+function tuboX(xa, xb, yc, zc, ro, ri) { // tubo horizontal a lo largo de X (en mm), entre xa y xb
+  const sh = new THREE.Shape(); sh.absarc(-zc, yc, ro, 0, Math.PI * 2, false); const hl = new THREE.Path(); hl.absarc(-zc, yc, ri, 0, Math.PI * 2, true); sh.holes.push(hl);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: xb - xa, bevelEnabled: false, curveSegments: 40 }); g.deleteAttribute('uv'); g.rotateY(Math.PI / 2); g.translate(xa, 0, 0); return g;
+}
+const ORN_PICK = ORN_OPTS.filter(o => o[0] !== 'imagen');
+tool({
+  id: 'portalapiz', name: 'Porta-nombre para lápiz', cat: 'texto', emo: '✏️', grad: ['#c3aed6', '#9b5de5'], tags: ['Nuevo', 'Multicolor'],
+  desc: 'Placa con el nombre y un ícono a cada lado que se calza a lo largo del lápiz. El nombre y los íconos van incrustados en otro color y quedan lisos.',
+  params: [
+    P.text('texto', 'Nombre', 'Sofía'), P.font('font', 'Tipografía', 'Fredoka'),
+    P.sel('izq', 'Ícono de la izquierda', 'corazon', ORN_PICK), P.sel('der', 'Ícono de la derecha', 'estrella', ORN_PICK),
+    P.num('alto', 'Alto de las letras (mm)', 10, 7, 16, 0.5), P.num('manga', 'Tubo extra hacia la punta (mm)', 12, 0, 40, 1), P.num('agujero', 'Diámetro del lápiz (mm)', 8.2, 6, 12, 0.1),
+    P.num('gbase', 'Grosor de la placa (mm)', 3, 2, 5, 0.2),
+    P.hdr('Colores'), P.color('c1', 'Placa y tubo', '#9b5de5'), P.color('c2', 'Nombre e íconos', '#ffffff'),
+  ],
+  async build(p) {
+    await ensureFont(p.font);
+    const u = 10, t = String(p.texto || '').trim() || ' ', A = p.alto, sp0 = TS.sp; TS.sp = 8; // letras un poco separadas: el color de la placa entre letra y letra queda de más de 0.8 mm
+    const fs = fitText(t, p.font, 999, A), tw = measureText(t, p.font, fs).w, os = A * 1.3, gap = 2;
+    const li = p.izq !== 'ninguno' && ORNAMENTS[p.izq], ld = p.der !== 'ninguno' && ORNAMENTS[p.der], pad = 2.6;
+    const cw = (li ? os + gap : 0) + tw + (ld ? gap + os : 0), D = p.agujero, ro = D / 2 + 1.6, mg = 6, sp = 2.9;
+    const Wmm = p.manga + cw + 2 * pad + 2 * mg, Hmm = Math.max(os, A * 1.2) + 2 * pad + 2 * mg, w = Math.ceil(Wmm * u), h = Math.ceil(Hmm * u), cy = h / 2;
+    const cx0 = (mg + p.manga + pad) * u; // empieza el contenido; el tubo extra queda a la izquierda
+    const draw = x => { let xx = cx0; if (li) { li[1](x, xx + os * u / 2, cy, os * u); xx += (os + gap) * u; } drawText(x, t, p.font, fs * u, xx + tw * u / 2, cy); xx += tw * u; if (ld) ld[1](x, xx + (gap + os / 2) * u, cy, os * u); };
+    // El nombre va incrustado en la cara que apoya en la cama: se dibuja en espejo para que se lea derecho
+    const mir = fn => drawField(w, h, x => { x.translate(w, 0); x.scale(-1, 1); fn(x); });
+    const cont = R.bin(mir(draw)); TS.sp = sp0; const plate0 = R.dilate(R.bin(cont), w, h, pad * u);
+    const bx = inkBox(R.bin(plate0), w, h); if (!bx) return { parts: [], note: 'Escribe un nombre.' };
+    const pr = bx[2] / u, ycm = (h - cy) / u, xTube1 = Wmm - mg; // en espejo el tubo extra queda a la derecha
+    const spine = drawField(w, h, x => { x.beginPath(); x.roundRect(bx[2] - 2 * u, cy - sp * u, (xTube1 - pr + 2) * u, 2 * sp * u, sp * u); x.fill(); });
+    const plate = R.union(plate0, spine), inl = 0.6, lt = R.inter(cont, plate0), zc = p.gbase + ro - 0.8;
+    const parts = [
+      part('Placa', merge([R.geo(R.sub(plate, lt), w, h, u, 0, inl + 0.01), R.geo(plate, w, h, u, inl, p.gbase - inl), tuboX(bx[0] / u + 3, xTube1, ycm, zc, ro, D / 2)]), p.c1),
+      part('Nombre e íconos', R.geo(lt, w, h, u, 0, inl, { minArea: 0.8 }), p.c2),
+    ];
+    return { parts, note: `Porta-nombre de ${(xTube1 - bx[0] / u).toFixed(0)} mm con tubo de ${D} mm. Se imprime con la placa apoyada en la cama y el tubo arriba: sin soportes, y el nombre queda incrustado y liso. Si queda flojo en el lápiz, baja 0.2 mm; si no entra, súbelo.` };
+  }
+});
+
+/* ---------- NOMBRE DESLIZABLE PARA LÁPIZ (letras unidas con agujero a lo largo) ---------- */
+tool({
+  id: 'nombrelapiz', name: 'Nombre deslizable para lápiz', cat: 'texto', emo: '✏️', grad: ['#ffd166', '#06d6a0'], tags: ['Nuevo'],
+  desc: 'Las letras del nombre unidas, con un agujero a lo largo para pasar el lápiz. Se imprime acostado, sin soportes.',
+  params: [
+    P.text('texto', 'Nombre', 'EMMA'), P.font('font', 'Tipografía', 'Luckiest Guy'), P.chk('mayus', 'En mayúsculas', true),
+    P.num('alto', 'Alto de las letras (mm)', 17, 12, 24, 0.5), P.num('junto', 'Letras más juntas (%)', 6, 0, 15, 1), P.num('agujero', 'Diámetro del lápiz (mm)', 8.2, 6, 12, 0.1), P.num('pared', 'Pared alrededor del lápiz (mm)', 1.4, 1, 2.4, 0.1),
+    P.hdr('Colores'), P.color('c1', 'Nombre', '#06d6a0'),
+  ],
+  async build(p) {
+    await ensureFont(p.font);
+    const u = 10, t0 = String(p.texto || '').trim(), t = (p.mayus ? t0.toUpperCase() : t0) || ' ', A = p.alto, sp0 = TS.sp; TS.sp = -(+p.junto || 0);
+    const fs = fitText(t, p.font, 999, A), tw = measureText(t, p.font, fs).w;
+    const D = p.agujero, r = D / 2, ro = r + p.pared, T = D + 2 * p.pared, mg = 5, w = Math.ceil((tw + 2 * mg) * u), h = Math.ceil((A * 1.6 + 2 * mg) * u);
+    const txt = drawField(w, h, x => drawText(x, t, p.font, fs * u, w / 2, h / 2)); TS.sp = sp0;
+    const bx = inkBox(R.bin(txt), w, h); if (!bx) return { parts: [], note: 'Escribe un nombre.' };
+    // Entre letra y letra el nombre se une con un tubo redondo (no una barra plana), así las letras se siguen leyendo
+    const yc = bx[3] - ro * u, xa = bx[0] + ro * u * 0.6, xb = bx[2] - ro * u * 0.6, letters = R.bin(txt), zc = T / 2, step = 0.3, geos = [];
+    const half = (rr, za, zb) => { const d = za <= zc && zb >= zc ? 0 : Math.min(Math.abs(za - zc), Math.abs(zb - zc)); return Math.sqrt(Math.max(0, rr * rr - d * d)); };
+    for (let za = 0; za < T - 1e-6; za += step) {
+      const zb = Math.min(za + step, T), ho = half(ro, za, zb), hi = half(r, za, zb);
+      const tube = drawField(w, h, x => { if (ho > 0.2) { x.beginPath(); x.roundRect(xa, yc - ho * u, xb - xa, 2 * ho * u, ho * u); x.fill(); } });
+      const hole = drawField(w, h, x => { if (hi > 0) x.fillRect(0, yc - hi * u, w, 2 * hi * u); });
+      geos.push(R.geo(R.sub(R.union(letters, tube), hole), w, h, u, za, zb - za + 0.01));
+    }
+    return { parts: [part('Nombre', merge(geos), p.c1)], note: `Nombre de ${((bx[2] - bx[0]) / u).toFixed(0)} × ${((bx[3] - bx[1]) / u).toFixed(0)} × ${T.toFixed(1)} mm con agujero de ${D} mm a lo largo. Se imprime acostado (letras apoyadas en la cama), sin soportes: el arco del agujero sale bien. Si queda flojo en el lápiz, baja 0.2 mm; si no entra, súbelo.` };
   }
 });
 
@@ -5790,6 +5894,8 @@ const I18N_TOOLS = {
   lapiz: ['Pencil flags', 'Name flag that slides onto a pencil so it does not get lost.', 'Bandeirinhas para lápis', 'Bandeirinha com nome que se encaixa no lápis para não perder.'],
   etiqueta: ['Name labels', 'Thin name plates with an icon to stick on notebooks, pencil cases, lunch boxes or bottles.', 'Etiquetas com nome', 'Plaquinhas finas com nome e ícone para colar em cadernos, estojos, lancheiras ou garrafas.'],
   medallaid: ['ID tag for older people', 'Tag or medal for older people or people with Alzheimer who may get lost. The QR opens a page with their details and a button to alert the family with the location.', 'Medalha de identificação para idosos', 'Medalha ou plaquinha para idosos ou pessoas com Alzheimer que podem se perder. O QR abre uma ficha com os dados e um botão para avisar a família com a localização.'],
+  portalapiz: ['Pencil name holder', 'Plate with the name and an icon on each side that slides along the pencil, with the name inlaid in another color.', 'Porta-nombre para lápiz', 'Placa com o nome e um ícone de cada lado que se encaixa ao longo do lápis.'],
+  nombrelapiz: ['Sliding pencil name', 'The letters of the name joined together, with a hole along them to slide the pencil through.', 'Nombre deslizable para lápiz', 'As letras do nome unidas, com um furo ao longo para passar o lápis.'],
   idescolar: ['Backpack ID tags', 'Backpack-shaped tag, tag or keychain with the name and, optionally, a QR and/or NFC chip that open a card to alert the family.', 'Identificador para mochilas', 'Identificador em forma de mochila, plaquinha ou chaveiro com o nome e, se quiser, QR e/ou chip NFC.'],
   kitnfc: ['NFC kit for businesses', 'Cards, keychains, round tags and a counter sign with an NFC chip, all with the same brand: tapping the phone opens your WhatsApp, Instagram or reviews.', 'Kit NFC para negócios', 'Cartões, chaveiros, fichas redondas e uma placa de balcão com chip NFC, todos com a mesma marca.'],
   kitcuidado: ['ID kit for people who may get lost', 'Tag, medal, bracelet plate and wallet card with the same details and the same QR that opens a card with a button to alert the family with the location.', 'Kit de identificação para pessoas que podem se perder', 'Plaquinha, medalha, placa para pulseira e cartão para a carteira com os mesmos dados e o mesmo QR.'],
@@ -6594,6 +6700,8 @@ const CFG_TOOL = {
   litofania: ['lito'], lampara: ['lito', { brim: 0 }], abanico: ['lito', { brim: 0, tips: ['Imprime cada hoja plana sobre la cama.'] }], fotopuzzle: ['lito', { brim: 0 }], litobox: ['lito'], lightbox: ['texto', { ironing: false, layer: 0.16 }], shadowbox: ['texto', { ironing: false, layer: 0.16 }],
   letrero: ['texto'], llavero: ['texto', { walls: 4 }], lote: ['texto', { walls: 4 }], recuerdos: ['texto', { walls: 4 }], sello: ['texto', { ironing: false, layer: 0.12, tips: ['Capa 0.12 para que el relieve del sello salga nítido.'] }],
   equipaje: ['texto', { walls: 3, infill: 40, material: 'PETG o TPU' }],
+  portalapiz: ['texto', { walls: 3, infill: 100, tips: ['La placa va apoyada en la cama y el tubo arriba: no hacen falta soportes.'] }],
+  nombrelapiz: ['texto', { walls: 3, infill: 100, tips: ['Imprímelo acostado, con las letras apoyadas en la cama: el agujero sale sin soportes.'] }],
   idescolar: ['texto', { walls: 3, infill: 100, material: 'PETG', tips: ['Si lleva chip NFC, agrega la pausa a la altura indicada.'] }],
   nfcstand: ['pieza', { walls: 3, infill: 20, support: false, tips: ['Se imprime parado: no necesita soportes.', 'Mete el sticker NFC por la ranura de arriba al terminar.'] }],
   braille: ['texto', { layer: 0.12, walls: 3, infill: 30, ironing: false, tips: ['Capa de 0.12 mm: los puntos de braille salen redondos.', 'Sin planchado, para no aplastar los puntos.', 'Pide que una persona que lea braille revise el cartel.'] }],
@@ -7594,7 +7702,9 @@ const KITS = {
       ['tope', 'tope', '✏️ Topes de lápiz con la inicial', 3, s => ({ texto: s.nombre, font: s.font, forma: s.icono === 'corazon' ? 'corazon' : 'estrella', ancho: s.icono === 'corazon' ? 20 : 22, c1: kitPal(s)[0], c2: '#ffffff' }), s => s.nivel !== 'jardin'],
       ['etiqueta', 'etiqueta', '➕ Extra · Etiquetas para cuadernos', 0, s => ({ texto: s.nombre + (s.curso ? '\n' + s.curso : ''), font: s.font, adorno: s.icono, c1: kitPal(s)[0], c2: '#ffffff' })],
       ['lapiz', 'lapiz', '➕ Extra · Banderitas para lápices', 0, s => ({ texto: s.nombre, font: s.font, adorno: 'ninguno', c1: kitPal(s)[0], c2: '#ffffff' }), s => s.nivel !== 'jardin'],
-      ['regla', 'regla', '➕ Extra · Regla de 15 cm', 0, s => ({ texto: s.nombre, font: s.font, adorno: s.icono, largo: '15', c1: kitPal(s)[0], c2: '#ffffff' })],
+      ['regla', 'regla', '➕ Extra · Regla de 15 cm con Mixo y figuras', 0, s => ({ diseno: 'mixo', texto: s.nombre, font: s.font, adorno: s.icono, largo: '15', c1: kitPal(s)[0], c2: '#ffffff', c3: '#3b2418' })],
+      ['portalapiz', 'portalapiz', '➕ Extra · Porta-nombre para lápiz', 0, s => ({ texto: s.nombre, font: s.font, izq: s.icono, der: s.icono === 'corazon' ? 'estrella' : 'corazon', c1: kitPal(s)[0], c2: '#ffffff' })],
+      ['nombrelapiz', 'nombrelapiz', '➕ Extra · Nombre deslizable para lápiz', 0, s => ({ texto: s.nombre, font: 'Luckiest Guy', mayus: true, c1: kitPal(s)[0] })],
       ['sello', 'sello', '➕ Extra · Sello con el nombre', 0, s => ({ fuente: 'texto', texto: s.nombre, font: s.font, adorno: 'ninguno', c1: kitPal(s)[0], c2: '#ffffff' })],
     ],
   },
