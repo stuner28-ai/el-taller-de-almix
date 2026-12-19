@@ -75,8 +75,8 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
 <section>
 <form id="f" autocomplete="off">
 <div class="drop" id="drop">
-<h2 style="margin:0">Leer captura de Creality Print</h2>
-<small>Subí, arrastrá o pegá (Ctrl+V) la captura del resumen de filamentos y tiempo. La IA del taller lee los gramos y el tiempo y completa los campos de abajo. Usa una de las consultas diarias del asistente.</small>
+<h2 style="margin:0">Leer captura del slicer</h2>
+<small>Subí, arrastrá o pegá (Ctrl+V) la captura del resumen de filamentos y tiempo de Snapmaker Orca (U1) o Creality Print (K1). La IA del taller lee los gramos y el tiempo y completa los campos de abajo. Usa una de las consultas diarias del asistente.</small>
 <div class="row"><label class="ghost" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer;font-weight:500">Elegir imagen<input id="img" type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0"></label><small id="imgmsg" role="status"></small></div>
 <img id="prev" alt="Captura cargada">
 <div id="fil"></div>
@@ -88,6 +88,7 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
 </div>
 <h2>Impresión (por placa)</h2>
 <div class="g">
+<label><b>Impresora</b><select id="prn"><option value="U1">Snapmaker U1 (principal)</option><option value="K1">Creality K1 + CFS</option></select></label>
 <label><b>Material</b><select id="mat"></select></label>
 <label><b>Unidades por placa</b><input id="upp" type="number" min="1" step="1" value="4"></label>
 <label><b>Gramos por placa</b><input id="gpp" type="number" min="0" step="0.1" value="50"><small>Del slicer, sin purga</small></label>
@@ -137,16 +138,28 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
 
 <div class="foot">
 <details id="dsaved"><summary>Productos guardados en este navegador</summary><div id="saved"></div></details>
-<details id="dpar"><summary>Parámetros (de la planilla de costeo, 24/11/2026)</summary>
+<details id="dpar"><summary>Parámetros (de la planilla de costeo, 24/11/2026; U1 sumada el 19/12/2026)</summary>
 <p><small>Se guardan en este navegador. Los marcados con [VERIFICAR] o [SUPUESTO] en la planilla siguen pendientes: tarifa eléctrica, consumo, comisión y cargos de ML, impuestos y packaging.</small></p>
-<h2>Máquina y mano de obra</h2>
+<h2>Snapmaker U1 (principal)</h2>
+<div class="g">
+<label><b>Precio pagado U1 ($)</b><input id="u_imp" type="number" value="1800000"><small>Supuesto: cargá lo que pagaste</small></label>
+<label><b>Mejoras, tapa, repuestos ($)</b><input id="u_mej" type="number" value="0"></label>
+<label><b>Vida útil (h)</b><input id="u_vida" type="number" value="5000"></label>
+<label><b>Consumo (kW)</b><input id="u_kw" type="number" step="0.01" value="0.25"><small>Supuesto: medir con medidor de enchufe</small></label>
+<label><b>Purga por cambio (g)</b><input id="u_purga" type="number" step="0.1" value="0"><small>Toolchanger: la torre de cebado ya viene en los gramos de Orca</small></label>
+</div>
+<h2>Creality K1 + CFS (secundaria)</h2>
 <div class="g">
 <label><b>Impresora K1 ($)</b><input id="p_imp" type="number" value="900000"></label>
 <label><b>CFS ($)</b><input id="p_cfs" type="number" value="350000"></label>
 <label><b>Mejoras ($)</b><input id="p_mej" type="number" value="0"></label>
 <label><b>Vida útil (h)</b><input id="p_vida" type="number" value="5000"></label>
-<label><b>Mantenimiento (% amort.)</b><input id="p_mant" type="number" step="0.1" value="10"></label>
 <label><b>Consumo (kW)</b><input id="p_kw" type="number" step="0.01" value="0.2"></label>
+<label><b>Purga por cambio (g)</b><input id="p_purga" type="number" step="0.1" value="3"></label>
+</div>
+<h2>Comunes</h2>
+<div class="g">
+<label><b>Mantenimiento (% amort.)</b><input id="p_mant" type="number" step="0.1" value="10"></label>
 <label><b>Tarifa ($/kWh)</b><input id="p_kwh" type="number" value="210"></label>
 <label><b>Tasa de falla (%)</b><input id="p_falla" type="number" step="0.1" value="5"></label>
 <label><b>Desperdicio material (%)</b><input id="p_desp" type="number" step="0.1" value="10"></label>
@@ -189,15 +202,15 @@ const ars=n=>'$ '+Math.round(n).toLocaleString('es-AR');
 const pct=n=>(n*100).toLocaleString('es-AR',{maximumFractionDigits:1})+' %';
 const MATS=[['PLA','m_PLA'],['PLA Silk','m_SILK'],['PETG','m_PETG']];
 $('mat').innerHTML=MATS.map(m=>`<option>${m[0]}</option>`).join('');
-const PRODUCT=['pid','pname','mat','upp','gpp','ccp','hpp','minu','otros','pack','packg','pml','pwa'];
+const PRODUCT=['pid','pname','prn','mat','upp','gpp','ccp','hpp','minu','otros','pack','packg','pml','pwa'];
 const PARAMS=[...document.querySelectorAll('#dpar input')].map(e=>e.id);
 const DEF={};PARAMS.forEach(i=>DEF[i]=$(i).value);
 
 const EX=[
- {name:'Ejemplo: Adornos pack Familia x4 (ALM-2026-002, estimado)',v:{pid:'ALM-2026-002',pname:'Adornos con nombre, pack Familia x4',mat:'PLA',upp:4,gpp:50,ccp:1,hpp:'1:45',minu:3,otros:0,pack:4,packg:1500,pml:'',pwa:''}},
- {name:'Ejemplo: Adorno con nombre suelto (ALM-2026-002, estimado)',v:{pid:'ALM-2026-002',pname:'Adorno con nombre, unidad',mat:'PLA',upp:4,gpp:50,ccp:1,hpp:'1:45',minu:3,otros:0,pack:1,packg:500,pml:'',pwa:''}},
- {name:'Ejemplo: Llavero 2 colores (planilla)',v:{pid:'EJEMPLO-01',pname:'Llavero 2 colores',mat:'PLA',upp:8,gpp:60,ccp:1,hpp:'2:30',minu:2,otros:0,pack:1,packg:300,pml:'',pwa:''}},
- {name:'Ejemplo: Maceta mediana (planilla)',v:{pid:'EJEMPLO-02',pname:'Maceta mediana',mat:'PETG',upp:1,gpp:120,ccp:0,hpp:'3:30',minu:5,otros:0,pack:1,packg:1500,pml:'',pwa:''}}
+ {name:'Ejemplo: Adornos pack Familia x4 (ALM-2026-002, estimado)',v:{pid:'ALM-2026-002',prn:'K1',pname:'Adornos con nombre, pack Familia x4',mat:'PLA',upp:4,gpp:50,ccp:1,hpp:'1:45',minu:3,otros:0,pack:4,packg:1500,pml:'',pwa:''}},
+ {name:'Ejemplo: Adorno con nombre suelto (ALM-2026-002, estimado)',v:{pid:'ALM-2026-002',prn:'K1',pname:'Adorno con nombre, unidad',mat:'PLA',upp:4,gpp:50,ccp:1,hpp:'1:45',minu:3,otros:0,pack:1,packg:500,pml:'',pwa:''}},
+ {name:'Ejemplo: Llavero 2 colores (planilla)',v:{prn:'K1',pid:'EJEMPLO-01',pname:'Llavero 2 colores',mat:'PLA',upp:8,gpp:60,ccp:1,hpp:'2:30',minu:2,otros:0,pack:1,packg:300,pml:'',pwa:''}},
+ {name:'Ejemplo: Maceta mediana (planilla)',v:{prn:'K1',pid:'EJEMPLO-02',pname:'Maceta mediana',mat:'PETG',upp:1,gpp:120,ccp:0,hpp:'3:30',minu:5,otros:0,pack:1,packg:1500,pml:'',pwa:''}}
 ];
 const LS='almix-calc-v1';
 let store={params:{},saved:[]};
@@ -219,6 +232,8 @@ function hours(s){s=String(s).trim().replace(',','.');if(s.includes(':')){const[
 function P(){
  const p={};PARAMS.forEach(k=>p[k]=num(k));
  ['p_mant','p_falla','p_desp','p_mmin','p_cml','p_imps','p_cwa'].forEach(k=>p[k]/=100);
+ const u=$('prn').value==='U1';
+ p.imp=u?p.u_imp:p.p_imp+p.p_cfs;p.mej=u?p.u_mej:p.p_mej;p.vida=u?p.u_vida:p.p_vida;p.kw=u?p.u_kw:p.p_kw;p.purga=u?p.u_purga:p.p_purga;
  return p;
 }
 function fixedML(price,p){return price>=33000?0:price>=24000?p.t_3:price>=15000?p.t_2:p.t_1}
@@ -241,10 +256,10 @@ function calc(){
  const p=P();
  const mat=$('mat').value,rollo=num(MATS.find(m=>m[0]===mat)[1]);
  const upp=Math.max(1,num('upp')),h=hours($('hpp').value)/upp,pack=Math.max(1,Math.round(num('pack')));
- const gU=(num('gpp')+num('ccp')*p.p_purga)/upp;
+ const gU=(num('gpp')+num('ccp')*p.purga)/upp;
  const material=gU*rollo/1000*(1+p.p_desp);
- const energia=p.p_kw*h*p.p_kwh;
- const amort=(p.p_imp+p.p_cfs+p.p_mej)/Math.max(1,p.p_vida)*h;
+ const energia=p.kw*h*p.p_kwh;
+ const amort=(p.imp+p.mej)/Math.max(1,p.vida)*h;
  const mant=amort*p.p_mant;
  const maquina=(material+energia+amort+mant)/(1-p.p_falla);
  const fallas=maquina-(material+energia+amort+mant);
@@ -254,7 +269,7 @@ function calc(){
  const C=unit*pack+num('packg');
  const rows=[
   ['Material ('+gU.toLocaleString('es-AR',{maximumFractionDigits:1})+' g/u con purga, +'+Math.round(p.p_desp*100)+' % desperdicio)',material*pack],
-  ['Energía',energia*pack],['Amortización K1 + CFS',amort*pack],['Mantenimiento',mant*pack],
+  ['Energía',energia*pack],['Amortización '+($('prn').value==='U1'?'U1':'K1 + CFS'),amort*pack],['Mantenimiento',mant*pack],
   ['Ajuste por fallas ('+Math.round(p.p_falla*100)+' %)',fallas*pack],['Mano de obra ('+num('minu')+' min/u)',mo*pack],
   ['Otros insumos',otros*pack],['Packaging',num('packg')]];
  $('tc').innerHTML=rows.filter(r=>r[1]>0.5).map(r=>`<tr><td>${esc(r[0])}</td><td>${ars(r[1])}</td></tr>`).join('')+
@@ -297,7 +312,7 @@ function ficha(){
  const L=last,v=k=>$(k).value,b=mlMargin(L.uML||0,L.C,L.p),a=waMargin(L.uWA||0,L.C,L.p),d=new Date();
  const hoy=d.toLocaleDateString('es-AR');
  return [`### Ficha de costeo — ${v('pid')} — ${v('pname')} (${hoy})`,
- `Material: ${v('mat')} · ${v('upp')} u por placa · ${v('gpp')} g por placa · ${v('ccp')} cambios de color · ${v('hpp')} h por placa`,
+ `Impresora: ${v('prn')} · Material: ${v('mat')} · ${v('upp')} u por placa · ${v('gpp')} g por placa · ${v('ccp')} cambios de color · ${v('hpp')} h por placa`,
  `Venta: ${L.pack} u + packaging ${ars(num('packg'))}`,'',
  ...L.rows.filter(r=>r[1]>0.5).map(r=>`- ${r[0]}: ${ars(r[1])}`),
  `- **Costo de producción: ${ars(L.C)}**${L.pack>1?` (${ars(L.C/L.pack)} por unidad)`:''}`,'',
@@ -317,7 +332,7 @@ fillPresets();calc();
 
 /* Lectura de la captura: la misma IA del asistente del taller (función «asistente» de Supabase, Gemini, con tope diario) */
 const ASI_URL='https://rzdqytiepiaekhidtocq.supabase.co/functions/v1/asistente',ASI_KEY='sb_publishable_zoQRM3614BfHSau7S8aWjw_7X1Z5apf';
-const PROMPT='Pasá al presupuesto lo que muestra esta captura de Creality Print (resumen de filamentos y estimación). En la lectura: gramos = total de filamento de toda la placa (sumá todos los filamentos con modelo y soportes; si la purga o flush aparece aparte, sumala también), minutos = tiempo total estimado, colores = cuántos filamentos distintos se usan, nombre = el del archivo si se ve. En texto, una sola oración con lo que leíste y si la purga aparece aparte o no. No inventes: si no se lee, poné 0.';
+const PROMPT='Pasá al presupuesto lo que muestra esta captura de Snapmaker Orca o Creality Print (resumen de filamentos y estimación). En la lectura: gramos = total de filamento de toda la placa (sumá todos los filamentos con modelo y soportes; si la purga, flush o torre de cebado (prime tower) aparece aparte, sumala también), minutos = tiempo total estimado, colores = cuántos filamentos distintos se usan, nombre = el del archivo si se ve. En texto, una sola oración con lo que leíste y si la purga aparece aparte o no. No inventes: si no se lee, poné 0.';
 function aJpeg(file){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const s=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);res(c.toDataURL('image/jpeg',.85))};im.onerror=rej;im.src=URL.createObjectURL(file)})}
 let leyendo=false;
 async function readImg(file){
@@ -326,17 +341,17 @@ async function readImg(file){
  $('imgmsg').textContent='Leyendo la captura…';$('fil').innerHTML='';leyendo=true;
  try{
   const img=await aJpeg(file);
-  const r=await fetch(ASI_URL+'?modo=preguntar',{method:'POST',headers:{apikey:ASI_KEY,'content-type':'application/json'},body:JSON.stringify({texto:PROMPT,imagen:img,programa:'Creality Print'})});
+  const r=await fetch(ASI_URL+'?modo=preguntar',{method:'POST',headers:{apikey:ASI_KEY,'content-type':'application/json'},body:JSON.stringify({texto:PROMPT,imagen:img,programa:$('prn').value==='U1'?'Snapmaker Orca':'Creality Print'})});
   const d=await r.json().catch(()=>({ok:false,error:'Respuesta inválida ('+r.status+')'}));
   if(!d.ok){$('imgmsg').textContent=(d.error||'No se pudo leer la imagen')+'. Cargá los datos a mano.';return}
   const L=d.lectura;
   if(!L||!(L.gramos>0)){$('imgmsg').textContent='No pude leer gramos en esa imagen. Probá con una captura más nítida del resumen.';if(d.texto)$('fil').innerHTML=`<small>${esc(d.texto)}</small>`;return}
   $('gpp').value=Math.round(L.gramos*100)/100;
   if(L.minutos>0){const H=Math.floor(L.minutos/60),M=Math.round(L.minutos%60);$('hpp').value=H+':'+String(M).padStart(2,'0')}
-  if(L.colores>1&&num('ccp')===0)$('ccp').value=L.colores-1;
+  if($('prn').value==='U1')$('ccp').value=0;else if(L.colores>1&&num('ccp')===0)$('ccp').value=L.colores-1;
   $('fil').innerHTML=`<table><tbody>${L.nombre?`<tr><td>Archivo</td><td>${esc(L.nombre)}</td></tr>`:''}<tr><td>Filamento total</td><td>${esc((Math.round(L.gramos*100)/100).toLocaleString('es-AR'))} g</td></tr><tr><td>Tiempo</td><td>${esc($('hpp').value)} h</td></tr>${L.colores?`<tr><td>Colores</td><td>${esc(L.colores)}</td></tr>`:''}</tbody></table>`+
    (d.texto?`<small>${esc(d.texto)}</small><br>`:'')+
-   `<small>Si la captura ya incluye la purga, dejá 0 en "Cambios de color"; si no, cada cambio suma ${esc(num('p_purga'))} g. El "costo" de Creality Print no se usa: el calculador aplica tus parámetros.</small>`;
+   `<small>${$('prn').value==='U1'?'Snapmaker U1: la torre de cebado ya va en los gramos del slicer, así que quedan 0 cambios de color.':'K1: si la captura ya incluye la purga, dejá 0 en "Cambios de color"; si no, cada cambio suma '+esc(num('p_purga'))+' g.'} Elegí la impresora antes de subir la captura. El "costo" que muestra el slicer no se usa: el calculador aplica tus parámetros.</small>`;
   $('imgmsg').textContent='Listo. Ahora poné cuántas unidades salen de esta impresión.';
   $('upp').classList.add('hl');$('upp').focus();
   calc();
