@@ -262,6 +262,7 @@ body.trkview header nav,body.trkview #hubHint{display:none!important}
     <button class="navbtn on" data-go="hub">Herramientas</button>
     <div class="dd owner" id="dd"><button class="navbtn" id="ddBiz">Negocio ▾</button><div class="ddm">
       <button class="navbtn" data-go="quote">💲 Cotizador</button>
+      <button class="navbtn" data-go="calculador">🧮 Calculador de precios</button>
       <button class="navbtn" data-go="orders">📋 Pedidos</button>
       <button class="navbtn" data-go="plan">🗓️ Planificador</button>
       <button class="navbtn" data-go="stats">📊 Estadísticas</button>
@@ -358,6 +359,7 @@ body.trkview header nav,body.trkview #hubHint{display:none!important}
   <section id="regalos" class="page hidden"></section>
   <section id="personalizar" class="page hidden"></section>
   <section id="estudio3d" class="page hidden"></section>
+  <section id="calculador" class="page hidden"></section>
   <section id="portada" class="page hidden"></section>
   <section id="buscar3d" class="page hidden"></section>
   <section id="stats" class="page hidden"></section>
@@ -5213,9 +5215,9 @@ $('#q').addEventListener('input', renderHub);
 $('#grid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) location.hash = '#/' + (TOOLS.find(t => t.id === c.dataset.id).link || 'tool/' + c.dataset.id); });
 
 function show(view) {
-  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools', 'stats', 'plan', 'medir', 'stickers', 'caja', 'clientes', 'seguir', 'ficha', 'kit', 'resena', 'agenda', 'hoy', 'admin', 'tagsqr', 'colecciones', 'mixos', 'nuevas', 'hogar', 'celebraciones', 'regalos', 'personalizar', 'estudio3d', 'portada', 'buscar3d', 'inicio', 'vender', 'asistente']) { const el = $('#' + v); if (el) el.classList.toggle('hidden', v !== view); }
+  for (const v of ['hub', 'tool', 'quote', 'orders', 'catalog', 'spools', 'stats', 'plan', 'medir', 'stickers', 'caja', 'clientes', 'seguir', 'ficha', 'kit', 'resena', 'agenda', 'hoy', 'admin', 'tagsqr', 'colecciones', 'mixos', 'nuevas', 'hogar', 'celebraciones', 'regalos', 'personalizar', 'estudio3d', 'calculador', 'portada', 'buscar3d', 'inicio', 'vender', 'asistente']) { const el = $('#' + v); if (el) el.classList.toggle('hidden', v !== view); }
   document.querySelectorAll('.navbtn[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === view || (view === 'tool' && b.dataset.go === 'hub')));
-  $('#ddBiz').classList.toggle('on', ['quote', 'orders', 'plan', 'stats', 'catalog', 'spools', 'caja', 'clientes', 'hoy', 'admin', 'tagsqr', 'colecciones', 'mixos', 'nuevas', 'hogar', 'celebraciones', 'regalos', 'personalizar', 'estudio3d', 'portada', 'buscar3d', 'vender', 'asistente'].includes(view)); $('#dd').classList.remove('open');
+  $('#ddBiz').classList.toggle('on', ['quote', 'orders', 'plan', 'stats', 'catalog', 'spools', 'caja', 'clientes', 'hoy', 'admin', 'tagsqr', 'colecciones', 'mixos', 'nuevas', 'hogar', 'celebraciones', 'regalos', 'personalizar', 'estudio3d', 'calculador', 'portada', 'buscar3d', 'vender', 'asistente'].includes(view)); $('#dd').classList.remove('open');
 }
 document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => location.hash = '#/' + (b.dataset.go === 'hub' ? '' : b.dataset.go)));
 $('#brand').addEventListener('click', () => location.hash = '#/');
@@ -5241,6 +5243,7 @@ function route() {
   if (h === 'vender') { show('vender'); renderVender(); window.scrollTo(0, 0); return; }
   if (h === 'portada') { show('portada'); renderPortada(); window.scrollTo(0, 0); return; }
   if (h === 'estudio3d') { show('estudio3d'); renderEstudio3D(); window.scrollTo(0, 0); return; }
+  if (h === 'calculador') { show('calculador'); renderCalculador(); window.scrollTo(0, 0); return; }
   if (h === 'personalizar') { show('personalizar'); renderPersonalizar(); window.scrollTo(0, 0); return; }
   if (h === 'regalos') { show('regalos'); renderRegalos(); window.scrollTo(0, 0); return; }
   if (h === 'celebraciones') { show('celebraciones'); renderCelebraciones(); window.scrollTo(0, 0); return; }
@@ -10412,7 +10415,7 @@ body.dark .b3cdlg .b3aj{background:rgba(42,157,143,.16);color:var(--ink)}body.da
 const FLUJO_ETAPAS = [
   { n: '1', id: 'crear', nombre: 'Buscar y crear', ir: 'buscar3d', desc: 'Ideas, modelos y diseños', items: ['buscar3d', 'biblioteca', 'asistente', 'navDesigns', 'estudio3d', 'personalizar', 'tagsqr'], vistas: ['buscar3d', 'biblioteca', 'asistente', 'estudio3d', 'personalizar', 'tagsqr'] },
   { n: '', id: 'listos', nombre: 'Productos listos', items: ['colecciones', 'nuevas', 'hogar', 'celebraciones', 'regalos', 'mixos'] },
-  { n: '2', id: 'vender', nombre: 'Vender', ir: 'vender', desc: 'Presupuesto, clientes, tienda y productos listos', items: ['vender', 'quote', 'clientes', 'catalog', 'portada', 'navGift'], vistas: ['vender', 'quote', 'clientes', 'catalog', 'portada', 'colecciones', 'nuevas', 'hogar', 'celebraciones', 'regalos', 'mixos'] },
+  { n: '2', id: 'vender', nombre: 'Vender', ir: 'vender', desc: 'Presupuesto, clientes, tienda y productos listos', items: ['vender', 'quote', 'calculador', 'clientes', 'catalog', 'portada', 'navGift'], vistas: ['vender', 'quote', 'calculador', 'clientes', 'catalog', 'portada', 'colecciones', 'nuevas', 'hogar', 'celebraciones', 'regalos', 'mixos'] },
   { n: '3', id: 'producir', nombre: 'Producir', ir: 'orders', desc: 'Pedidos, agenda e impresión', items: ['orders', 'navAgenda', 'plan', 'spools'], vistas: ['orders', 'agenda', 'plan', 'spools'] },
   { n: '4', id: 'cobrar', nombre: 'Cobrar y controlar', ir: 'caja', desc: 'Caja, números y administración', items: ['caja', 'stats', 'admin'], vistas: ['caja', 'stats', 'admin'] },
 ];
@@ -13113,6 +13116,19 @@ body.asi-pipbody .asi-panel{display:flex;flex-direction:column;min-height:calc(1
 .orca-hist img,.orca-hist i{width:28px;height:28px;border-radius:6px;object-fit:cover;flex:none;background:var(--line)}.orca-hist button span{flex:1}
 .orca-hist{margin-top:8px;font-size:13px}.orca-hist summary{cursor:pointer;color:var(--muted)}.orca-hist button{display:flex;justify-content:space-between;gap:8px;width:100%;background:none;border:0;border-top:1px solid var(--line);padding:6px 2px;cursor:pointer;color:inherit;font:inherit;text-align:left}.orca-hist small{color:var(--muted)}.orca-res .asi-bar{width:100%}
 </style>`);
+/* ---------- Calculador de precios (calculador/): costo de producción, precio mínimo (Gate 4) y sugerido para ML y WhatsApp/IG ---------- */
+const CALC_PAGE = 'calculador/index.html';
+function renderCalculador() {
+  const P = $('#calculador');
+  if (P.dataset.ready) return;
+  P.dataset.ready = '1';
+  P.innerHTML = `<div class="hero"><div><h1>🧮 Calculador de precios</h1><p>Subí la captura de Creality Print o cargá gramos y tiempo: te da el costo de producción, el precio mínimo que pasa el Gate 4 y el sugerido para Mercado Libre y WhatsApp/Instagram, con el desglose de cada peso.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${CALC_PAGE}" target="_blank" rel="noopener">↗ Abrir en otra pestaña</a><a class="btn ghost" href="#/quote">💲 Cotizador</a><a class="btn ghost" href="#/catalog">🛍️ Catálogo y tienda</a></div></div>
+    <iframe id="calcFrame" src="${CALC_PAGE}" title="Calculador de precios" allow="clipboard-write" style="width:100%;min-height:900px;border:0;display:block;border-radius:14px;background:#0b1433"></iframe>`;
+  const f = $('#calcFrame');
+  const fit = () => { try { const d = f.contentDocument; if (d && d.body) f.style.height = Math.max(700, Math.ceil(d.documentElement.getBoundingClientRect().height)) + 'px'; } catch {} };
+  f.addEventListener('load', () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch {} });
+}
 /* ============================== INICIO ============================== */
 for (const t of TOOLS) { const v = I18N_TOOLS[t.id]; if (v) { I18N_DICT[t.name] = [v[0], v[2]]; I18N_DICT[t.desc] = [v[1], v[3]]; } }
 applyBrand(); fillPrinterSelects(); renderLoadedSwatches(); applyTheme(); $('#langSel').value = Settings.lang || 'es'; route(); if (!store.get('tourDone') && !CUSTOMER) setTimeout(() => openTour(0), 900); if (Settings.lang && Settings.lang !== 'es') translateAll();

@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Calculador de precios · Almix</title>
+<link rel="icon" href="../icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--pn:#121d48;--pn2:#1a275c;--ink:#eef1fb;--mut:#aab3d6;--line:#2a3872;--blue:#3b4fd8;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Red Hat Display",system-ui,sans-serif}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0 0 6px;font-weight:800}
+h2{font-size:20px;margin:0 0 12px;font-weight:600}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+header p{margin:0;color:var(--mut);max-width:70ch}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:24px;max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+section,.out{background:var(--pn);border-radius:14px;padding:18px}
+form{display:grid;gap:16px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+label b{color:var(--ink);font-weight:500}
+input,select{font:16px "Red Hat Text",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px;width:100%}
+input:focus,select:focus,button:focus{outline:3px solid var(--yel);outline-offset:1px}
+small{color:var(--mut);font-size:13px}
+button{font:500 15px "Red Hat Text",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:0;background:var(--blue);color:#fff;cursor:pointer}
+button.ghost{background:var(--pn2);color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.out{position:sticky;top:12px;align-self:start;display:grid;gap:18px}
+@media(max-width:860px){.out{position:static}}
+.prices{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.pc{background:var(--pn2);border-radius:12px;padding:14px}
+.pc h3{margin:0;font-size:15px;color:var(--mut);font-weight:600}
+.big{font-size:clamp(34px,5vw,48px);font-weight:800;line-height:1.05;margin:6px 0 2px;color:var(--yel)}
+.badge{display:inline-block;font-weight:700;font-size:13px;padding:3px 10px;border-radius:99px;margin-top:6px}
+.ok{background:var(--teal);color:#0b1433}.no{background:var(--red);color:#fff}
+.bar{display:flex;height:34px;border-radius:8px;overflow:hidden;background:var(--bg)}
+.bar span{display:block;height:100%}
+.leg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 14px;margin-top:8px;font-size:14px}
+.leg div{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.leg i{width:12px;height:12px;border-radius:3px;flex:none}
+.leg em{font-style:normal;flex:1}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+td:last-child,th:last-child{text-align:right;white-space:nowrap}
+tr.tot td{font-weight:700;color:var(--yel);border-bottom:0}
+details{background:var(--pn);border-radius:14px;padding:14px 18px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+.warn{background:#3a2412;border-left:4px solid var(--red);padding:10px 12px;border-radius:6px;font-size:14px}
+.warn:empty{display:none}
+#saved li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+#saved ul{list-style:none;margin:0;padding:0}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:14px;display:grid;gap:10px;background:var(--bg)}
+.drop.on{border-color:var(--yel)}
+.drop img{max-width:100%;max-height:180px;border-radius:8px;justify-self:start}
+.drop img:not([src]){display:none}
+.hl{outline:3px solid var(--yel)}
+.foot{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px;display:grid;gap:16px}
+.scroll{overflow-x:auto}
+@media(prefers-reduced-motion:no-preference){.bar span{transition:width .25s}}
+</style>
+</head>
+<body>
+<header class="band">
+<h1>Calculador de precios Almix</h1>
+<p>Cargá los datos del slicer y te da el costo de producción, el precio mínimo que pasa el Gate 4 y el precio sugerido para Mercado Libre y para WhatsApp/Instagram.</p>
+</header>
+
+<main>
+<section>
+<form id="f" autocomplete="off">
+<div class="drop" id="drop">
+<h2 style="margin:0">Leer captura de Creality Print</h2>
+<small>Subí, arrastrá o pegá (Ctrl+V) la captura del resumen de filamentos y tiempo. La IA del taller lee los gramos y el tiempo y completa los campos de abajo. Usa una de las consultas diarias del asistente.</small>
+<div class="row"><label class="ghost" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;background:var(--blue);color:#fff;cursor:pointer;font-weight:500">Elegir imagen<input id="img" type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0"></label><small id="imgmsg" role="status"></small></div>
+<img id="prev" alt="Captura cargada">
+<div id="fil"></div>
+</div>
+<div class="row"><label style="flex:1">Ejemplo o producto guardado<select id="preset"></select></label></div>
+<div class="g">
+<label><b>ID</b><input id="pid" value="ALM-2026-002"></label>
+<label><b>Producto</b><input id="pname" value="Adornos con nombre, pack Familia x4"></label>
+</div>
+<h2>Impresión (por placa)</h2>
+<div class="g">
+<label><b>Material</b><select id="mat"></select></label>
+<label><b>Unidades por placa</b><input id="upp" type="number" min="1" step="1" value="4"></label>
+<label><b>Gramos por placa</b><input id="gpp" type="number" min="0" step="0.1" value="50"><small>Del slicer, sin purga</small></label>
+<label><b>Cambios de color por placa</b><input id="ccp" type="number" min="0" step="1" value="1"></label>
+<label><b>Tiempo por placa (h:mm)</b><input id="hpp" value="1:45" inputmode="decimal"><small>También acepta 1,75</small></label>
+</div>
+<h2>Por unidad</h2>
+<div class="g">
+<label><b>Minutos manuales</b><input id="minu" type="number" min="0" step="0.5" value="3"><small>Despegar, limpiar, armar</small></label>
+<label><b>Otros insumos ($)</b><input id="otros" type="number" min="0" step="10" value="0"><small>Cinta, argolla, imán, resina</small></label>
+</div>
+<h2>Venta</h2>
+<div class="g">
+<label><b>Unidades por venta</b><input id="pack" type="number" min="1" step="1" value="4"><small>1 = suelto, 4 = pack x4</small></label>
+<label><b>Packaging por venta ($)</b><input id="packg" type="number" min="0" step="50" value="1500"></label>
+<label><b>Tu precio ML ($)</b><input id="pml" type="number" min="0" step="100" placeholder="vacío = sugerido"></label>
+<label><b>Tu precio WhatsApp/IG ($)</b><input id="pwa" type="number" min="0" step="100" placeholder="vacío = sugerido"></label>
+</div>
+<div class="row">
+<button type="button" id="save">Guardar producto</button>
+<button type="button" class="ghost" id="copy">Copiar ficha de costeo</button>
+<small id="msg" role="status"></small>
+</div>
+</form>
+</section>
+
+<div class="out" aria-live="polite">
+<div class="prices">
+<div class="pc"><h3>Mercado Libre (Clásica)</h3><div class="big" id="oML">—</div><div id="sML"></div><div id="bML"></div></div>
+<div class="pc"><h3>WhatsApp / Instagram</h3><div class="big" id="oWA">—</div><div id="sWA"></div><div id="bWA"></div></div>
+</div>
+<div class="warn" id="warn"></div>
+<div>
+<h2>A dónde va cada peso del precio en ML</h2>
+<div class="bar" id="barML"></div><div class="leg" id="legML"></div>
+</div>
+<div>
+<h2>Desglose del precio de venta</h2>
+<div class="scroll"><table><thead><tr><th>Concepto</th><th style="text-align:right">Mercado Libre</th><th>WhatsApp/IG</th></tr></thead><tbody id="tp"></tbody></table></div>
+</div>
+<div>
+<h2>Costo de producción por venta</h2>
+<table><tbody id="tc"></tbody></table>
+</div>
+</div>
+</main>
+
+<div class="foot">
+<details id="dsaved"><summary>Productos guardados en este navegador</summary><div id="saved"></div></details>
+<details id="dpar"><summary>Parámetros (de la planilla de costeo, 24/11/2026)</summary>
+<p><small>Se guardan en este navegador. Los marcados con [VERIFICAR] o [SUPUESTO] en la planilla siguen pendientes: tarifa eléctrica, consumo, comisión y cargos de ML, impuestos y packaging.</small></p>
+<h2>Máquina y mano de obra</h2>
+<div class="g">
+<label><b>Impresora K1 ($)</b><input id="p_imp" type="number" value="900000"></label>
+<label><b>CFS ($)</b><input id="p_cfs" type="number" value="350000"></label>
+<label><b>Mejoras ($)</b><input id="p_mej" type="number" value="0"></label>
+<label><b>Vida útil (h)</b><input id="p_vida" type="number" value="5000"></label>
+<label><b>Mantenimiento (% amort.)</b><input id="p_mant" type="number" step="0.1" value="10"></label>
+<label><b>Consumo (kW)</b><input id="p_kw" type="number" step="0.01" value="0.2"></label>
+<label><b>Tarifa ($/kWh)</b><input id="p_kwh" type="number" value="210"></label>
+<label><b>Tasa de falla (%)</b><input id="p_falla" type="number" step="0.1" value="5"></label>
+<label><b>Desperdicio material (%)</b><input id="p_desp" type="number" step="0.1" value="10"></label>
+<label><b>Purga por cambio (g)</b><input id="p_purga" type="number" step="0.1" value="3"></label>
+<label><b>Valor de tu hora ($)</b><input id="p_hora" type="number" value="1994"></label>
+</div>
+<h2>Filamento (precio por rollo de 1 kg)</h2>
+<div class="g">
+<label><b>PLA ($)</b><input id="m_PLA" type="number" value="21990"></label>
+<label><b>PLA Silk ($)</b><input id="m_SILK" type="number" value="30266"></label>
+<label><b>PETG ($)</b><input id="m_PETG" type="number" value="27000"></label>
+</div>
+<h2>Gate 4 y canales</h2>
+<div class="g">
+<label><b>Multiplicador mínimo (× costo)</b><input id="p_mult" type="number" step="0.1" value="2.5"></label>
+<label><b>Margen mínimo (%)</b><input id="p_mmin" type="number" step="0.5" value="30"></label>
+<label><b>Comisión ML con IVA (%)</b><input id="p_cml" type="number" step="0.01" value="16.94"></label>
+<label><b>Impuestos y retenciones (%)</b><input id="p_imps" type="number" step="0.1" value="3"></label>
+<label><b>Envío a cargo, venta menor a $33.000 ($)</b><input id="p_env1" type="number" value="0"></label>
+<label><b>Envío gratis obligatorio, desde $33.000 ($)</b><input id="p_env2" type="number" value="0"><small>Cargalo: si queda en 0 el margen de packs grandes da de más</small></label>
+<label><b>Comisión cobro WA/IG (%)</b><input id="p_cwa" type="number" step="0.01" value="0"><small>0 si es transferencia</small></label>
+<label><b>Redondeo de precio ($)</b><input id="p_red" type="number" value="500"></label>
+</div>
+<h2>Cargo fijo ML por unidad vendida</h2>
+<div class="g">
+<label><b>Debajo de $15.000</b><input id="t_1" type="number" value="1330"></label>
+<label><b>$15.000 a $23.999</b><input id="t_2" type="number" value="2740"></label>
+<label><b>$24.000 a $32.999</b><input id="t_3" type="number" value="3320"></label>
+</div>
+<div class="row" style="margin-top:12px"><button type="button" class="ghost" id="reset">Volver a los valores de la planilla</button></div>
+</details>
+<small>Fórmula de costeo del documento de Administración y Finanzas (pasos 1 a 7). Gate 4: precio ≥ multiplicador × costo y margen de contribución ≥ mínimo, con comisión, cargo fijo, envío e impuestos descontados. El ejemplo de adornos usa gramos y tiempo estimados del paquete técnico, sin confirmar en el slicer.</small>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const num=id=>{const v=parseFloat(String($(id).value).replace(',','.'));return isFinite(v)?v:0};
+const ars=n=>'$ '+Math.round(n).toLocaleString('es-AR');
+const pct=n=>(n*100).toLocaleString('es-AR',{maximumFractionDigits:1})+' %';
+const MATS=[['PLA','m_PLA'],['PLA Silk','m_SILK'],['PETG','m_PETG']];
+$('mat').innerHTML=MATS.map(m=>`<option>${m[0]}</option>`).join('');
+const PRODUCT=['pid','pname','mat','upp','gpp','ccp','hpp','minu','otros','pack','packg','pml','pwa'];
+const PARAMS=[...document.querySelectorAll('#dpar input')].map(e=>e.id);
+const DEF={};PARAMS.forEach(i=>DEF[i]=$(i).value);
+
+const EX=[
+ {name:'Ejemplo: Adornos pack Familia x4 (ALM-2026-002, estimado)',v:{pid:'ALM-2026-002',pname:'Adornos con nombre, pack Familia x4',mat:'PLA',upp:4,gpp:50,ccp:1,hpp:'1:45',minu:3,otros:0,pack:4,packg:1500,pml:'',pwa:''}},
+ {name:'Ejemplo: Adorno con nombre suelto (ALM-2026-002, estimado)',v:{pid:'ALM-2026-002',pname:'Adorno con nombre, unidad',mat:'PLA',upp:4,gpp:50,ccp:1,hpp:'1:45',minu:3,otros:0,pack:1,packg:500,pml:'',pwa:''}},
+ {name:'Ejemplo: Llavero 2 colores (planilla)',v:{pid:'EJEMPLO-01',pname:'Llavero 2 colores',mat:'PLA',upp:8,gpp:60,ccp:1,hpp:'2:30',minu:2,otros:0,pack:1,packg:300,pml:'',pwa:''}},
+ {name:'Ejemplo: Maceta mediana (planilla)',v:{pid:'EJEMPLO-02',pname:'Maceta mediana',mat:'PETG',upp:1,gpp:120,ccp:0,hpp:'3:30',minu:5,otros:0,pack:1,packg:1500,pml:'',pwa:''}}
+];
+const LS='almix-calc-v1';
+let store={params:{},saved:[]};
+try{store=Object.assign(store,JSON.parse(localStorage.getItem(LS)||'{}'))}catch(e){}
+const persist=()=>{try{localStorage.setItem(LS,JSON.stringify(store))}catch(e){}};
+Object.entries(store.params||{}).forEach(([k,v])=>{if($(k))$(k).value=v});
+
+function fillPresets(){
+ $('preset').innerHTML='<option value="">Elegí uno para cargarlo…</option>'+
+  EX.map((e,i)=>`<option value="e${i}">${e.name}</option>`).join('')+
+  store.saved.map((s,i)=>`<option value="s${i}">Guardado: ${esc(s.v.pid+' · '+s.v.pname)}</option>`).join('');
+ $('saved').innerHTML=store.saved.length?'<ul>'+store.saved.map((s,i)=>`<li><span>${esc(s.v.pid+' · '+s.v.pname)} <small>${esc(s.d)}</small></span><span class="row"><button type="button" class="ghost" data-l="${i}">Cargar</button><button type="button" class="ghost" data-d="${i}">Borrar</button></span></li>`).join('')+'</ul>':'<p><small>Todavía no guardaste productos. Usá "Guardar producto" arriba.</small></p>';
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function load(v){PRODUCT.forEach(k=>{if(k in v)$(k).value=v[k]});calc()}
+
+function hours(s){s=String(s).trim().replace(',','.');if(s.includes(':')){const[a,b]=s.split(':');return(+a||0)+(+b||0)/60}return parseFloat(s)||0}
+
+function P(){
+ const p={};PARAMS.forEach(k=>p[k]=num(k));
+ ['p_mant','p_falla','p_desp','p_mmin','p_cml','p_imps','p_cwa'].forEach(k=>p[k]/=100);
+ return p;
+}
+function fixedML(price,p){return price>=33000?0:price>=24000?p.t_3:price>=15000?p.t_2:p.t_1}
+function envML(price,p){return price>=33000?p.p_env2:p.p_env1}
+function mlMargin(price,C,p){const com=price*p.p_cml,fx=fixedML(price,p),en=envML(price,p),tx=price*p.p_imps;return{com,fx,en,tx,m:price-C-com-fx-en-tx,r:price>0?(price-C-com-fx-en-tx)/price:0}}
+function waMargin(price,C,p){const com=price*p.p_cwa,tx=price*p.p_imps;return{com,tx,m:price-C-com-tx,r:price>0?(price-C-com-tx)/price:0}}
+function passes(price,C,p,fn){return price>=p.p_mult*C-1e-6&&fn(price,C,p).r>=p.p_mmin-1e-9}
+function minML(C,p){
+ // probar cada tramo de cargo fijo y quedarse con el menor precio que cae dentro de su tramo
+ const tr=[[0,15000],[15000,24000],[24000,33000],[33000,Infinity]];let best=null;
+ const k=1-p.p_cml-p.p_imps-p.p_mmin;if(k<=0)return null;
+ for(const[lo,hi]of tr){const f=fixedML(lo,p),e=envML(lo,p);let x=Math.max(p.p_mult*C,(C+f+e)/k,lo);if(x<hi&&(!best||x<best))best=x}
+ return best;
+}
+function roundUp(x,step,C,p,fn){if(x==null)return null;step=step>0?step:100;let r=Math.ceil(x/step)*step;for(let i=0;i<400&&!passes(r,C,p,fn);i++)r+=step;return r}
+function minWA(C,p){const k=1-p.p_cwa-p.p_imps-p.p_mmin;if(k<=0)return null;return Math.max(p.p_mult*C,C/k)}
+
+let last=null;
+function calc(){
+ const p=P();
+ const mat=$('mat').value,rollo=num(MATS.find(m=>m[0]===mat)[1]);
+ const upp=Math.max(1,num('upp')),h=hours($('hpp').value)/upp,pack=Math.max(1,Math.round(num('pack')));
+ const gU=(num('gpp')+num('ccp')*p.p_purga)/upp;
+ const material=gU*rollo/1000*(1+p.p_desp);
+ const energia=p.p_kw*h*p.p_kwh;
+ const amort=(p.p_imp+p.p_cfs+p.p_mej)/Math.max(1,p.p_vida)*h;
+ const mant=amort*p.p_mant;
+ const maquina=(material+energia+amort+mant)/(1-p.p_falla);
+ const fallas=maquina-(material+energia+amort+mant);
+ const mo=num('minu')*p.p_hora/60;
+ const otros=num('otros');
+ const unit=maquina+mo+otros;
+ const C=unit*pack+num('packg');
+ const rows=[
+  ['Material ('+gU.toLocaleString('es-AR',{maximumFractionDigits:1})+' g/u con purga, +'+Math.round(p.p_desp*100)+' % desperdicio)',material*pack],
+  ['Energía',energia*pack],['Amortización K1 + CFS',amort*pack],['Mantenimiento',mant*pack],
+  ['Ajuste por fallas ('+Math.round(p.p_falla*100)+' %)',fallas*pack],['Mano de obra ('+num('minu')+' min/u)',mo*pack],
+  ['Otros insumos',otros*pack],['Packaging',num('packg')]];
+ $('tc').innerHTML=rows.filter(r=>r[1]>0.5).map(r=>`<tr><td>${esc(r[0])}</td><td>${ars(r[1])}</td></tr>`).join('')+
+  `<tr class="tot"><td>Costo de producción (${pack} u)</td><td>${ars(C)}</td></tr>`+(pack>1?`<tr><td>Por unidad</td><td>${ars(C/pack)}</td></tr>`:'');
+
+ const red=p.p_red;
+ const mML=minML(C,p),sML=roundUp(mML,red,C,p,mlMargin);
+ const mWA=minWA(C,p),sWA=roundUp(mWA,red,C,p,waMargin);
+ const uML=num('pml')>0?num('pml'):sML,uWA=num('pwa')>0?num('pwa'):sWA;
+ const per=x=>pack>1&&x?` · ${ars(x/pack)} c/u`:'';
+ $('oML').textContent=uML?ars(uML):'No da';
+ $('oWA').textContent=uWA?ars(uWA):'No da';
+ $('sML').innerHTML=`<small>${num('pml')>0?'Tu precio':'Sugerido'}${per(uML)} · mínimo Gate 4: ${mML?ars(mML):'—'}</small>`;
+ $('sWA').innerHTML=`<small>${num('pwa')>0?'Tu precio':'Sugerido'}${per(uWA)} · mínimo Gate 4: ${mWA?ars(mWA):'—'}</small>`;
+ const verdict=(price,fn)=>{if(!price)return'<span class="badge no">Revisá los parámetros</span>';const r=fn(price,C,p).r,ok=passes(price,C,p,fn);return`<span class="badge ${ok?'ok':'no'}">${ok?'Gate 4 aprobado':'Ajustar precio'} · margen ${pct(r)} · ${(price/C).toLocaleString('es-AR',{maximumFractionDigits:2})}× costo</span>`};
+ $('bML').innerHTML=verdict(uML,mlMargin);$('bWA').innerHTML=verdict(uWA,waMargin);
+
+ const w=[];
+ if(uML&&uML<33000&&pack>0&&uML/pack<15000&&pack===1)w.push('Suelto en ML, el cargo fijo de '+ars(fixedML(uML,p))+' se come buena parte del precio. Conviene vender en pack en ML y suelto por WhatsApp/IG.');
+ if(uML>=33000&&p.p_env2===0)w.push('Desde $33.000 ML exige envío gratis. Cargá su costo en Parámetros, si no el margen de ML da de más.');
+ if(num('pml')>0&&!passes(num('pml'),C,p,mlMargin)&&sML)w.push('Con tu precio de ML no pasa el Gate 4. Para aprobar: subir a '+ars(sML)+', bajar gramos o tiempo, o armar un pack más grande.');
+ if(num('pwa')>0&&!passes(num('pwa'),C,p,waMargin)&&sWA)w.push('Con tu precio de WhatsApp/IG no pasa el Gate 4. Mínimo: '+ars(sWA)+'.');
+ if(h>4)w.push('Más de 4 h de impresión por unidad: fuera de lo preferido para el arranque.');
+ $('warn').innerHTML=w.map(x=>`<div>${esc(x)}</div>`).join('');
+
+ if(uML){const b=mlMargin(uML,C,p),parts=[['Costo de producción',C,'#3b4fd8'],['Comisión ML',b.com,'#e8452c'],['Cargo fijo',b.fx,'#f08a3c'],['Envío',b.en,'#c86bd6'],['Impuestos',b.tx,'#8b93b8'],['Te queda (margen)',Math.max(0,b.m),'#4fc1c6']].filter(x=>x[1]>0.5);
+  $('barML').innerHTML=parts.map(x=>`<span style="width:${x[1]/uML*100}%;background:${x[2]}" title="${x[0]}"></span>`).join('');
+  $('legML').innerHTML=parts.map(x=>`<div><i style="background:${x[2]}"></i><em>${x[0]}</em><b>${ars(x[1])}</b></div>`).join('');}
+ else{$('barML').innerHTML='';$('legML').innerHTML=''}
+
+ {const b=mlMargin(uML||0,C,p),a=waMargin(uWA||0,C,p),R=(l,x,y,c)=>`<tr${c?' class="tot"':''}><td>${l}</td><td>${x}</td><td>${y}</td></tr>`,pc=(x,P)=>P?ars(x)+' <small>('+pct(x/P)+')</small>':'—';
+ const mat=rows[0][1]+0,maq=rows.slice(1,5).reduce((s,r)=>s+r[1],0),mo2=rows[5][1],ot=rows[6][1]+rows[7][1];
+ $('tp').innerHTML=R('Material',pc(mat,uML),pc(mat,uWA))+R('Máquina (energía, amortización, mantenimiento, fallas)',pc(maq,uML),pc(maq,uWA))+R('Mano de obra',pc(mo2,uML),pc(mo2,uWA))+R('Packaging y otros insumos',pc(ot,uML),pc(ot,uWA))+
+ R('Comisión del canal',pc(b.com,uML),pc(a.com,uWA))+R('Cargo fijo ML',pc(b.fx,uML),'—')+R('Envío a cargo',pc(b.en,uML),'—')+R('Impuestos y retenciones',pc(b.tx,uML),pc(a.tx,uWA))+
+ R('Ganancia (margen)',pc(b.m,uML),pc(a.m,uWA))+R('Precio de venta',uML?ars(uML):'—',uWA?ars(uWA):'—',1);}
+ last={p,C,pack,unit,uML,uWA,mML,mWA,rows,gU,h};
+}
+
+function ficha(){
+ const L=last,v=k=>$(k).value,b=mlMargin(L.uML||0,L.C,L.p),a=waMargin(L.uWA||0,L.C,L.p),d=new Date();
+ const hoy=d.toLocaleDateString('es-AR');
+ return [`### Ficha de costeo — ${v('pid')} — ${v('pname')} (${hoy})`,
+ `Material: ${v('mat')} · ${v('upp')} u por placa · ${v('gpp')} g por placa · ${v('ccp')} cambios de color · ${v('hpp')} h por placa`,
+ `Venta: ${L.pack} u + packaging ${ars(num('packg'))}`,'',
+ ...L.rows.filter(r=>r[1]>0.5).map(r=>`- ${r[0]}: ${ars(r[1])}`),
+ `- **Costo de producción: ${ars(L.C)}**${L.pack>1?` (${ars(L.C/L.pack)} por unidad)`:''}`,'',
+ `**Mercado Libre:** precio ${ars(L.uML||0)} · comisión ${ars(b.com)} · cargo fijo ${ars(b.fx)} · envío ${ars(b.en)} · impuestos ${ars(b.tx)} · margen ${ars(b.m)} (${pct(b.r)}) · ${passes(L.uML,L.C,L.p,mlMargin)?'Gate 4 APROBADO':'Gate 4 AJUSTAR PRECIO'}`,
+ `**WhatsApp/IG:** precio ${ars(L.uWA||0)} · margen ${ars(a.m)} (${pct(a.r)}) · ${passes(L.uWA,L.C,L.p,waMargin)?'Gate 4 APROBADO':'Gate 4 AJUSTAR PRECIO'}`,'',
+ `Parámetros: valor hora ${ars(L.p.p_hora)}, falla ${pct(L.p.p_falla)}, comisión ML ${pct(L.p.p_cml)}, impuestos ${pct(L.p.p_imps)} [VERIFICAR comisión, cargos fijos y envío en tu cuenta de ML]`].join('\n');
+}
+
+$('f').addEventListener('input',e=>{if(e.target.id!=='preset')calc()});
+$('dpar').addEventListener('input',e=>{store.params[e.target.id]=e.target.value;persist();calc()});
+$('preset').addEventListener('change',e=>{const x=e.target.value;if(!x)return;load(x[0]==='e'?EX[+x.slice(1)].v:store.saved[+x.slice(1)].v);e.target.value=''});
+$('save').addEventListener('click',()=>{const v={};PRODUCT.forEach(k=>v[k]=$(k).value);const i=store.saved.findIndex(s=>s.v.pid===v.pid&&s.v.pname===v.pname);const s={v,d:new Date().toLocaleDateString('es-AR')};if(i>=0)store.saved[i]=s;else store.saved.push(s);persist();fillPresets();$('msg').textContent='Guardado en este navegador.'});
+$('saved').addEventListener('click',e=>{const l=e.target.dataset.l,d=e.target.dataset.d;if(l!=null){load(store.saved[+l].v);scrollTo({top:0})}if(d!=null){store.saved.splice(+d,1);persist();fillPresets()}});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(ficha());$('msg').textContent='Ficha copiada.'}catch(e){$('msg').textContent='No se pudo copiar en este navegador.'}});
+$('reset').addEventListener('click',()=>{PARAMS.forEach(k=>$(k).value=DEF[k]);store.params={};persist();calc()});
+fillPresets();calc();
+
+/* Lectura de la captura: la misma IA del asistente del taller (función «asistente» de Supabase, Gemini, con tope diario) */
+const ASI_URL='https://rzdqytiepiaekhidtocq.supabase.co/functions/v1/asistente',ASI_KEY='sb_publishable_zoQRM3614BfHSau7S8aWjw_7X1Z5apf';
+const PROMPT='Pasá al presupuesto lo que muestra esta captura de Creality Print (resumen de filamentos y estimación). En la lectura: gramos = total de filamento de toda la placa (sumá todos los filamentos con modelo y soportes; si la purga o flush aparece aparte, sumala también), minutos = tiempo total estimado, colores = cuántos filamentos distintos se usan, nombre = el del archivo si se ve. En texto, una sola oración con lo que leíste y si la purga aparece aparte o no. No inventes: si no se lee, poné 0.';
+function aJpeg(file){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const s=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);res(c.toDataURL('image/jpeg',.85))};im.onerror=rej;im.src=URL.createObjectURL(file)})}
+let leyendo=false;
+async function readImg(file){
+ if(!file||!/^image\//.test(file.type)||leyendo)return;
+ $('prev').src=URL.createObjectURL(file);
+ $('imgmsg').textContent='Leyendo la captura…';$('fil').innerHTML='';leyendo=true;
+ try{
+  const img=await aJpeg(file);
+  const r=await fetch(ASI_URL+'?modo=preguntar',{method:'POST',headers:{apikey:ASI_KEY,'content-type':'application/json'},body:JSON.stringify({texto:PROMPT,imagen:img,programa:'Creality Print'})});
+  const d=await r.json().catch(()=>({ok:false,error:'Respuesta inválida ('+r.status+')'}));
+  if(!d.ok){$('imgmsg').textContent=(d.error||'No se pudo leer la imagen')+'. Cargá los datos a mano.';return}
+  const L=d.lectura;
+  if(!L||!(L.gramos>0)){$('imgmsg').textContent='No pude leer gramos en esa imagen. Probá con una captura más nítida del resumen.';if(d.texto)$('fil').innerHTML=`<small>${esc(d.texto)}</small>`;return}
+  $('gpp').value=Math.round(L.gramos*100)/100;
+  if(L.minutos>0){const H=Math.floor(L.minutos/60),M=Math.round(L.minutos%60);$('hpp').value=H+':'+String(M).padStart(2,'0')}
+  if(L.colores>1&&num('ccp')===0)$('ccp').value=L.colores-1;
+  $('fil').innerHTML=`<table><tbody>${L.nombre?`<tr><td>Archivo</td><td>${esc(L.nombre)}</td></tr>`:''}<tr><td>Filamento total</td><td>${esc((Math.round(L.gramos*100)/100).toLocaleString('es-AR'))} g</td></tr><tr><td>Tiempo</td><td>${esc($('hpp').value)} h</td></tr>${L.colores?`<tr><td>Colores</td><td>${esc(L.colores)}</td></tr>`:''}</tbody></table>`+
+   (d.texto?`<small>${esc(d.texto)}</small><br>`:'')+
+   `<small>Si la captura ya incluye la purga, dejá 0 en "Cambios de color"; si no, cada cambio suma ${esc(num('p_purga'))} g. El "costo" de Creality Print no se usa: el calculador aplica tus parámetros.</small>`;
+  $('imgmsg').textContent='Listo. Ahora poné cuántas unidades salen de esta impresión.';
+  $('upp').classList.add('hl');$('upp').focus();
+  calc();
+ }catch(e){$('imgmsg').textContent='No se pudo leer la imagen (¿sin conexión?). Cargá los datos a mano.'}
+ finally{leyendo=false}
+}
+$('upp').addEventListener('input',()=>$('upp').classList.remove('hl'));
+$('img').addEventListener('change',e=>{readImg(e.target.files[0]);e.target.value=''});
+const dz=$('drop');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('on')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('on'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('on');readImg(e.dataTransfer.files[0])});
+addEventListener('paste',e=>{const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));if(it){e.preventDefault();readImg(it.getAsFile())}});
+}
+</script>
+</body>
+</html>
