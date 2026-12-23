@@ -3,7 +3,7 @@
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:84px;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--crema);color:var(--tinta);font:16px/1.55 'DM Sans',system-ui,-apple-system,sans-serif}
-img{max-width:100%;display:block}
+img{max-width:100%;display:block}img[hidden]{display:none}
 a{color:inherit}
 h1,h2,h3{font-family:'Bricolage Grotesque','DM Sans',system-ui,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
 .wrap{width:min(1180px,92%);margin:auto}
