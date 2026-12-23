@@ -1,12 +1,56 @@
 
 /* ============================== TIENDA ONLINE, PAGO, AGENDA Y ESTADÍSTICAS ONLINE ============================== */
-/* ---- Tienda online en la nube: la misma tienda descargable, publicada con un enlace fijo ---- */
-function tiendaTok() { let t = store.get('tiendaTok'); if (!t) { t = rndTok(20); store.set('tiendaTok', t); } return t; }
-const tiendaURL = () => location.origin + location.pathname + '#/tienda/' + tiendaTok();
-async function publishTienda() {
-  const list = store.get('catalog') || []; if (!list.length) throw new Error('Tu catálogo está vacío: agrega productos primero');
-  await inboxCall('almix_tienda_put', { p_secret: ensureSyncCode(), p_token: tiendaTok(), p_html: catalogHTML(list) });
+/* ---- Tienda online: el catálogo del taller se publica en la tienda pública (tienda/, tabla tienda_productos) ----
+   Va por la función "tienda-sync" con el código secreto del taller dueño. Se manda solo lo que cambió acá desde la última vez,
+   así lo que se edita en el panel de la tienda no se pisa. t3d.tiendaWeb guarda lo último enviado de cada producto. */
+PROD_FIELDS.push({ k: 'web', label: 'Mostrar en la tienda online', t: 'sel', opts: [['', 'Sí, si tiene precio'], ['si', 'Sí, aunque no tenga precio (dice «Consultar precio»)'], ['no', 'No mostrar']] });
+const tiendaURL = () => /github\.io$/.test(location.hostname) ? 'https://almix.com.ar/tienda/' : new URL('tienda/', location.href.split('#')[0]).href;
+const enTienda = p => p.web !== 'no' && !!String(p.nombre || '').trim() && (+p.precio > 0 || p.web === 'si');
+const tiendaClave = p => String(p.origen || 'taller:' + p.id).replace(/[^\w:.\-]/g, '_').slice(0, 120);
+const tiendaHash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return s.length + '.' + h.toString(36); };
+const tiendaFoto = p => { const f = String(p.img || ''), base = new URL('.', location.href.split('#')[0]).href; return f.startsWith(base) ? '/' + f.slice(base.length) : f; };
+function tiendaDatos(p) { return { nombre: String(p.nombre).trim(), categoria: String(p.cat || '').trim() || 'Otros', descripcion: String(p.desc || '').trim(), precio: +p.precio || 0, stock: stockOf(p) }; }
+function tiendaPendiente(todo) {
+  const list = store.get('catalog') || [], env = todo ? {} : store.get('tiendaWeb') || {}, items = [], firmas = {}, vivas = new Set();
+  for (const p of list.filter(enTienda)) {
+    const clave = tiendaClave(p); if (vivas.has(clave)) continue; vivas.add(clave);
+    const d = tiendaDatos(p), foto = tiendaFoto(p), ant = env[clave], it = { clave };
+    firmas[clave] = { ...d, descripcion: tiendaHash(d.descripcion), foto: tiendaHash(foto) };
+    for (const k of Object.keys(d)) if (!ant || ant[k] !== firmas[clave][k]) it[k] = d[k];
+    if (foto && (!ant || ant.foto !== firmas[clave].foto)) it.foto = foto;
+    if (!ant) it.activo = true;
+    if (Object.keys(it).length > 1) items.push(it);
+  }
+  return { items, firmas, ocultar: Object.keys(store.get('tiendaWeb') || {}).filter(c => !vivas.has(c)), visibles: vivas.size };
+}
+async function tiendaCall(items, ocultar) {
+  let r; try { r = await fetch(SYNC_DEFAULT.url + '/functions/v1/tienda-sync', { method: 'POST', headers: { apikey: SYNC_DEFAULT.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ secret: ensureSyncCode(), items, ocultar }) }); }
+  catch (e) { throw new Error('No pude conectarme con la tienda. Revisá tu internet y probá de nuevo.'); }
+  const d = await r.json().catch(() => ({}));
+  if (d.error === 'NO_DUENO') throw new Error('Este dispositivo no está vinculado a tu taller: vinculalo en «Mis dispositivos» para publicar en la tienda.');
+  if (!r.ok || !d.ok) throw new Error('La tienda no respondió bien: ' + (d.error || r.status)); return d;
+}
+let tiendaCola = Promise.resolve();
+function publishTienda() { const t = tiendaCola.then(publicarTiendaYa); tiendaCola = t.catch(() => { }); return t; }
+async function publicarTiendaYa() {
+  if (!Array.isArray(store.get('catalog'))) throw new Error('Tu catálogo está vacío: agregá productos primero');
+  const { items, firmas, ocultar, visibles } = tiendaPendiente(), errores = [];
+  const anotar = d => { const env = store.get('tiendaWeb') || {}; for (const c of d.hechos) env[c] = firmas[c]; store.set('tiendaWeb', env); errores.push(...d.errores); };
+  // de a pocos, para que las fotos no hagan un envío enorme
+  for (let i = 0; i < items.length; i += 8) {
+    const lote = items.slice(i, i + 8), d = await tiendaCall(lote, []); anotar(d);
+    if (d.faltan.length) anotar(await tiendaCall(tiendaPendiente(true).items.filter(x => d.faltan.includes(x.clave)), []));
+  }
+  for (let i = 0; i < ocultar.length; i += 200) {
+    const l = ocultar.slice(i, i + 200); await tiendaCall([], l);
+    const env = store.get('tiendaWeb') || {}; for (const c of l) delete env[c]; store.set('tiendaWeb', env);
+  }
   store.set('tiendaPub', Date.now());
+  // el enlace viejo (#/tienda/…), si ya se había compartido, sigue mostrando el catálogo al día
+  const list = store.get('catalog') || [], tok = store.get('tiendaTok');
+  if (tok && list.length && (items.length || ocultar.length)) inboxCall('almix_tienda_put', { p_secret: ensureSyncCode(), p_token: tok, p_html: catalogHTML(list) }).catch(e => console.warn('tienda vieja', e));
+  if (errores.length) { const e0 = errores[0], p = list.find(x => tiendaClave(x) === e0.clave); throw new Error(`No se pudo publicar «${p ? p.nombre : e0.clave}»: ${e0.error}${errores.length > 1 ? ` (y ${errores.length - 1} más)` : ''}`); }
+  return visibles;
 }
 async function openTiendaPublic(tok) {
   document.body.innerHTML = '<p style="font-family:system-ui;text-align:center;margin-top:40px;color:#6b7080">Cargando la tienda…</p>';
@@ -17,16 +61,20 @@ async function openTiendaPublic(tok) {
 const _renderCatalogT = renderCatalog;
 renderCatalog = function () {
   _renderCatalogT(); const pub = store.get('tiendaPub'), hero = $('#catalog .hero'); if (!hero) return;
-  hero.insertAdjacentHTML('afterend', `<div class="box" style="margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><b>☁ Tienda online</b>
-    ${pub ? `<input readonly value="${esc(tiendaURL())}" style="flex:1;min-width:200px;border:1px solid var(--line);border-radius:8px;padding:6px" onclick="this.select()"><button type="button" class="btn ghost sm" id="tCopy">📋 Copiar</button><button type="button" class="btn ghost sm" id="tQr">QR</button><a class="btn ghost sm" target="_blank" href="${esc(tiendaURL())}">👁 Ver</a><button type="button" class="btn acc sm" id="tPub">↻ Actualizar</button><small class="note" style="margin:0">Se actualiza sola cuando cambias el catálogo · ${new Date(pub).toLocaleString('es')}</small>`
-      : '<span class="note" style="margin:0;flex:1">Publica tu catálogo con un enlace fijo para Instagram o WhatsApp, sin mandar archivos.</span><button type="button" class="btn acc sm" id="tPub">☁ Publicar tienda online</button>'}</div>`);
-  $('#tPub').onclick = async () => { $('#tPub').disabled = true; try { await publishTienda(); toast('Tienda online publicada ✔'); renderCatalog(); } catch (e) { toast(e.message, true); $('#tPub').disabled = false; } };
+  const list = store.get('catalog') || [], n = list.filter(enTienda).length, sinP = list.filter(p => !enTienda(p) && p.web !== 'no').length;
+  hero.insertAdjacentHTML('afterend', `<div class="box" style="margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><b>🏪 Tienda online</b>
+    ${pub ? `<input readonly value="${esc(tiendaURL())}" style="flex:1;min-width:200px;border:1px solid var(--line);border-radius:8px;padding:6px" onclick="this.select()"><button type="button" class="btn ghost sm" id="tCopy">📋 Copiar</button><button type="button" class="btn ghost sm" id="tQr">QR</button><a class="btn ghost sm" target="_blank" href="${esc(tiendaURL())}">👁 Ver</a><button type="button" class="btn acc sm" id="tPub">↻ Actualizar</button>`
+      : '<span class="note" style="margin:0;flex:1">Publicá tu catálogo en tu tienda. Después, cada cambio que hagas acá se actualiza solo.</span><button type="button" class="btn acc sm" id="tPub">🏪 Publicar en la tienda</button>'}
+    <small class="note" style="margin:0;flex-basis:100%">${n} producto${n === 1 ? '' : 's'} para mostrar en la tienda${sinP ? ` · ${sinP} sin precio no se muestra${sinP === 1 ? '' : 'n'} (ponele precio, o elegí «aunque no tenga precio» con ✏️)` : ''}${pub ? ` · Se actualiza sola cuando cambiás el catálogo · ${new Date(pub).toLocaleString('es')}` : ''}</small></div>`);
+  $('#tPub').onclick = async () => { $('#tPub').disabled = true; try { const k = await publishTienda(); toast(`Tienda al día ✔ ${k} producto${k === 1 ? '' : 's'} a la vista`); renderCatalog(); } catch (e) { toast(e.message, true); if ($('#tPub')) $('#tPub').disabled = false; } };
   if ($('#tCopy')) $('#tCopy').onclick = () => navigator.clipboard.writeText(tiendaURL()).then(() => toast('Enlace copiado ✔'));
   if ($('#tQr')) $('#tQr').onclick = () => { const w = window.open('', '_blank'); if (w) w.document.write(`<title>QR tienda</title><div style="text-align:center;font-family:system-ui;margin-top:30px"><h2>${esc(Settings.brand)}</h2><img src="${qrData(tiendaURL(), 8)}" style="width:320px;image-rendering:pixelated"><p>${esc(tiendaURL())}</p></div>`); };
 };
 let tiendaT = 0;
 const _saveListT = saveList;
-saveList = function (k, v) { const ok = _saveListT(k, v); if (ok && k === 'catalog' && store.get('tiendaPub') && !CUSTOMER) { clearTimeout(tiendaT); tiendaT = setTimeout(() => publishTienda().catch(e => console.warn('tienda', e)), 3000); } return ok; };
+saveList = function (k, v) { const ok = _saveListT(k, v); if (ok && k === 'catalog' && store.get('tiendaPub') && !CUSTOMER) { clearTimeout(tiendaT); tiendaT = setTimeout(() => publishTienda().catch(e => toast(e.message, true)), 3000); } return ok; };
+// al abrir el taller: si quedó algo sin pasar a la tienda, se manda solo
+if (!CUSTOMER && store.get('tiendaPub')) setTimeout(() => { const t = tiendaPendiente(); if (t.items.length || t.ocultar.length) publishTienda().then(() => { toast('Tienda actualizada ✔'); if (location.hash === '#/catalog') renderCatalog(); }).catch(e => toast(e.message, true)); }, 2500);
 
 /* ---- Enlace de pago para la seña ---- */
 const payOk = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '').trim());
