@@ -1,4 +1,4 @@
--- PROPUESTA, sin aplicar. Refuerzo: las políticas RLS ya frenan a quien no es administrador; esto además quita los permisos de tabla que la tienda no usa.
+-- Aplicada el 23/12/2026. Segunda traba además de las políticas RLS: quita los permisos de tabla que la tienda no usa.
 revoke all on public.tienda_admins from anon, authenticated;
 revoke all on public.tienda_pedidos from anon, authenticated;
 grant select, delete on public.tienda_pedidos to authenticated;

@@ -60,7 +60,7 @@ Los pedidos, el catálogo y los filamentos se guardan solo en el navegador donde
   abiertas las vistas de clientes (`#/d`, `#/seguir`, `#/id`, `#/kit`, `#/resena`, `#/tienda` y `?c=`). El control está al principio de `src/1-head.html`.
 - Costos, gramos y horas nunca salen del taller. Quién puede modificar la tienda lo decide la base (`es_admin_tienda()`), no la pantalla.
 - `supabase/migrations/tienda_ficha_completa.sql` (aplicada el 23/12/2026) agregó medidas, colores, modelos y los textos de envíos,
-  pagos y horarios. `supabase/propuestas/permisos_tienda.sql` es un refuerzo de permisos sin aplicar.
+  pagos y horarios. `supabase/migrations/permisos_tienda.sql` (misma fecha) quitó los permisos de tabla que la tienda no usa.
 - `supabase/propuestas/descripciones.sql` mejora las descripciones de los productos precargados, sin tocar las que ya se editaron.
 
 ## Cómo editarla
