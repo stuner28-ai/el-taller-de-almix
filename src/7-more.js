@@ -20,7 +20,7 @@ function openSharedDesign(h) {
 let CUSTOMER = null;
 (function initCustomer() {
   const c = new URLSearchParams(location.search).get('c'); if (!c) return;
-  try { CUSTOMER = unpackJSON(c); } catch (e) { return; }
+  try { CUSTOMER = unpackJSON(c); if (!CUSTOMER || typeof CUSTOMER !== 'object') throw 0; } catch (e) { CUSTOMER = null; window.almixEnlaceMalo = true; window.almixEntrada(); return; }
   Object.assign(Settings, { brand: CUSTOMER.b || Settings.brand, wa: CUSTOMER.wa || '', ig: CUSTOMER.ig || '', printer: CUSTOMER.pr || Settings.printer, density: CUSTOMER.d || Settings.density, currency: CUSTOMER.cur || Settings.currency });
   /* En modo cliente los costos y el perfil de impresora se leen del enlace, sin pisar los datos guardados del dueño en este navegador */
   const _sget = store.get; store.get = k => k === 'quote' && CUSTOMER.q ? CUSTOMER.q : k === 'printProf' && CUSTOMER.pp ? { [Settings.printer]: CUSTOMER.pp } : _sget(k);

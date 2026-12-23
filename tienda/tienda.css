@@ -39,6 +39,7 @@ header.top .wrap{display:flex;align-items:center;gap:18px;height:68px}
 nav.menu{display:flex;gap:22px;margin-left:auto;align-items:center}
 nav.menu a{text-decoration:none;font-weight:600;font-size:15px}
 nav.menu a:hover{color:var(--terra)}
+.taller-btn{display:inline-flex;align-items:center;gap:7px;min-height:44px;color:var(--suave)}
 .carrito-btn{position:relative;background:var(--tinta);border-color:var(--tinta);color:#fff}
 .carrito-btn:hover{background:#1f0d06;border-color:#1f0d06}
 .burbuja{min-width:22px;height:22px;border-radius:11px;background:var(--terra);color:#fff;font-size:12px;display:inline-grid;place-items:center;padding:0 6px}
@@ -204,7 +205,9 @@ dialog.lateral{margin:0 0 0 auto;height:100vh;max-height:100vh;width:min(460px,1
 .barra-movil{display:none}
 
 @media (max-width:860px){
-  nav.menu a.ocultable{display:none}
+  nav.menu a.ocultable,.taller-btn span{display:none}
+  nav.menu{gap:10px}
+  .taller-btn{min-width:44px;justify-content:center}
   .portada{grid-template-columns:1fr;padding-top:18px}
   .portada figure{order:-1;aspect-ratio:16/10}
   .portada figure img{object-position:50% 12%}

@@ -2,6 +2,12 @@
 (function () {
   'use strict';
   const A = window.ALMIX, $ = id => document.getElementById(id);
+  /* Pedido de entrar al taller (botón «Mi taller» de la tienda o la entrada de index.html). Sobrevive al link del correo, que abre otra pestaña. */
+  const leer = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const vieneDelCorreo = /access_token=|error_description=/.test(location.hash) || /[?&]code=/.test(location.search);
+  if (/[?&]taller=1/.test(location.search)) { const v = leer('almix-ir'); if (!v || Date.now() - v.t > 15e3) localStorage.setItem('almix-ir', JSON.stringify({ t: Date.now(), boton: true })); }
+  else if (!vieneDelCorreo) localStorage.removeItem('almix-ir');
+  const irPendiente = () => { const v = leer('almix-ir'); return v && Date.now() - v.t < 36e5 ? v : null; };
   const sb = window.supabase.createClient(A.SB.url, A.SB.key, { auth: { persistSession: true, detectSessionInUrl: true } });
   let productos = [], ed = null, iniciado = false;
   const conFicha = () => !productos.length || 'medidas' in productos[0]; // la base ya tiene medidas, colores y modelos
@@ -15,25 +21,35 @@
   /* ---------- sesión ---------- */
   async function arrancar() {
     const { data: { session } } = await sb.auth.getSession();
-    if (!session) { ver('vLogin'); $('salir').classList.add('oculto'); return; }
+    if (!session) { localStorage.removeItem('almix-acceso'); if (irPendiente()) { $('lTitulo').textContent = 'Entrar a Mi taller'; $('lNota').textContent = 'Solo para los administradores. Te mandamos un link a tu correo: abrilo en este mismo dispositivo.'; } ver('vLogin'); $('salir').classList.add('oculto'); return; }
     $('salir').classList.remove('oculto');
     if (iniciado) return; iniciado = true;
     const { data: ok, error } = await sb.rpc('es_admin_tienda');
-    if (error || !ok) { $('noMail').textContent = session.user.email; ver('vNo'); return; }
+    if (error) { iniciado = false; ver('vLogin'); $('fLogin').querySelector('output').textContent = 'No pudimos comprobar tu permiso. Revisá la conexión y recargá la página.'; return; }
+    if (!ok) { for (const k of ['almix-acceso', 'almix-ir', 't3d.dueno']) localStorage.removeItem(k); $('noMail').textContent = session.user.email; ver('vNo'); return; }
+    localStorage.setItem('almix-acceso', JSON.stringify({ uid: session.user.id, t: Date.now() }));
     $('irTaller').classList.remove('oculto');
+    const ir = irPendiente(); localStorage.removeItem('almix-ir');
+    if (ir && await entrarTaller(ir)) return;
     ver('vPanel'); await Promise.all([cargar(), cargarConf(), cargarPedidos()]);
   }
   sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_IN') arrancar(); if (ev === 'SIGNED_OUT') { iniciado = false; ver('vLogin'); } });
   /* Mi taller con la misma cuenta: vincula este dispositivo a los datos compartidos (si ya está vinculado, solo lo abre) */
-  $('irTaller').onclick = async () => {
-    const b = $('irTaller'); b.disabled = true;
-    const { data: code, error } = await sb.rpc('taller_codigo'); b.disabled = false;
-    if (error) return toast('No se pudo: ' + error.message);
-    if (!code) return toast('El taller todavía no está en la nube. Abrí Mi taller una vez en la computadora donde cargaste los productos y probá de nuevo.');
-    let s = {}; try { s = JSON.parse(localStorage.getItem('t3d.sync')) || {}; } catch (e) { }
-    location.href = '../index.html?taller=1#/' + (s.code === code && s.multi ? '' : 'vincular/' + code);
-  };
-  $('salir').onclick = async () => { await sb.auth.signOut({ scope: 'local' }); location.reload(); };
+  async function entrarTaller(ir) {
+    const { data: code, error } = await sb.rpc('taller_codigo');
+    if (error) { toast('No se pudo: ' + error.message); return false; }
+    const s = leer('t3d.sync') || {}, conDatos = ['orders', 'catalog', 'almixIds', 'clients'].some(k => (leer('t3d.' + k) || []).length);
+    const volver = '../index.html' + (ir.q || '?taller=1') + (ir.h || '#/');
+    if (code) {
+      // Vuelve a donde estaba si ya está vinculado, o si tiene datos propios y no pidió vincularse: acá no se reemplaza nada
+      const listo = (s.code === code && s.multi) || (!ir.boton && conDatos);
+      location.href = listo ? volver : '../index.html?taller=1#/vincular/' + code; return true;
+    }
+    if (conDatos || confirm('Tus productos todavía no están en la nube: abrí Mi taller primero en el dispositivo donde los cargaste. ¿Entrar igual, con el taller vacío?')) { location.href = volver; return true; }
+    return false;
+  }
+  $('irTaller').onclick = async () => { const b = $('irTaller'); b.disabled = true; await entrarTaller({ boton: true }); b.disabled = false; };
+  $('salir').onclick = async () => { localStorage.removeItem('almix-acceso'); await sb.auth.signOut({ scope: 'local' }); location.reload(); };
   $('fLogin').onsubmit = async e => {
     e.preventDefault(); const out = e.target.querySelector('output'), b = e.target.querySelector('button'); b.disabled = true; out.textContent = 'Enviando…';
     const { error } = await sb.auth.signInWithOtp({ email: $('lMail').value.trim(), options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: false } });

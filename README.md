@@ -55,6 +55,9 @@ Los pedidos, el catálogo y los filamentos se guardan solo en el navegador donde
   si cambia cómo se calcula un precio, hay que cambiarlo en los dos.
 - El catálogo de Mi taller se publica solo en la tabla `tienda_productos` por la función `tienda-sync` (`src/8t-mejoras.js`).
   Manda solo lo que cambió, así no pisa lo editado en el panel. Al quitar un producto del taller, en la tienda se oculta, no se borra.
+- «Mi taller» (candado de la tienda) lleva a `tienda/admin.html?taller=1`: pide el correo, la base confirma que es administrador
+  (`es_admin_tienda()`) y recién ahí abre `index.html`. Sin ese pase, `index.html` manda a la tienda o al inicio de sesión; solo quedan
+  abiertas las vistas de clientes (`#/d`, `#/seguir`, `#/id`, `#/kit`, `#/resena`, `#/tienda` y `?c=`). El control está al principio de `src/1-head.html`.
 - Costos, gramos y horas nunca salen del taller. Quién puede modificar la tienda lo decide la base (`es_admin_tienda()`), no la pantalla.
 - `supabase/migrations/tienda_ficha_completa.sql` agrega medidas, colores, modelos y los textos de envíos y pagos. Hasta que se
   aplique, la tienda, el panel y el taller andan igual, sin esos campos. Después hay que publicar `supabase/functions/tienda-sync`.

@@ -3,16 +3,38 @@
 <head>
 <meta charset="utf-8">
 <script>
-/* Dueño vs visitante: el taller marca este dispositivo como del dueño.
-   Una visita nueva sin datos del taller que entra a la portada va a la tienda. ?taller=1 entra igual. */
-(function () { try {
-  var q = new URLSearchParams(location.search), h = location.hash || '';
-  if (q.get('taller') === '1') localStorage.setItem('t3d.dueno', '1');
-  var cliente = q.get('c') || /^#\/(d|seguir|id|kit|resena)(\/|$)/.test(h);
-  var nuevo = !Object.keys(localStorage).some(function (k) { return k.indexOf('t3d.') === 0; });
-  if (!location.search && nuevo && (h === '' || h === '#' || h === '#/')) { location.replace('tienda/'); return; }
-  if (!cliente) localStorage.setItem('t3d.dueno', '1');
-} catch (e) {} })();
+/* Entrada al taller: solo los administradores. El permiso lo da la base (es_admin_tienda) en tienda/admin.html, que deja el pase
+   «almix-acceso»; acá se exige el pase con la sesión abierta y se vuelve a comprobar una vez por día (sin conexión, vale el último).
+   Quedan abiertas las vistas de clientes: diseño compartido, seguimiento, ficha, kit, reseña, tienda vieja y ?c=.
+   Esto cierra la pantalla; los datos los cuida la base: el código del taller solo se lo entrega a un administrador. */
+(function () {
+  var q = new URLSearchParams(location.search), DIA = 864e5;
+  function leer(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function deCliente() {
+    var h = location.hash || '';
+    try {
+      if (q.get('c') && !window.almixEnlaceMalo) return true;
+      if (/^#\/d\//.test(h)) sessionStorage.setItem('almixDiseno', '1');
+      if (/^#\/(d|seguir|id|kit|resena|tienda)(\/|$)/.test(h)) return true;
+      return /^#\/tool\//.test(h) && sessionStorage.getItem('almixDiseno') === '1'; // el diseño compartido se abre como herramienta
+    } catch (e) { return false; }
+  }
+  function entrada(alCargar) {
+    if (deCliente()) return;
+    var s = leer('sb-rzdqytiepiaekhidtocq-auth-token'), a = leer('almix-acceso');
+    var pase = !!(s && s.refresh_token && a && a.uid && (!s.user || s.user.id === a.uid));
+    if (pase && !(alCargar === true && Date.now() - a.t > DIA && navigator.onLine)) { try { localStorage.setItem('t3d.dueno', '1'); } catch (e) { } return; }
+    document.documentElement.style.visibility = 'hidden';
+    var dueno = false, invitado = false; try { dueno = localStorage.getItem('t3d.dueno') === '1'; invitado = sessionStorage.getItem('almixDiseno') === '1'; } catch (e) { }
+    var portada = !location.search && /^#?\/?$/.test(location.hash);
+    if (!pase && (invitado || (portada && !dueno))) { location.replace('tienda/'); return; }
+    try { localStorage.setItem('almix-ir', JSON.stringify({ t: Date.now(), q: location.search, h: location.hash })); } catch (e) { }
+    location.replace('tienda/admin.html?taller=1');
+  }
+  window.almixEntrada = entrada;
+  window.addEventListener('hashchange', entrada);
+  entrada(true);
+})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>El taller de Almix · Estudio de modelos</title>
@@ -5982,7 +6004,7 @@ function openSharedDesign(h) {
 let CUSTOMER = null;
 (function initCustomer() {
   const c = new URLSearchParams(location.search).get('c'); if (!c) return;
-  try { CUSTOMER = unpackJSON(c); } catch (e) { return; }
+  try { CUSTOMER = unpackJSON(c); if (!CUSTOMER || typeof CUSTOMER !== 'object') throw 0; } catch (e) { CUSTOMER = null; window.almixEnlaceMalo = true; window.almixEntrada(); return; }
   Object.assign(Settings, { brand: CUSTOMER.b || Settings.brand, wa: CUSTOMER.wa || '', ig: CUSTOMER.ig || '', printer: CUSTOMER.pr || Settings.printer, density: CUSTOMER.d || Settings.density, currency: CUSTOMER.cur || Settings.currency });
   /* En modo cliente los costos y el perfil de impresora se leen del enlace, sin pisar los datos guardados del dueño en este navegador */
   const _sget = store.get; store.get = k => k === 'quote' && CUSTOMER.q ? CUSTOMER.q : k === 'printProf' && CUSTOMER.pp ? { [Settings.printer]: CUSTOMER.pp } : _sget(k);
