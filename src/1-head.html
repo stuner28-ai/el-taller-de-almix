@@ -40,8 +40,8 @@
 <title>El taller de Almix · Estudio de modelos</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#ff6a3d">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="gfonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Pacifico&family=Lobster&family=Fredoka:wght@700&family=Baloo+2:wght@800&family=Bebas+Neue&family=Anton&family=Permanent+Marker&family=Dancing+Script:wght@700&family=Righteous&family=Bangers&family=Luckiest+Guy&family=Poppins:wght@800&family=Montserrat:wght@800&family=Great+Vibes&family=Sniglet:wght@800&family=Roboto+Slab:wght@700&family=Allerta+Stencil&family=Stardos+Stencil:wght@700&family=Big+Shoulders+Stencil+Display:wght@800&display=swap">
@@ -69,7 +69,8 @@ header.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:
 .dd{position:relative}.ddm{display:none;position:absolute;right:0;top:115%;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.15);padding:6px;min-width:200px;z-index:40;flex-direction:column}.dd.open .ddm{display:flex}.ddm{max-height:calc(100vh - 80px);overflow-y:auto;overscroll-behavior:contain}.ddm .navbtn{text-align:left}
 header nav{align-items:center}
 .brand{white-space:nowrap;display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;cursor:pointer}
-.brand .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;color:#fff;font-size:18px;box-shadow:0 4px 12px rgba(255,106,61,.35)}
+.brand .logo{width:34px;height:34px;border-radius:10px;background:#d1ebfd;display:grid;place-items:center;overflow:hidden}
+.brand .logo img{width:92%;height:92%;display:block}
 .brand small{display:block;font-weight:600;font-size:11px;color:var(--muted);letter-spacing:.02em}
 header nav{margin-left:auto;display:flex;gap:6px}
 .navbtn{border:0;background:transparent;padding:8px 14px;border-radius:10px;font-weight:700;cursor:pointer;color:var(--muted)}
@@ -221,7 +222,7 @@ body.dark .card .go{border-color:var(--ink)}body.dark .pill.warn{background:#3a1
 /* ===== Celular ===== */
 @media (max-width:860px){
   header.top{padding:8px 10px;gap:8px}
-  .brand{font-size:15px;gap:8px}.brand small{display:none}.brand .logo{width:30px;height:30px;font-size:15px}
+  .brand{font-size:15px;gap:8px}.brand small{display:none}.brand .logo{width:30px;height:30px}
   .dd.open .ddm{position:fixed;top:100%;right:8px;left:auto;margin-top:4px;max-height:calc(100vh - 70px);min-width:220px}
   header nav{gap:2px;overflow-x:auto;scrollbar-width:none;flex:1;justify-content:flex-end}header nav::-webkit-scrollbar{display:none}
   .navbtn{padding:7px 8px;font-size:13px;white-space:nowrap}.hsel{padding:5px 4px}
@@ -279,7 +280,7 @@ body.trkview header nav,body.trkview #hubHint{display:none!important}
 </head>
 <body>
 <header class="top">
-  <div class="brand" id="brand"><span class="logo">◆</span><div><span id="brandName">El taller de Almix</span><small>Estudio de modelos para imprimir</small></div></div>
+  <div class="brand" id="brand"><span class="logo"><img src="icon.svg" width="34" height="34" alt=""></span><div><span id="brandName">El taller de Almix</span><small>Estudio de modelos para imprimir</small></div></div>
   <nav>
     <button class="navbtn on" data-go="hub">Herramientas</button>
     <div class="dd owner" id="dd"><button class="navbtn" id="ddBiz">Negocio ▾</button><div class="ddm">
