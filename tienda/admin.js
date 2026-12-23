@@ -4,6 +4,7 @@
   const A = window.ALMIX, $ = id => document.getElementById(id);
   const sb = window.supabase.createClient(A.SB.url, A.SB.key, { auth: { persistSession: true, detectSessionInUrl: true } });
   let productos = [], ed = null, iniciado = false;
+  const conFicha = () => !productos.length || 'medidas' in productos[0]; // la base ya tiene medidas, colores y modelos
 
   let tt;
   function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('ver'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('ver'), 2600); }
@@ -61,16 +62,16 @@
     const vis = productos.filter(p => p.activo).length, sp = productos.filter(p => !(+p.precio > 0)).length;
     $('resumen').innerHTML = `<span>${productos.length} productos</span><span>${vis} visibles</span><span>${productos.length - vis} ocultos</span><span>${sp} sin precio</span>`;
     const l = productos.filter(p => (!c || p.categoria === c) && (!q || (p.nombre + ' ' + p.categoria).toLowerCase().includes(q)) &&
-      (f === 'todos' || (f === 'visibles' && p.activo) || (f === 'ocultos' && !p.activo) || (f === 'sinprecio' && !(+p.precio > 0)) || (f === 'sinstock' && p.stock === 0)));
+      (f === 'todos' || (f === 'visibles' && p.activo) || (f === 'ocultos' && !p.activo) || (f === 'sinprecio' && !(+p.precio > 0)) || (f === 'sinstock' && p.stock === 0) || (f === 'incompletos' && A.faltantes(p).length)));
     if (!l.length) { $('lista').innerHTML = '<p class="nota">No hay productos con ese filtro.</p>'; return; }
     $('lista').replaceChildren(...l.map(p => {
       const d = document.createElement('div'); d.className = 'item' + (p.activo ? '' : ' apagado');
       const img = A.foto((p.fotos || [])[0]), esc = A.escalas(p);
-      const precio = +p.precio > 0 ? A.plata(p.precio) + (esc.length ? ` · ${esc.length} precio${esc.length > 1 ? 's' : ''} x cantidad` : '') : '<span class="pill warn">sin precio</span>';
+      const falta = A.faltantes(p), mod = A.variantes(p).length, precio = +p.precio > 0 ? A.plata(p.precio) + (esc.length ? ` · ${esc.length} precio${esc.length > 1 ? 's' : ''} x cantidad` : '') : '<span class="pill warn">sin precio</span>';
       const stock = p.stock == null ? 'a pedido' : p.stock === 0 ? '<span class="pill warn">sin stock</span>' : 'stock ' + p.stock;
       d.innerHTML = `${img ? `<img loading="lazy" src="${A.esc(img)}" alt="">` : '<span class="ph">🧩</span>'}
         <div><strong>${A.esc(p.nombre)} <span class="pill ${p.activo ? 'si' : 'no'}">${p.activo ? 'visible' : 'oculto'}</span>${p.destacado ? '<span class="pill si">★</span>' : ''}</strong>
-        <small>${A.esc(p.categoria)} · ${precio} · ${stock}</small></div>
+        <small>${A.esc(p.categoria)} · ${precio}${mod ? ` · ${mod} modelo${mod > 1 ? 's' : ''}` : ''} · ${stock}</small>${falta.length ? `<small class="falta">Le falta: ${falta.join(', ')}</small>` : ''}</div>
         <div class="acc"><button class="chico" data-a="vis">${p.activo ? 'Ocultar' : 'Mostrar'}</button><button class="chico primario" data-a="ed">Editar</button></div>`;
       d.querySelector('[data-a=ed]').onclick = () => abrir(p);
       d.querySelector('[data-a=vis]').onclick = async ev => {
@@ -89,18 +90,22 @@
 
   /* ---------- editor ---------- */
   function abrir(p) {
-    ed = { nuevo: !p, id: p ? p.id : crypto.randomUUID(), fotos: [...((p && p.fotos) || [])], borrar: [], subidas: [], escalas: p ? A.escalas(p) : [], guardado: false };
+    ed = { nuevo: !p, id: p ? p.id : crypto.randomUUID(), fotos: [...((p && p.fotos) || [])], borrar: [], subidas: [], escalas: p ? A.escalas(p) : [], variantes: p ? A.variantes(p) : [], guardado: false };
     $('eTitulo').textContent = p ? 'Editar producto' : 'Nuevo producto';
     $('eNombre').value = p ? p.nombre : ''; $('eCat').value = p ? p.categoria : ($('aCat').value || '');
     $('eDesc').value = p ? p.descripcion || '' : '';
+    $('eDeTaller').classList.toggle('oculto', !p || !/^taller:/.test(p.clave || ''));
+    $('eFicha').classList.toggle('oculto', !conFicha());
+    $('eMedidas').value = (p && p.medidas) || ''; $('eColores').value = ((p && p.colores) || []).join(', ');
     $('ePrecio').value = p && +p.precio > 0 ? +p.precio : ''; $('eStock').value = p && p.stock != null ? p.stock : '';
     $('eOrden').value = p ? p.orden : 0;
     $('eActivo').checked = p ? p.activo : true; $('eDest').checked = p ? p.destacado : false; $('ePerso').checked = p ? p.personalizable : false;
     $('eBorrar').classList.toggle('oculto', !p); $('eOut').textContent = ''; $('eSubiendo').textContent = '';
-    pintarFotos(); pintarEscalas();
+    pintarFotos(); pintarEscalas(); pintarVariantes();
     $('editor').showModal(); $('fProd').scrollTop = 0;
   }
   $('editor').addEventListener('close', () => {
+    if ($('editor').open) return; // aviso atrasado de la vez anterior: ya se abrió otro producto
     // fotos subidas en un producto que no se guardó: se borran para no dejar basura
     if (ed && !ed.guardado && ed.subidas.length) sb.storage.from('tienda').remove(ed.subidas);
     ed = null;
@@ -162,6 +167,18 @@
   }
   $('eAddEsc').onclick = () => { const u = ed.escalas[ed.escalas.length - 1]; ed.escalas.push({ desde: u ? u.desde * 2 || '' : 10, precio: '' }); pintarEscalas(); };
 
+  function pintarVariantes() {
+    $('eVariantes').replaceChildren(...ed.variantes.map((v, i) => {
+      const d = document.createElement('div'); d.className = 'esc-fila';
+      d.innerHTML = `<input maxlength="60" aria-label="Nombre del modelo" placeholder="Ej.: Sin frasco" value="${A.esc(v.nombre)}"><input type="number" min="0" step="1" inputmode="decimal" aria-label="Precio del modelo" placeholder="Precio" value="${v.precio || ''}"><button type="button" class="chico" aria-label="Quitar">✕</button>`;
+      const [a, b] = d.querySelectorAll('input');
+      a.oninput = () => { v.nombre = a.value.trim(); }; b.oninput = () => { v.precio = +b.value || null; };
+      d.querySelector('button').onclick = () => { ed.variantes.splice(i, 1); pintarVariantes(); };
+      return d;
+    }));
+  }
+  $('eAddVar').onclick = () => { ed.variantes.push({ nombre: '', precio: null }); pintarVariantes(); $('eVariantes').lastElementChild.querySelector('input').focus(); };
+
   $('fProd').onsubmit = async e => {
     e.preventDefault(); const out = $('eOut');
     const nombre = $('eNombre').value.trim(), categoria = $('eCat').value.trim();
@@ -175,6 +192,9 @@
     }
     if (new Set(esc.map(x => Math.floor(x.desde))).size !== esc.length) return out.textContent = 'Hay dos precios por cantidad con el mismo "desde".';
     if (esc.length && !(precio > 0)) return out.textContent = 'Para usar precio por cantidad, cargá primero el precio por unidad.';
+    const vars = ed.variantes.filter(v => v.nombre || v.precio);
+    if (vars.some(v => !v.nombre)) return out.textContent = 'A un modelo le falta el nombre.';
+    if (new Set(vars.map(v => v.nombre)).size !== vars.length) return out.textContent = 'Hay dos modelos con el mismo nombre.';
     const activo = $('eActivo').checked;
     if (activo && !(precio > 0) && !confirm('Sin precio: en la tienda va a decir "Consultar precio". ¿Guardar igual?')) return;
     const fila = {
@@ -183,6 +203,7 @@
       stock: stockV === '' ? null : Math.max(0, Math.floor(+stockV)), fotos: ed.fotos, activo,
       destacado: $('eDest').checked, personalizable: $('ePerso').checked, orden: Math.floor(+$('eOrden').value || 0)
     };
+    if (conFicha()) Object.assign(fila, { medidas: $('eMedidas').value.trim(), colores: [...new Set($('eColores').value.split(/[,;]/).map(c => c.trim()).filter(Boolean))], variantes: vars });
     $('eGuardar').disabled = true; out.textContent = 'Guardando…';
     const q = ed.nuevo ? sb.from('tienda_productos').insert({ id: ed.id, ...fila }) : sb.from('tienda_productos').update(fila).eq('id', ed.id);
     const { error } = await q;
@@ -241,10 +262,13 @@
   $('pFiltro').onchange = pintarPedidos; $('pRecargar').onclick = cargarPedidos;
 
   /* ---------- contacto y aviso ---------- */
+  let confFicha = false;
   async function cargarConf() {
     const { data } = await sb.from('tienda_config').select('*').eq('id', 1).maybeSingle();
     const c = data || {};
-    $('cWa').value = c.whatsapp || ''; $('cIg').value = c.instagram || ''; $('cAviso').value = c.aviso || ''; $('cAvisoLink').value = c.aviso_link || '';
+    $('cWa').value = c.whatsapp || ''; $('cIg').value = c.instagram || ''; $('cMail').value = c.email || ''; $('cAviso').value = c.aviso || ''; $('cAvisoLink').value = c.aviso_link || '';
+    confFicha = 'envios' in c; $('cFicha').classList.toggle('oculto', !confFicha);
+    $('cEnvios').value = c.envios || ''; $('cPagos').value = c.pagos || ''; $('cHorarios').value = c.horarios || '';
   }
   $('fConf').onsubmit = async e => {
     e.preventDefault(); const out = e.target.querySelector('output');
@@ -252,7 +276,7 @@
     if (wa.length === 10) wa = '549' + wa; // número argentino sin código de país (ej. 11 2233 4455)
     if (wa && (wa.length < 11 || wa.length > 15)) return out.textContent = 'Revisá el número: código de área + número, sin 0 ni 15. Ej.: 11 2345 6789';
     $('cWa').value = wa;
-    const { error } = await sb.from('tienda_config').update({ whatsapp: wa || null, instagram: $('cIg').value.trim().replace(/^@/, '') || null, aviso: $('cAviso').value.trim() || null, aviso_link: $('cAvisoLink').value.trim() || null, actualizado: new Date().toISOString() }).eq('id', 1);
+    const { error } = await sb.from('tienda_config').update({ whatsapp: wa || null, instagram: $('cIg').value.trim().replace(/^@/, '') || null, aviso: $('cAviso').value.trim() || null, aviso_link: $('cAvisoLink').value.trim() || null, email: $('cMail').value.trim() || null, ...(confFicha ? { envios: $('cEnvios').value.trim() || null, pagos: $('cPagos').value.trim() || null, horarios: $('cHorarios').value.trim() || null } : {}), actualizado: new Date().toISOString() }).eq('id', 1);
     out.textContent = error ? 'No se pudo guardar: ' + error.message : 'Guardado ✔ Ya se ve en la tienda.';
   };
 

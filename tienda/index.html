@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#fff9ef">
-<title>Almix · Regalos y objetos impresos en 3D</title>
-<meta name="description" content="Catálogo con precios de Almix: regalos, souvenirs, decoración y accesorios impresos en 3D en Guernica, Buenos Aires. Precios por cantidad y diseños personalizados.">
+<title>Almix · Tienda de regalos y objetos impresos en 3D</title>
+<meta name="description" content="Tienda de Almix en Guernica, Buenos Aires: juguetes, decoración y regalos impresos en 3D, con precios a la vista. Elegí del catálogo o pedí algo personalizado.">
 <link rel="canonical" href="https://almix.com.ar/tienda/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Almix">
 <meta property="og:locale" content="es_AR">
 <meta property="og:title" content="Almix · Regalos y objetos impresos en 3D">
-<meta property="og:description" content="Mirá el catálogo con precios, llevá más y pagá menos por unidad, o pedinos algo personalizado.">
+<meta property="og:description" content="Mirá el catálogo con precios a la vista o pedinos algo personalizado.">
 <meta property="og:url" content="https://almix.com.ar/tienda/">
 <meta property="og:image" content="https://almix.com.ar/tienda/img/og.jpg">
 <meta property="og:image:width" content="1200">
@@ -20,21 +20,25 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://almix.com.ar/tienda/img/og.jpg">
 <script src="../almix-modo.js"></script>
-<link rel="icon" href="../icon.svg">
+<link rel="icon" href="img/marca.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://rzdqytiepiaekhidtocq.supabase.co" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tienda.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Store","name":"Almix","url":"https://almix.com.ar/tienda/","logo":"https://almix.com.ar/icon-512.png","image":"https://almix.com.ar/tienda/img/og.jpg","description":"Regalos y objetos impresos en 3D, del catálogo o personalizados.","address":{"@type":"PostalAddress","addressLocality":"Guernica","addressRegion":"Buenos Aires","addressCountry":"AR"},"sameAs":["https://instagram.com/almix.3d"]}</script>
 </head>
 <body>
 <div class="aviso oculto" id="aviso"></div>
 <header class="top" id="top">
   <div class="wrap">
-    <a class="logo" href="#inicio">Almix<small>Taller 3D · Guernica</small></a>
+    <a class="logo" href="#inicio"><img src="img/logo.svg" width="150" height="50" alt="Almix, Mi taller 3D"></a>
     <nav class="menu" aria-label="Secciones">
       <a class="ocultable" href="#catalogo">Catálogo</a>
+      <a class="ocultable" href="#como-comprar">Cómo comprar</a>
+      <a class="ocultable" href="#envios">Envíos</a>
       <a class="ocultable" href="#personalizados">Personalizados</a>
-      <a class="ocultable" href="https://id.almix.com.ar/">Almix ID</a>
+      <a class="ocultable" href="#contacto">Contacto</a>
       <button class="carrito-btn" id="abrirCarrito" aria-label="Abrir carrito">Carrito <span class="burbuja" id="cuenta">0</span></button>
     </nav>
   </div>
@@ -44,44 +48,71 @@
   <section class="wrap portada">
     <div>
       <h1>Regalos y objetos <em>impresos en 3D</em>, hechos a tu gusto.</h1>
-      <p class="bajada">Elegí del catálogo con precios a la vista. Llevando más, cada unidad sale más barata. ¿Querés algo con su nombre o una idea propia? Te lo diseñamos.</p>
+      <p class="bajada">Elegí del catálogo con precios a la vista. ¿Querés otro color, un nombre o una idea propia? Te lo diseñamos.</p>
       <div class="acciones">
-        <a class="btn primario" href="#catalogo">Ver catálogo y precios</a>
+        <a class="btn primario" href="#catalogo">Ver catálogo</a>
         <a class="btn" href="#personalizados">Pedir algo personalizado</a>
       </div>
-      <ul class="confianza">
-        <li>Hecho en Guernica, Buenos Aires</li>
-        <li>Precio por cantidad</li>
-        <li>Te confirmamos antes de imprimir</li>
-      </ul>
     </div>
-    <figure><img src="img/mixo-portada.webp" width="900" height="900" alt="Mixo, el panda rojo de Almix, impreso en 3D"></figure>
+    <figure><img src="img/mixo-portada.webp" width="900" height="900" fetchpriority="high" alt="Mixo, el panda rojo de Almix, impreso en 3D"></figure>
+  </section>
+
+  <section class="bloque oculto" id="destacados">
+    <div class="wrap">
+      <div class="titulo-bloque"><h2 id="destTitulo">Destacados</h2></div>
+      <div class="grilla" id="destGrilla"></div>
+    </div>
+  </section>
+
+  <section class="bloque oculto" id="categorias">
+    <div class="wrap">
+      <div class="titulo-bloque"><h2>Comprá por categoría</h2></div>
+      <div class="cats-grilla" id="catsGrilla"></div>
+    </div>
   </section>
 
   <section class="bloque" id="catalogo">
     <div class="wrap">
-      <div class="titulo-bloque">
-        <div><h2>Catálogo</h2><p>Tocá un producto para ver fotos, precios por cantidad y stock.</p></div>
-      </div>
+      <div class="titulo-bloque"><h2 id="catTitulo">Catálogo</h2><p id="catCuenta" aria-live="polite"></p></div>
       <div class="herramientas">
-        <label class="buscar"><span class="sr">Buscar</span><input id="buscar" type="search" placeholder="Buscar productos…" autocomplete="off"></label>
+        <label class="buscar"><span class="sr">Buscar productos</span><input id="buscar" type="search" placeholder="Buscar productos…" autocomplete="off" enterkeyhint="search"></label>
         <label class="sr" for="orden">Ordenar</label>
-        <select id="orden"><option value="dest">Destacados</option><option value="menor">Menor precio</option><option value="mayor">Mayor precio</option><option value="az">Nombre A–Z</option></select>
+        <select id="orden"><option value="dest">Destacados primero</option><option value="menor">Menor precio</option><option value="mayor">Mayor precio</option><option value="nuevo">Más nuevos</option><option value="az">Nombre A–Z</option></select>
+        <button type="button" id="abrirFiltros" aria-expanded="false" aria-controls="filtros">Filtros</button>
       </div>
+      <form class="filtros oculto" id="filtros">
+        <div><label for="fDesde">Precio desde ($)</label><input id="fDesde" type="number" min="0" inputmode="numeric" placeholder="0"></div>
+        <div><label for="fHasta">Hasta ($)</label><input id="fHasta" type="number" min="0" inputmode="numeric" placeholder="Sin tope"></div>
+        <label class="check oculto" id="boxStock"><input type="checkbox" id="fStockOk"> Listo para entregar</label>
+        <label class="check oculto" id="boxPerso"><input type="checkbox" id="fPersoOk"> Personalizable</label>
+        <button type="button" class="chico" id="limpiar">Borrar filtros</button>
+      </form>
       <div class="chips" id="chips" role="group" aria-label="Categorías"></div>
-      <div class="grilla cargando" id="grilla" aria-live="polite">
+      <div class="grilla cargando" id="grilla">
         <div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div>
       </div>
+      <div class="mas"><button type="button" id="verMas" class="oculto">Ver más productos</button></div>
+      <noscript><p class="vacio">Para ver el catálogo necesitás activar JavaScript en tu navegador.</p></noscript>
     </div>
   </section>
 
-  <section class="bloque">
+  <section class="bloque" id="como-comprar">
     <div class="wrap">
-      <div class="titulo-bloque"><div><h2>Cómo comprar</h2></div></div>
-      <div class="pasos">
-        <div><strong>Armá tu pedido</strong><p>Elegí productos y cantidades. El precio por unidad baja solo cuando llevás más.</p></div>
-        <div><strong>Envialo</strong><p>Nos dejás tu nombre y WhatsApp. El pedido nos llega al taller con el detalle y el total.</p></div>
-        <div><strong>Confirmamos y fabricamos</strong><p>Te escribimos para confirmar colores, pago y entrega o retiro en Guernica.</p></div>
+      <div class="titulo-bloque"><h2>Cómo comprar</h2></div>
+      <ol class="pasos">
+        <li><strong>Elegí</strong><p>Entrá al producto, mirá las fotos y elegí modelo, color y cantidad.</p></li>
+        <li><strong>Mandanos el pedido</strong><p>Agregalo al carrito y dejanos tu nombre y tu WhatsApp. Todavía no pagás nada.</p></li>
+        <li><strong>Lo confirmamos juntos</strong><p>Te escribimos para cerrar colores, plazo, pago y entrega. Recién ahí lo fabricamos.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="bloque" id="envios">
+    <div class="wrap">
+      <div class="titulo-bloque"><h2>Envíos y pagos</h2></div>
+      <div class="datos">
+        <div><h3>Entrega</h3><p data-conf="envios">Podés retirar en Guernica, Buenos Aires, o coordinamos el envío. Te pasamos el costo antes de confirmar el pedido.</p></div>
+        <div><h3>Pago</h3><p data-conf="pagos">Acordamos la forma de pago por WhatsApp al confirmar el pedido. En esta página no se cobra nada.</p></div>
       </div>
     </div>
   </section>
@@ -96,8 +127,7 @@
           <li>Regalos con nombre, frase o fecha</li>
           <li>Piezas a medida para tu casa, taller o negocio</li>
         </ul>
-        <a class="btn wa oculto" id="waPerso" target="_blank" rel="noopener">Escribinos por WhatsApp</a>
-        <p class="nota oculto" id="igPerso"></p>
+        <a class="btn wa oculto" data-wa="¡Hola, Almix! Quiero consultar por algo personalizado.">Escribinos por WhatsApp</a>
       </div>
       <form id="idea">
         <label for="iNombre">Tu nombre</label><input id="iNombre" name="nombre" required maxlength="80" autocomplete="name">
@@ -113,6 +143,21 @@
       </form>
     </div>
   </section>
+
+  <section class="bloque" id="contacto">
+    <div class="wrap">
+      <div class="titulo-bloque"><h2>Contacto</h2></div>
+      <div class="datos">
+        <div><h3>Escribinos</h3>
+          <a class="btn wa oculto" data-wa="¡Hola, Almix! Tengo una consulta.">WhatsApp</a>
+          <p data-sin-wa>Dejanos tu consulta en el <a href="#personalizados">formulario</a> y te respondemos por WhatsApp.</p>
+          <p><a class="oculto" data-mail></a></p></div>
+        <div><h3>Instagram</h3><p>Trabajos, novedades y pedidos terminados: <a class="oculto" data-ig="1">Instagram</a></p></div>
+        <div><h3>Dónde estamos</h3><p>Guernica, Buenos Aires. El retiro se coordina antes.</p></div>
+        <div class="oculto" data-si><h3>Horarios</h3><p data-conf="horarios"></p></div>
+      </div>
+    </div>
+  </section>
 </main>
 
 <footer class="pie">
@@ -120,10 +165,11 @@
     <div><strong>Almix</strong> · Objetos impresos en 3D · Guernica, Buenos Aires</div>
     <nav aria-label="Enlaces">
       <a href="#catalogo">Catálogo</a>
-      <a href="#personalizados">Personalizados</a>
+      <a href="#como-comprar">Cómo comprar</a>
+      <a href="#envios">Envíos y pagos</a>
+      <a href="#contacto">Contacto</a>
       <a href="https://id.almix.com.ar/">Almix ID</a>
-      <a id="igPie" class="oculto" target="_blank" rel="noopener">Instagram</a>
-      <a id="waPie" class="oculto" target="_blank" rel="noopener">WhatsApp</a>
+      <a class="oculto" data-ig="">Instagram</a>
       <a href="admin.html" rel="nofollow" class="solo-taller">Panel</a>
     </nav>
   </div>
@@ -131,55 +177,13 @@
 
 <div class="barra-movil">
   <a class="btn" href="#catalogo">Catálogo</a>
-  <button class="primario" id="abrirCarrito2"><span>Ver carrito (<b id="cuenta2">0</b>)</span></button>
+  <button class="primario" id="abrirCarrito2"><span>Carrito (<b id="cuenta2">0</b>)</span></button>
 </div>
 
-<dialog class="ficha" id="ficha" aria-labelledby="fNombre">
-  <button class="cerrar" data-cerrar aria-label="Cerrar">×</button>
-  <div class="ficha-in">
-    <div class="galeria"><div class="grande"><img id="fFoto" alt=""></div><div class="miniaturas" id="fMinis"></div></div>
-    <div class="detalle">
-      <div class="nota" id="fCat"></div>
-      <h2 id="fNombre"></h2>
-      <div class="precio" id="fPrecio"></div>
-      <div class="stock-linea" id="fStock"></div>
-      <div class="desc" id="fDesc"></div>
-      <table class="escalas oculto" id="fEscalas"><thead><tr><th>Cantidad</th><th>Precio por unidad</th></tr></thead><tbody></tbody></table>
-      <div id="fPersoBox" class="oculto"><label for="fPerso">Nombre o texto para personalizar</label><input id="fPerso" maxlength="120" placeholder="Ej.: Valentina · rosa y blanco"></div>
-      <div><label for="fCant">Cantidad</label>
-        <div class="cantidad"><button type="button" id="fMenos" aria-label="Restar">−</button><input id="fCant" type="number" inputmode="numeric" min="1" value="1"><button type="button" id="fMas" aria-label="Sumar">+</button></div>
-      </div>
-      <div class="total-linea"><span id="fUnit" class="nota"></span><strong id="fTotal"></strong></div>
-      <div class="ahorro" id="fAhorro"></div>
-      <div class="pista oculto" id="fPista"></div>
-      <button class="primario" id="fAgregar" style="padding:15px">Agregar al carrito</button>
-      <button id="fCompartir" class="chico" style="align-self:flex-start">Compartir este producto</button>
-    </div>
-  </div>
-</dialog>
-
-<dialog class="lateral" id="carrito" aria-labelledby="cTitulo">
-  <div class="lateral-in">
-    <div class="lateral-cab"><h2 id="cTitulo">Tu pedido</h2><button class="chico" data-cerrar>Cerrar</button></div>
-    <div class="lateral-cuerpo" id="lineas"></div>
-    <div class="lateral-pie" id="pieCarrito">
-      <div class="sumas" id="sumas"></div>
-      <form id="pedido">
-        <label for="pNombre">Tu nombre</label><input id="pNombre" name="nombre" required maxlength="80" autocomplete="name">
-        <label for="pTel">Tu WhatsApp</label><input id="pTel" name="tel" type="tel" required maxlength="40" autocomplete="tel" placeholder="11 2345 6789">
-        <label for="pNotas">Notas · opcional</label><textarea id="pNotas" name="notas" maxlength="600" style="min-height:64px" placeholder="Colores, fecha, retiro o envío…"></textarea>
-        <button class="primario" style="width:100%;margin-top:12px">Enviar pedido</button>
-        <button type="button" class="wa oculto" id="pWa" style="width:100%;margin-top:8px">Pedir por WhatsApp</button>
-        <output aria-live="polite"></output>
-      </form>
-    </div>
-  </div>
-</dialog>
-
-<div class="toast" id="toast" role="status"></div>
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>
 <script src="comun.js"></script>
+<script src="carrito.js"></script>
 <script src="tienda.js"></script>
 </body>
 </html>

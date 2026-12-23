@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#fff9ef">
 <title>Panel de la tienda · Almix</title>
-<link rel="icon" href="../icon.svg">
+<link rel="icon" href="img/marca.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -43,6 +43,7 @@
   .subir{aspect-ratio:1;border:2px dashed #cdb99d;border-radius:12px;display:grid;place-items:center;text-align:center;font-weight:600;color:var(--suave);cursor:pointer;font-size:14px;padding:8px}
   .subir input{display:none}
   .esc-fila{display:grid;grid-template-columns:1fr 1fr 44px;gap:8px;align-items:center;margin-bottom:8px}.esc-fila.nota{margin-bottom:2px;font-size:13px;font-weight:600}
+  .falta{display:block;color:var(--alerta)!important}
   .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
   .pedido{background:var(--papel);border:1px solid var(--linea);border-radius:16px;padding:14px 16px}
   .pedido .cab{display:flex;gap:10px;justify-content:space-between;align-items:baseline;flex-wrap:wrap}
@@ -57,7 +58,7 @@
 <body>
 <div class="wrap">
   <div class="panel-cab">
-    <a class="logo" href="./">Almix<small>Panel de la tienda</small></a>
+    <a class="logo" href="./"><img src="img/logo.svg" width="150" height="50" alt="Almix · Panel de la tienda"></a>
     <a class="btn chico" href="./" target="_blank" rel="noopener">Ver tienda ↗</a>
     <button class="chico primario oculto" id="irTaller">🛠 Entrar a Mi taller</button>
     <button class="chico oculto" id="salir">Salir</button>
@@ -87,7 +88,7 @@
     <div id="tProductos">
       <div class="herramientas">
         <label class="buscar"><span class="sr">Buscar</span><input id="aBuscar" type="search" placeholder="Buscar…"></label>
-        <select id="aFiltro"><option value="todos">Todos</option><option value="visibles">Visibles en la tienda</option><option value="ocultos">Ocultos</option><option value="sinprecio">Sin precio</option><option value="sinstock">Sin stock</option></select>
+        <select id="aFiltro"><option value="todos">Todos</option><option value="visibles">Visibles en la tienda</option><option value="ocultos">Ocultos</option><option value="sinprecio">Sin precio</option><option value="sinstock">Sin stock</option><option value="incompletos">Con datos faltantes</option></select>
         <select id="aCat"><option value="">Todas las categorías</option></select>
         <button class="primario" id="nuevo">+ Nuevo producto</button>
       </div>
@@ -108,7 +109,13 @@
       <form id="fConf" class="tarjeta-panel">
         <label for="cWa">WhatsApp de ventas</label><input id="cWa" inputmode="tel" placeholder="5491123456789">
         <p class="nota">Código de país + área + número, sin 0 ni 15. Ej.: 5491123456789. Vacío = no se muestra.</p>
-        <label for="cIg">Instagram</label><input id="cIg" placeholder="eltallerdealmix" maxlength="60">
+        <label for="cIg">Instagram</label><input id="cIg" placeholder="almix.3d" maxlength="60">
+        <label for="cMail">Correo de contacto · opcional</label><input id="cMail" type="email" maxlength="200" placeholder="Vacío = no se muestra">
+        <div id="cFicha" class="oculto">
+          <label for="cEnvios">Envíos y retiro</label><textarea id="cEnvios" maxlength="800" placeholder="Zonas, costo, plazos, dónde se retira…"></textarea>
+          <label for="cPagos">Formas de pago</label><textarea id="cPagos" maxlength="800" placeholder="Transferencia, efectivo, seña…"></textarea>
+          <label for="cHorarios">Horarios de atención</label><input id="cHorarios" maxlength="200" placeholder="Vacío = no se muestra">
+        </div>
         <label for="cAviso">Aviso arriba de la tienda</label><input id="cAviso" maxlength="200" placeholder="Vacío = sin aviso">
         <label for="cAvisoLink">Link del aviso · opcional</label><input id="cAvisoLink" type="url" maxlength="300" placeholder="https://…">
         <button class="primario" style="margin-top:16px">Guardar</button>
@@ -123,7 +130,16 @@
   <form id="fProd" novalidate>
     <label for="eNombre">Nombre</label><input id="eNombre" required maxlength="120">
     <label for="eCat">Categoría</label><input id="eCat" required maxlength="60" list="cats" placeholder="Ej.: Llaveros"><datalist id="cats"></datalist>
-    <label for="eDesc">Descripción</label><textarea id="eDesc" maxlength="3000" placeholder="Medidas, colores, material, qué incluye…"></textarea>
+    <label for="eDesc">Descripción</label><textarea id="eDesc" maxlength="3000" placeholder="Qué es, para qué sirve, qué incluye…"></textarea>
+    <p class="nota oculto" id="eDeTaller">Este producto viene de Mi taller. Lo que edites acá queda, hasta que cambies ese mismo dato en el taller.</p>
+    <div id="eFicha" class="oculto">
+      <label for="eMedidas">Medidas</label><input id="eMedidas" maxlength="300" placeholder="Ej.: 8 × 5 × 3 cm">
+      <label for="eColores">Colores para elegir</label><input id="eColores" maxlength="600" placeholder="Separados por coma. Ej.: Rojo, Azul, Blanco">
+      <label>Modelos</label>
+      <p class="nota" style="margin-top:0">Para un producto con opciones. Ej.: «Con frasco» y «Sin frasco», cada uno con su precio. Precio vacío = el del producto.</p>
+      <div id="eVariantes"></div>
+      <button type="button" class="chico" id="eAddVar">+ Agregar modelo</button>
+    </div>
 
     <label>Fotos <span class="nota">(la primera es la portada · hasta 10)</span></label>
     <div class="fotos" id="eFotos"></div>

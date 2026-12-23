@@ -2,7 +2,8 @@
 // Pasa el catálogo de Mi taller a la tienda pública (tabla tienda_productos, fotos en el bucket "tienda").
 // Solo acepta el código secreto del taller dueño (almix_is_main); el código vive en el navegador del dueño.
 // POST { secret, items: [{ clave, ...campos }], ocultar: [clave] } → { ok, hechos: [clave], faltan: [clave], ocultos: n, errores: [{clave, error}] }
-//   campos: nombre, categoria, descripcion, precio, stock (null = a pedido), foto (data:image/... o ruta/URL), activo.
+//   campos: nombre, categoria, descripcion, precio, stock (null = a pedido), foto (data:image/... o ruta/URL), activo,
+//   medidas (texto), colores ("Rojo, Azul"), variantes (una por línea: "Sin frasco: 26900"). "ficha": true en la respuesta = estos tres se guardaron.
 //   De un producto que ya está en la tienda se tocan solo los campos que vienen: lo editado en el panel (precio por
 //   cantidad, destacado, orden, más fotos) se conserva. "faltan": no está en la tienda y no vino completo, hay que mandarlo entero.
 //   Nunca borra productos: "ocultar" los saca de la vista.
@@ -31,8 +32,19 @@ async function subirFoto(id: string, data: string) {
 }
 const delTaller = (f: string) => /^[0-9a-f-]{36}\/taller-/.test(f);
 
+const numero = (s: string) => { const t = s.replace(/[.,](?=\d{3}(\D|$))/g, '').replace(',', '.'); return Math.max(0, Math.round((+t || 0) * 100) / 100); };
+const listaColores = (s: string) => [...new Set(s.split(/[,;\n]/).map(x => x.trim().slice(0, 40)).filter(Boolean))].slice(0, 30);
+function listaVariantes(s: string) {
+  const l: { nombre: string; precio: number | null }[] = [];
+  for (const r of s.split('\n').map(x => x.trim()).filter(Boolean)) {
+    const m = /^(.+?)\s*[:=]\s*\$?\s*(\d[\d.,]*)$/.exec(r), nombre = (m ? m[1] : r.replace(/\s*[:=]\s*$/, '')).trim().slice(0, 60);
+    if (nombre && !l.some(v => v.nombre === nombre)) l.push({ nombre, precio: (m && numero(m[2])) || null });
+  }
+  return l.slice(0, 20);
+}
+
 // deno-lint-ignore no-explicit-any
-async function uno(it: any) {
+async function uno(it: any, ficha: boolean) {
   const clave = String(it.clave || ''); if (!CLAVE.test(clave)) throw new Error('clave inválida');
   const fila = (await db(`tienda_productos?clave=eq.${encodeURIComponent(clave)}&select=id,fotos,escalas`))[0] || null;
   if (!fila && (it.nombre === undefined || it.activo === undefined)) return false;
@@ -49,6 +61,11 @@ async function uno(it: any) {
   }
   if (it.stock !== undefined) c.stock = it.stock === null ? null : Math.max(0, Math.min(1e6, Math.floor(+it.stock || 0)));
   if (it.activo !== undefined) c.activo = !!it.activo;
+  if (ficha) {
+    if (it.medidas !== undefined) c.medidas = String(it.medidas).trim().slice(0, 300);
+    if (it.colores !== undefined) c.colores = listaColores(String(it.colores));
+    if (it.variantes !== undefined) c.variantes = listaVariantes(String(it.variantes));
+  }
   const id = fila ? fila.id : crypto.randomUUID();
   let sobran: string[] = [];
   if (it.foto !== undefined) {
@@ -70,13 +87,15 @@ Deno.serve(async (req: Request) => {
     const b = await req.json().catch(() => ({})), secret = String(b.secret || '');
     if (secret.length < 24 || secret.length > 200 || (await db('rpc/almix_is_main', 'POST', { p_secret: secret })) !== true) return json({ ok: false, error: 'NO_DUENO' }, 403);
     const items = Array.isArray(b.items) ? b.items.slice(0, 20) : [], ocultar = (Array.isArray(b.ocultar) ? b.ocultar : []).map(String).filter((c: string) => CLAVE.test(c)).slice(0, 200);
+    // las columnas de la ficha pueden no estar todavía: en ese caso se guarda todo lo demás
+    const ficha = await db('tienda_productos?select=medidas,colores,variantes&limit=1').then(() => true, () => false);
     const hechos: string[] = [], faltan: string[] = [], errores: { clave: string; error: string }[] = [];
     for (const it of items) {
       const clave = String((it && it.clave) || '');
-      try { (await uno(it || {}) ? hechos : faltan).push(clave); } catch (e) { errores.push({ clave, error: (e as Error).message }); }
+      try { (await uno(it || {}, ficha) ? hechos : faltan).push(clave); } catch (e) { errores.push({ clave, error: (e as Error).message }); }
     }
     let ocultos = 0;
     for (const c of ocultar) ocultos += (await db(`tienda_productos?clave=eq.${encodeURIComponent(c)}`, 'PATCH', { activo: false })).length;
-    return json({ ok: true, hechos, faltan, ocultos, errores });
+    return json({ ok: true, ficha, hechos, faltan, ocultos, errores });
   } catch (e) { return json({ ok: false, error: (e as Error).message }, 500); }
 });

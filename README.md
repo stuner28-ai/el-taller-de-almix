@@ -42,6 +42,24 @@ o entra a la versión publicada en GitHub Pages.
 
 Los pedidos, el catálogo y los filamentos se guardan solo en el navegador donde los cargues.
 
+## La tienda (almix.com.ar)
+
+| Dirección | Archivo | Qué es |
+|---|---|---|
+| `/tienda/` | `tienda/index.html`, `tienda.js`, `tienda.css` | Portada: destacados, categorías, buscador, filtros, cómo comprar, envíos y contacto |
+| `/p/<id>` | `api/p.js` y `tienda/producto.js` | Ficha de cada producto. La arma el servidor para que la lean Google y la vista previa de WhatsApp |
+| `/tienda/admin.html` | `tienda/admin.js` | Panel de los dos administradores: productos, pedidos, contacto, envíos y pagos |
+| `/sitemap.xml`, `/robots.txt` | `api/sitemap.js`, `robots.txt` | Lo que ve Google |
+
+- `tienda/comun.js` y `tienda/carrito.js` los comparten la portada y la ficha. `api/_comun.js` es la versión para el servidor:
+  si cambia cómo se calcula un precio, hay que cambiarlo en los dos.
+- El catálogo de Mi taller se publica solo en la tabla `tienda_productos` por la función `tienda-sync` (`src/8t-mejoras.js`).
+  Manda solo lo que cambió, así no pisa lo editado en el panel. Al quitar un producto del taller, en la tienda se oculta, no se borra.
+- Costos, gramos y horas nunca salen del taller. Quién puede modificar la tienda lo decide la base (`es_admin_tienda()`), no la pantalla.
+- `supabase/migrations/tienda_ficha_completa.sql` agrega medidas, colores, modelos y los textos de envíos y pagos. Hasta que se
+  aplique, la tienda, el panel y el taller andan igual, sin esos campos. Después hay que publicar `supabase/functions/tienda-sync`.
+- `supabase/propuestas/descripciones.sql` mejora las descripciones de los productos precargados, sin tocar las que ya se editaron.
+
 ## Cómo editarla
 
 El código está separado en `src/`. Después de editar, regenera la página:

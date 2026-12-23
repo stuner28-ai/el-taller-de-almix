@@ -1,241 +1,117 @@
-/* Almix · tienda pública: catálogo con precios por cantidad, carrito y personalizados */
+/* Almix · portada de la tienda: destacados, categorías, buscador, filtros y pedidos personalizados.
+   Cada producto tiene su propia página (/p/<id>, la arma api/p.js). */
 (function () {
   'use strict';
-  const A = window.ALMIX, C = window.AlmixCarrito, $ = id => document.getElementById(id);
-  let productos = [], porId = new Map(), conf = {}, filtroCat = 'Todas', actual = null, fotoIdea = null;
+  const A = window.ALMIX, K = window.ALMIX_CARRITO, $ = id => document.getElementById(id);
+  const POR_PAGINA = 24, qs = new URLSearchParams(location.search);
+  // Links viejos: /tienda/?p=<id> abría la ficha acá mismo
+  if (/^[0-9a-f-]{36}$/i.test(qs.get('p') || '')) { location.replace(A.urlProducto(qs.get('p'))); return; }
+  let productos = [], cats = [], cat = qs.get('cat') || '', limite = POR_PAGINA, fotoIdea = null;
+  const claveCat = c => A.norm(c) || 'otros';
 
-  /* ---------- utilidades ---------- */
-  let tt;
-  function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('ver'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('ver'), 2400); }
-  const portada = p => A.foto((p.fotos || [])[0]);
-  const stockTxt = p => p.stock == null ? null : p.stock === 0 ? ['sin', 'Sin stock por ahora'] : p.stock <= 3 ? ['poco', p.stock === 1 ? '¡Queda 1!' : `¡Quedan ${p.stock}!`] : ['ok', `${p.stock} en stock`];
-  const maxCant = p => p && p.stock != null ? p.stock : 999;
-  window.addEventListener('scroll', () => $('top').classList.toggle('sombra', scrollY > 8), { passive: true });
-  document.addEventListener('click', e => { const b = e.target.closest('[data-cerrar]'); if (b) b.closest('dialog').close(); });
-  for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
-
-  /* ---------- carga ---------- */
   async function cargar() {
-    try {
-      const [ps, cf] = await Promise.all([
-        A.rest('tienda_productos?select=id,nombre,categoria,descripcion,precio,escalas,stock,fotos,personalizable,destacado,orden&activo=eq.true&order=destacado.desc,orden.asc,nombre.asc'),
-        A.rest('tienda_config?select=whatsapp,instagram,aviso,aviso_link&id=eq.1').catch(() => [])
-      ]);
-      productos = ps || []; conf = (cf && cf[0]) || {};
-      porId = new Map(productos.map(p => [p.id, p]));
-    } catch (e) {
+    try { productos = await A.rest('tienda_productos?select=*&activo=eq.true&order=destacado.desc,orden.asc,creado.desc') || []; }
+    catch (e) {
       $('grilla').classList.remove('cargando');
-      $('grilla').innerHTML = '<div class="vacio" style="grid-column:1/-1">No pudimos cargar el catálogo. Revisá tu conexión y volvé a intentar.<br><br><button onclick="location.reload()">Reintentar</button></div>';
+      $('grilla').innerHTML = '<div class="vacio todo">No pudimos cargar el catálogo. Revisá tu conexión y volvé a intentar.<br><br><button type="button" onclick="location.reload()">Reintentar</button></div>';
       return;
     }
-    aplicarConfig(); armarChips(); pintar(); actualizarCarrito();
-    const pid = new URLSearchParams(location.search).get('p');
-    if (pid && porId.has(pid)) abrirFicha(porId.get(pid));
-    if (location.hash === '#carrito') abrirCarrito();
+    K.sumar(productos);
+    // "Juguetes" y "juguetes " son la misma categoría; "Otros" va al final
+    const m = new Map();
+    for (const p of productos) { const k = claveCat(p.categoria), t = String(p.categoria || '').trim() || 'Otros', c = m.get(k) || { k, nombre: t[0].toUpperCase() + t.slice(1), n: 0, foto: '' }; c.n++; if (!c.foto) c.foto = (p.fotos || [])[0] || ''; m.set(k, c); }
+    cats = [...m.values()].sort((a, b) => (a.k === 'otros') - (b.k === 'otros') || a.nombre.localeCompare(b.nombre, 'es'));
+    cat = cats.some(c => c.k === claveCat(cat)) && cat ? claveCat(cat) : '';
+    $('buscar').value = qs.get('q') || '';
+    if ([...$('orden').options].some(o => o.value === qs.get('orden'))) $('orden').value = qs.get('orden');
+    $('boxStock').classList.toggle('oculto', !productos.some(p => p.stock > 0));
+    $('boxPerso').classList.toggle('oculto', !productos.some(p => p.personalizable));
+    portada(); pintar();
+    // el catálogo se cargó después: si el link apuntaba a una sección, se vuelve a acomodar
+    if (/^#[\w-]+$/.test(location.hash) && location.hash !== '#carrito') { const s = document.querySelector(location.hash); if (s) s.scrollIntoView({ behavior: 'instant' }); }
   }
 
-  function aplicarConfig() {
-    if (conf.aviso) {
-      const a = $('aviso'); a.textContent = conf.aviso + ' ';
-      if (conf.aviso_link) { const l = document.createElement('a'); l.href = conf.aviso_link; l.textContent = 'Ver más →'; a.append(l); }
-      a.classList.remove('oculto');
-    }
-    if (conf.whatsapp) {
-      for (const id of ['waPerso', 'waPie']) { $(id).href = A.waLink(conf.whatsapp, 'Hola Almix! Quiero consultar por algo personalizado.'); $(id).classList.remove('oculto'); }
-      $('pWa').classList.remove('oculto');
-    }
-    if (conf.instagram) {
-      const u = 'https://instagram.com/' + conf.instagram.replace(/^@/, '');
-      $('igPie').href = u; $('igPie').classList.remove('oculto');
-      $('igPerso').innerHTML = 'Mirá más trabajos en <a target="_blank" rel="noopener" href="' + A.esc(u) + '">@' + A.esc(conf.instagram.replace(/^@/, '')) + '</a>';
-      $('igPerso').classList.remove('oculto');
-    }
+  function portada() {
+    const marcados = productos.filter(p => p.destacado).slice(0, 8);
+    const dest = marcados.length ? marcados : productos.length > 8 ? [...productos].sort((a, b) => String(b.creado).localeCompare(String(a.creado))).slice(0, 4) : [];
+    $('destTitulo').textContent = marcados.length ? 'Destacados' : 'Lo último que sumamos';
+    $('destGrilla').replaceChildren(...dest.map(tarjeta)); $('destacados').classList.toggle('oculto', !dest.length);
+    const conFoto = cats.filter(c => c.foto);
+    $('catsGrilla').replaceChildren(...conFoto.map(c => {
+      const a = document.createElement('a'); a.href = '?cat=' + encodeURIComponent(c.nombre) + '#catalogo';
+      a.innerHTML = `<img loading="lazy" alt="" src="${A.esc(A.chica(c.foto, 320))}"><span><strong>${A.esc(c.nombre)}</strong><small>${c.n} producto${c.n === 1 ? '' : 's'}</small></span>`;
+      A.reparar(a.querySelector('img'), A.foto(c.foto));
+      a.onclick = e => { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); elegirCat(c.k); $('catalogo').scrollIntoView(); };
+      return a;
+    }));
+    $('categorias').classList.toggle('oculto', conFoto.length < 3 || productos.length < 9);
   }
 
   /* ---------- catálogo ---------- */
-  function armarChips() {
-    const cuenta = {};
-    for (const p of productos) cuenta[p.categoria] = (cuenta[p.categoria] || 0) + 1;
-    const cats = ['Todas', ...Object.keys(cuenta).sort((a, b) => a.localeCompare(b, 'es'))];
-    $('chips').replaceChildren(...cats.map(c => {
-      const b = document.createElement('button'); b.type = 'button';
-      b.textContent = c === 'Todas' ? `Todas (${productos.length})` : `${c} (${cuenta[c]})`;
-      b.setAttribute('aria-pressed', String(c === filtroCat));
-      b.onclick = () => { filtroCat = c; armarChips(); pintar(); };
-      return b;
+  function elegirCat(k) { cat = k; limite = POR_PAGINA; pintar(); }
+  function chips() {
+    $('chips').replaceChildren(...[{ k: '', nombre: 'Todo', n: productos.length }, ...cats].map(c => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = `${c.nombre} (${c.n})`;
+      b.setAttribute('aria-pressed', String(c.k === cat)); b.onclick = () => elegirCat(c.k); return b;
     }));
-    $('chips').classList.toggle('oculto', cats.length <= 2);
+    $('chips').classList.toggle('oculto', cats.length < 2);
   }
-
+  function filtrar() {
+    const palabras = A.norm($('buscar').value).split(/\s+/).filter(Boolean), desde = +$('fDesde').value || 0, hasta = +$('fHasta').value || Infinity;
+    const st = $('fStockOk').checked, pe = $('fPersoOk').checked, pr = p => { const m = A.minimo(p); return m < Infinity ? m : null; };
+    const l = productos.filter(p => {
+      if (cat && claveCat(p.categoria) !== cat) return false;
+      if (st && !(p.stock > 0) || pe && !p.personalizable) return false;
+      if ((desde || hasta < Infinity) && (pr(p) == null || pr(p) < desde || pr(p) > hasta)) return false;
+      const t = A.norm([p.nombre, p.categoria, p.descripcion, (p.colores || []).join(' '), A.variantes(p).map(v => v.nombre).join(' ')].join(' '));
+      return palabras.every(w => t.includes(w));
+    });
+    const o = $('orden').value;
+    // sin precio, siempre al final
+    if (o === 'menor' || o === 'mayor') l.sort((a, b) => (pr(a) == null) - (pr(b) == null) || (o === 'menor' ? 1 : -1) * ((pr(a) || 0) - (pr(b) || 0)));
+    if (o === 'nuevo') l.sort((a, b) => String(b.creado).localeCompare(String(a.creado)));
+    if (o === 'az') l.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    return l;
+  }
   function pintar() {
-    const q = $('buscar').value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-    const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-    let lista = productos.filter(p => (filtroCat === 'Todas' || p.categoria === filtroCat) && (!q || norm(p.nombre + ' ' + p.categoria + ' ' + p.descripcion).includes(q)));
-    const o = $('orden').value, pr = p => (+p.precio > 0 ? +p.precio : Infinity);
-    if (o === 'menor') lista.sort((a, b) => pr(a) - pr(b));
-    if (o === 'mayor') lista.sort((a, b) => (+b.precio || 0) - (+a.precio || 0));
-    if (o === 'az') lista.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-    const g = $('grilla'); g.classList.remove('cargando');
-    if (!productos.length) { g.innerHTML = '<div class="vacio" style="grid-column:1/-1">Estamos cargando el catálogo. Mientras tanto, <a href="#personalizados">contanos qué necesitás</a> y te pasamos precio.</div>'; return; }
-    if (!lista.length) { g.innerHTML = '<div class="vacio" style="grid-column:1/-1">No encontramos productos con esa búsqueda.</div>'; return; }
-    g.replaceChildren(...lista.map(tarjeta));
+    chips();
+    const l = filtrar(), g = $('grilla'), c = cats.find(x => x.k === cat);
+    const activos = [$('fDesde').value, $('fHasta').value, $('fStockOk').checked, $('fPersoOk').checked].filter(Boolean).length;
+    $('abrirFiltros').textContent = activos ? `Filtros (${activos})` : 'Filtros';
+    $('catTitulo').textContent = c ? c.nombre : 'Catálogo';
+    $('catCuenta').textContent = productos.length ? `${l.length} producto${l.length === 1 ? '' : 's'}` : '';
+    g.classList.remove('cargando');
+    if (!productos.length) g.innerHTML = '<div class="vacio todo">Estamos cargando el catálogo. Mientras tanto, <a href="#personalizados">contanos qué necesitás</a> y te pasamos precio.</div>';
+    else if (!l.length) { g.innerHTML = '<div class="vacio todo">No encontramos productos con esa búsqueda.<br><br><button type="button">Ver todo el catálogo</button></div>'; g.querySelector('button').onclick = limpiar; }
+    else g.replaceChildren(...l.slice(0, limite).map(tarjeta));
+    $('verMas').classList.toggle('oculto', l.length <= limite); $('verMas').textContent = `Ver más productos (${l.length - limite})`;
+    const u = new URLSearchParams(location.search);
+    for (const [k, v] of [['q', $('buscar').value.trim()], ['cat', c ? c.nombre : ''], ['orden', $('orden').value === 'dest' ? '' : $('orden').value]]) v ? u.set(k, v) : u.delete(k);
+    history.replaceState(history.state, '', location.pathname + (u.size ? '?' + u : '') + location.hash);
   }
-  $('buscar').addEventListener('input', pintar);
-  $('orden').addEventListener('change', pintar);
+  function limpiar() { $('filtros').reset(); $('buscar').value = ''; $('orden').value = 'dest'; elegirCat(''); }
+  const refiltrar = () => { limite = POR_PAGINA; pintar(); };
+  $('buscar').addEventListener('input', refiltrar); $('orden').addEventListener('change', refiltrar); $('filtros').addEventListener('input', refiltrar);
+  $('filtros').onsubmit = e => e.preventDefault(); $('limpiar').onclick = limpiar;
+  $('abrirFiltros').onclick = () => { const cerrado = $('filtros').classList.toggle('oculto'); $('abrirFiltros').setAttribute('aria-expanded', String(!cerrado)); };
+  $('verMas').onclick = () => { limite += POR_PAGINA; pintar(); };
 
   function tarjeta(p) {
-    const a = document.createElement('article'); a.className = 'tarjeta'; a.tabIndex = 0; a.setAttribute('role', 'button');
-    a.setAttribute('aria-label', p.nombre);
-    const st = stockTxt(p), esc = A.escalas(p), etq = [];
-    if (esc.length && +p.precio > 0) etq.push('<span class="etq oferta">Precio por cantidad</span>');
+    const a = document.createElement('a'); a.className = 'tarjeta'; a.href = A.urlProducto(p.id);
+    const st = A.stockTxt(p), min = A.minimo(p), f = (p.fotos || [])[0], etq = [];
     if (st && st[0] !== 'ok') etq.push(`<span class="etq ${st[0]}">${st[1]}</span>`);
     if (p.personalizable) etq.push('<span class="etq">Personalizable</span>');
-    const img = portada(p);
-    const precio = +p.precio > 0
-      ? `<div class="precio">${A.plata(p.precio)}${esc.length ? `<small>desde ${A.plata(A.minimo(p))} c/u llevando ${esc[0].desde}+</small>` : ''}</div>`
-      : '<div class="precio consultar">Consultar precio</div>';
-    a.innerHTML = `<div class="foto">${img ? `<img loading="lazy" src="${A.esc(img)}" alt="">` : '<span class="sinfoto">🧩</span>'}<div class="etiquetas">${etq.join('')}</div></div>
-      <div class="info"><span class="cat">${A.esc(p.categoria)}</span><h3>${A.esc(p.nombre)}</h3>${precio}</div>`;
-    const abrir = () => abrirFicha(p);
-    a.onclick = abrir; a.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } };
-    const im = a.querySelector('img'); if (im) im.onerror = () => { im.replaceWith(Object.assign(document.createElement('span'), { className: 'sinfoto', textContent: '🧩' })); };
+    const precio = min === Infinity ? '<div class="precio consultar">Consultar precio</div>'
+      : `<div class="precio">${A.varios(p) ? '<small>desde</small> ' : ''}${A.plata(min)}</div>`;
+    a.innerHTML = `<div class="foto">${f ? `<img loading="lazy" decoding="async" width="640" height="640" src="${A.esc(A.chica(f, 640))}" alt="${A.esc(p.nombre)}">` : '<span class="sinfoto">Sin foto</span>'}<div class="etiquetas">${etq.join('')}</div></div>
+      <div class="info"><h3>${A.esc(p.nombre)}</h3><span class="cat">${A.esc(p.categoria)}</span>${precio}</div>`;
+    const im = a.querySelector('img'); if (im) A.reparar(im, A.foto(f), () => im.replaceWith(Object.assign(document.createElement('span'), { className: 'sinfoto', textContent: 'Sin foto' })));
     return a;
   }
 
-  /* ---------- ficha de producto ---------- */
-  function abrirFicha(p) {
-    actual = p;
-    const fotos = (p.fotos || []).map(A.foto).filter(Boolean);
-    $('fCat').textContent = p.categoria; $('fNombre').textContent = p.nombre;
-    $('fDesc').textContent = p.descripcion || '';
-    const verFoto = i => { $('fFoto').src = fotos[i] || ''; $('fFoto').alt = p.nombre; for (const [j, b] of [...$('fMinis').children].entries()) b.setAttribute('aria-current', String(j === i)); };
-    $('fMinis').replaceChildren(...(fotos.length > 1 ? fotos.map((f, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Foto ' + (i + 1)); b.innerHTML = `<img src="${A.esc(f)}" alt="">`; b.onclick = () => verFoto(i); return b; }) : []));
-    $('fFoto').parentElement.classList.toggle('oculto', !fotos.length);
-    verFoto(0);
-    const st = stockTxt(p);
-    $('fStock').className = 'stock-linea' + (st ? ' ' + st[0] : '');
-    $('fStock').textContent = st ? st[1] : 'Hecho a pedido';
-    const esc = A.escalas(p);
-    if (+p.precio > 0) $('fPrecio').innerHTML = A.plata(p.precio) + '<small>por unidad</small>'; else $('fPrecio').innerHTML = '<span class="consultar">Consultar precio</span><small>Agregalo al pedido y te pasamos el valor.</small>';
-    $('fEscalas').classList.toggle('oculto', !(esc.length && +p.precio > 0));
-    if (esc.length) {
-      const filas = [{ desde: 1, hasta: esc[0].desde - 1, precio: +p.precio }, ...esc.map((e, i) => ({ desde: e.desde, hasta: esc[i + 1] ? esc[i + 1].desde - 1 : null, precio: e.precio }))];
-      $('fEscalas').tBodies[0].replaceChildren(...filas.map(f => { const tr = document.createElement('tr'); tr.dataset.desde = f.desde; tr.innerHTML = `<td>${f.hasta == null ? f.desde + ' o más' : f.desde === f.hasta ? f.desde : f.desde + ' a ' + f.hasta}</td><td>${A.plata(f.precio)}</td>`; return tr; }));
-    }
-    $('fPersoBox').classList.toggle('oculto', !p.personalizable); $('fPerso').value = '';
-    $('fCant').value = 1; $('fCant').max = maxCant(p);
-    recalcular();
-    const ag = $('fAgregar');
-    ag.disabled = p.stock === 0; ag.textContent = p.stock === 0 ? 'Sin stock por ahora' : 'Agregar al carrito';
-    const u = new URL(location.href); u.search = '?p=' + p.id; u.hash = ''; history.replaceState(null, '', u);
-    if (!$('ficha').open) $('ficha').showModal();
-  }
-  $('ficha').addEventListener('close', () => { const u = new URL(location.href); u.search = ''; history.replaceState(null, '', u); actual = null; });
-
-  function cantFicha() { const p = actual; let n = Math.floor(+$('fCant').value || 1); n = Math.max(1, Math.min(maxCant(p) || 1, n)); return n; }
-  function recalcular() {
-    const p = actual; if (!p) return;
-    const n = cantFicha(), u = A.unitario(p, n), base = +p.precio || 0, esc = A.escalas(p);
-    if (base > 0) {
-      $('fUnit').textContent = `${n} × ${A.plata(u)}`;
-      $('fTotal').textContent = A.plata(u * n);
-      $('fAhorro').textContent = u < base ? `Ahorrás ${A.plata((base - u) * n)} por llevar ${n}` : '';
-      const prox = esc.find(e => e.desde > n && e.desde <= maxCant(p));
-      $('fPista').classList.toggle('oculto', !prox);
-      if (prox) $('fPista').textContent = `Llevando ${prox.desde} o más pagás ${A.plata(prox.precio)} cada uno (te faltan ${prox.desde - n}).`;
-    } else { $('fUnit').textContent = ''; $('fTotal').textContent = ''; $('fAhorro').textContent = ''; $('fPista').classList.add('oculto'); }
-    for (const tr of $('fEscalas').tBodies[0].rows) tr.classList.remove('activa');
-    const filas = [...$('fEscalas').tBodies[0].rows].filter(tr => n >= +tr.dataset.desde); if (filas.length) filas[filas.length - 1].classList.add('activa');
-  }
-  $('fCant').addEventListener('input', recalcular);
-  $('fCant').addEventListener('change', () => { $('fCant').value = cantFicha(); recalcular(); });
-  $('fMenos').onclick = () => { $('fCant').value = Math.max(1, cantFicha() - 1); recalcular(); };
-  $('fMas').onclick = () => { const m = maxCant(actual); if (cantFicha() >= m) return toast(m === 1 ? 'Queda solo 1 en stock' : `Hay ${m} en stock`); $('fCant').value = cantFicha() + 1; recalcular(); };
-  $('fAgregar').onclick = () => {
-    const p = actual; if (!p || p.stock === 0) return;
-    const n = cantFicha(), det = p.personalizable ? $('fPerso').value.trim() : '';
-    const ya = C.items().filter(i => i.pid === p.id).reduce((s, i) => s + (+i.cant || 0), 0);
-    if (p.stock != null && ya + n > p.stock) return toast(`Hay ${p.stock} en stock y ya tenés ${ya} en el carrito`);
-    C.add({ nombre: p.nombre, categoria: p.categoria, detalle: det, cant: n, pid: p.id, thumb: portada(p), clave: 'prod:' + p.id + '|' + det });
-    $('ficha').close(); toast(`Agregaste ${n} × ${p.nombre}`);
-  };
-  $('fCompartir').onclick = async () => {
-    const p = actual; if (!p) return; const url = location.origin + (/^(localhost|127\.)/.test(location.hostname) ? location.pathname + '?p=' : '/p/') + p.id;
-    const data = { title: p.nombre + ' · Almix', text: p.nombre + (+p.precio > 0 ? ' · ' + A.plata(p.precio) : ''), url };
-    try { if (navigator.share) return await navigator.share(data); await navigator.clipboard.writeText(url); toast('Link copiado'); } catch (e) { if (e && e.name !== 'AbortError') prompt('Copiá el link:', url); }
-  };
-
-  /* ---------- carrito ---------- */
-  function lineaPrecio(it) {
-    const p = it.pid ? porId.get(it.pid) : null, n = +it.cant || 1;
-    if (!p || !(+p.precio > 0)) return { p, n, unit: 0, total: 0, cotizar: true };
-    const unit = A.unitario(p, n); return { p, n, unit, total: unit * n, cotizar: false };
-  }
-  function actualizarCarrito() {
-    const items = C.items(), n = C.count();
-    $('cuenta').textContent = n; $('cuenta2').textContent = n;
-    if (!$('carrito').open) return;
-    const L = $('lineas');
-    if (!items.length) { L.innerHTML = '<div class="vacio" style="margin-top:12px">Tu carrito está vacío.<br><br><button data-cerrar class="primario" onclick="location.hash=\'catalogo\'">Ver catálogo</button></div>'; $('pieCarrito').classList.add('oculto'); return; }
-    $('pieCarrito').classList.remove('oculto');
-    let sub = 0, cot = 0;
-    L.replaceChildren(...items.map(it => {
-      const x = lineaPrecio(it); sub += x.total; if (x.cotizar) cot++;
-      const d = document.createElement('div'); d.className = 'linea';
-      const sub2 = [it.detalle, x.cotizar ? 'A cotizar' : `${A.plata(x.unit)} c/u`].filter(Boolean).join(' · ');
-      d.innerHTML = `${it.thumb ? `<img src="${A.esc(it.thumb)}" alt="">` : '<span class="ph">🛍</span>'}
-        <div><strong></strong><small></small>
-          <div style="display:flex;gap:10px;align-items:center;margin-top:6px"><div class="cantidad"><button type="button" aria-label="Restar">−</button><span></span><button type="button" aria-label="Sumar">+</button></div><button type="button" class="quitar">Quitar</button></div></div>
-        <div class="monto">${x.cotizar ? '—' : A.plata(x.total)}</div>`;
-      d.querySelector('strong').textContent = it.nombre; d.querySelector('small').textContent = sub2;
-      d.querySelector('.cantidad span').textContent = it.cant;
-      const [menos, mas] = d.querySelectorAll('.cantidad button');
-      menos.onclick = () => C.set(it.id, (+it.cant || 1) - 1);
-      mas.onclick = () => {
-        if (x.p && x.p.stock != null) { const ya = items.filter(i => i.pid === x.p.id).reduce((s, i) => s + (+i.cant || 0), 0); if (ya >= x.p.stock) return toast(`Hay ${x.p.stock} en stock`); }
-        C.set(it.id, (+it.cant || 1) + 1);
-      };
-      d.querySelector('.quitar').onclick = () => C.set(it.id, 0);
-      return d;
-    }));
-    $('sumas').innerHTML = (cot ? `<div class="nota"><span>${cot === items.length ? 'Te pasamos el precio por WhatsApp' : cot + ' producto' + (cot > 1 ? 's' : '') + ' a cotizar'}</span></div>` : '') +
-      (sub ? `<div class="tot"><span>Total${cot ? ' parcial' : ''}</span><span>${A.plata(sub)}</span></div>` : '');
-  }
-  window.addEventListener('almix-carrito', actualizarCarrito);
-  window.addEventListener('storage', e => { if (e.key === 'almix-carrito-v2') actualizarCarrito(); });
-  function abrirCarrito() { if (!$('carrito').open) $('carrito').showModal(); $('pedido').querySelector('output').textContent = ''; actualizarCarrito(); }
-  $('abrirCarrito').onclick = abrirCarrito; $('abrirCarrito2').onclick = abrirCarrito;
-  window.addEventListener('hashchange', () => { if (location.hash === '#carrito') abrirCarrito(); });
-  $('carrito').addEventListener('close', () => { if (location.hash === '#carrito') history.replaceState(null, '', location.pathname + location.search); });
-
-  function textoPedido(nombre, notas) {
-    let tot = 0; const l = C.items().map(it => { const x = lineaPrecio(it); tot += x.total; return `• ${x.n} × ${it.nombre}${it.detalle ? ' (' + it.detalle + ')' : ''}${x.cotizar ? ' — a cotizar' : ' — ' + A.plata(x.total)}`; });
-    return `Hola Almix! Soy ${nombre || ''}. Quiero hacer este pedido:\n${l.join('\n')}${tot ? '\nTotal: ' + A.plata(tot) : ''}${notas ? '\nNotas: ' + notas : ''}`;
-  }
-  $('pWa').onclick = () => { const f = $('pedido'); window.open(A.waLink(conf.whatsapp, textoPedido(f.nombre.value.trim(), f.notas.value.trim())), '_blank', 'noopener'); };
-  $('pedido').onsubmit = async e => {
-    e.preventDefault(); const f = e.target, out = f.querySelector('output'), btn = f.querySelector('button.primario');
-    const items = C.items(); if (!items.length) return;
-    btn.disabled = true; out.textContent = 'Enviando…';
-    try {
-      let sub = 0;
-      const lista = items.map(it => { const x = lineaPrecio(it); sub += x.total; return { producto: it.nombre + (it.detalle ? ' · ' + it.detalle : ''), cant: x.n, unit: x.unit, total: x.total, thumb: null, diseno: it.url || '', archivo: it.archivo || null, archivoNombre: it.archivoNombre || '', categoria: it.categoria || '', pid: it.pid || null }; });
-      const peso = () => JSON.stringify(lista).length;
-      for (const it of [...lista].sort((a, b) => (b.archivo || '').length - (a.archivo || '').length)) { if (peso() < 2400000) break; if (it.archivo) { it.archivo = null; it.producto += ' (archivo muy pesado: pedíselo al cliente)'; } }
-      const nombre = f.nombre.value.trim(), tel = f.tel.value.trim(), notas = f.notas.value.trim();
-      const data = { tipo: 'carrito', nro: 'T' + Date.now().toString(36).slice(-5).toUpperCase(), cliente: nombre, contacto: tel, email: '', entrega: 'A coordinar', notas: ['Pedido desde la tienda', notas].filter(Boolean).join(' · '), subtotal: sub, total: sub, envio: 0, sena: 0, producto: lista.length + (lista.length > 1 ? ' productos: ' : ' producto: ') + lista.map(i => i.cant + '× ' + i.producto.split(' · ')[0]).join(' / ').slice(0, 200), thumb: null, items: lista, fecha: new Date().toISOString() };
-      const msg = textoPedido(nombre, notas);
-      await enviar(data);
-      C.clear();
-      $('lineas').innerHTML = `<div class="vacio" style="margin-top:12px"><strong style="font-size:18px;color:var(--tinta)">¡Recibimos tu pedido ${A.esc(data.nro)}!</strong><br>Te escribimos al ${A.esc(tel)} para confirmar colores, pago y entrega.</div>`;
-      $('pieCarrito').classList.add('oculto');
-      if (conf.whatsapp) { const b = document.createElement('a'); b.className = 'btn wa'; b.style.marginTop = '14px'; b.target = '_blank'; b.rel = 'noopener'; b.href = A.waLink(conf.whatsapp, msg + `\n(Pedido ${data.nro})`); b.textContent = 'Avisar por WhatsApp'; $('lineas').firstElementChild.append(document.createElement('br'), b); }
-      f.reset(); out.textContent = '';
-    } catch (err) { out.textContent = err.message || 'No se pudo enviar.'; }
-    finally { btn.disabled = false; }
-  };
-
-  /* ---------- personalizados ---------- */
+  /* ---------- personalizados y consultas ---------- */
+  const consulta = (qs.get('consulta') || '').slice(0, 160);
+  if (consulta) $('iMsg').value = `Quiero consultar por: ${consulta}. `;
   const ifoto = $('iFoto');
   ifoto.onchange = () => {
     if (fotoIdea) URL.revokeObjectURL(fotoIdea);
@@ -250,8 +126,8 @@
     try {
       const img = ifoto.files[0] ? await achicar(await leer(ifoto.files[0]), 1400) : null;
       const msg = f.mensaje.value.trim();
-      await enviar({ tipo: 'especial', cliente: f.nombre.value.trim(), contacto: f.tel.value.trim(), email: f.correo.value.trim(), texto: msg.slice(0, 3000), fotos: img ? [img] : [], thumb: img ? await achicar(img, 240) : null, producto: 'A medida: ' + msg.slice(0, 80), precio: 0, fecha: new Date().toISOString() });
-      out.textContent = '¡Listo! Recibimos tu idea. Te escribimos por WhatsApp con una propuesta.';
+      await K.enviar({ tipo: 'especial', cliente: f.nombre.value.trim(), contacto: f.tel.value.trim(), email: f.correo.value.trim(), texto: msg.slice(0, 3000), fotos: img ? [img] : [], thumb: img ? await achicar(img, 240) : null, producto: 'A medida: ' + msg.slice(0, 80), precio: 0, fecha: new Date().toISOString() });
+      out.textContent = '¡Listo! Recibimos tu consulta. Te respondemos por WhatsApp.';
       f.reset(); ifoto.onchange();
     } catch (err) { out.textContent = err.message || 'No se pudo enviar.'; }
     finally { btn.disabled = false; }
@@ -259,14 +135,6 @@
   const leer = fl => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(fl); });
   function achicar(src, max) {
     return new Promise((res, rej) => { const i = new Image(); i.onload = () => { const s = Math.min(1, max / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width * s); c.height = Math.round(i.height * s); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', .85)); }; i.onerror = () => rej(new Error('No se pudo leer la imagen.')); i.src = src; });
-  }
-
-  /* El pedido o la consulta llegan a «📥 Pedidos online» del taller */
-  async function enviar(data) {
-    const r = await fetch(A.SB.url + '/rest/v1/rpc/almix_tienda_enviar', { method: 'POST', headers: { apikey: A.SB.key, Authorization: 'Bearer ' + A.SB.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_data: data }) });
-    if (!r.ok) { let m = ''; try { m = (await r.json()).message || ''; } catch (e) { } throw new Error(/demasiados/.test(m) ? 'Recibimos muchas consultas en la última hora. Probá de nuevo más tarde o escribinos por WhatsApp.' : /sin activar/.test(m) ? 'La tienda todavía no recibe pedidos. Escribinos por WhatsApp.' : 'No se pudo enviar. Probá de nuevo o escribinos por WhatsApp.'); }
-    const ack = +(await r.text()); if (!(ack > 0)) throw new Error('No se confirmó la recepción.');
-    return ack;
   }
 
   cargar();

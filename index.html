@@ -5658,7 +5658,7 @@ function quotePDF(q, n, unit) {
 }
 
 /* ---------- CATÁLOGO ---------- */
-const PROD_FIELDS = [{ k: 'img', label: 'Foto', t: 'img' }, { k: 'nombre', label: 'Nombre', req: true }, { k: 'precio', label: 'Precio', t: 'num', half: true }, { k: 'cat', label: 'Categoría', half: true }, { k: 'desc', label: 'Descripción (medidas, colores, personalización)', t: 'area' }];
+const PROD_FIELDS = [{ k: 'img', label: 'Foto', t: 'img' }, { k: 'nombre', label: 'Nombre', req: true }, { k: 'precio', label: 'Precio', t: 'num', half: true }, { k: 'cat', label: 'Categoría', half: true }, { k: 'desc', label: 'Descripción (qué es, para qué sirve, qué incluye)', t: 'area' }];
 function renderCatalog() {
   const list = store.get('catalog') || [];
   $('#catalog').innerHTML = `
@@ -8398,20 +8398,26 @@ async function especialClick(e, list, code, d) {
 /* ---- Tienda online: el catálogo del taller se publica en la tienda pública (tienda/, tabla tienda_productos) ----
    Va por la función "tienda-sync" con el código secreto del taller dueño. Se manda solo lo que cambió acá desde la última vez,
    así lo que se edita en el panel de la tienda no se pisa. t3d.tiendaWeb guarda lo último enviado de cada producto. */
+PROD_FIELDS.splice(PROD_FIELDS.findIndex(f => f.k === 'desc') + 1, 0,
+  { k: 'medidas', label: 'Medidas (ej.: 8 × 5 × 3 cm)' },
+  { k: 'colores', label: 'Colores para elegir, separados por coma (ej.: Rojo, Azul, Blanco)' },
+  { k: 'variantes', label: 'Modelos con su precio, uno por línea (ej.: Sin frasco: 26900)', t: 'area' });
 PROD_FIELDS.push({ k: 'web', label: 'Mostrar en la tienda online', t: 'sel', opts: [['', 'Sí, si tiene precio'], ['si', 'Sí, aunque no tenga precio (dice «Consultar precio»)'], ['no', 'No mostrar']] });
 const tiendaURL = () => /github\.io$/.test(location.hostname) ? 'https://almix.com.ar/tienda/' : new URL('tienda/', location.href.split('#')[0]).href;
 const enTienda = p => p.web !== 'no' && !!String(p.nombre || '').trim() && (+p.precio > 0 || p.web === 'si');
 const tiendaClave = p => String(p.origen || 'taller:' + p.id).replace(/[^\w:.\-]/g, '_').slice(0, 120);
 const tiendaHash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return s.length + '.' + h.toString(36); };
 const tiendaFoto = p => { const f = String(p.img || ''), base = new URL('.', location.href.split('#')[0]).href; return f.startsWith(base) ? '/' + f.slice(base.length) : f; };
-function tiendaDatos(p) { return { nombre: String(p.nombre).trim(), categoria: String(p.cat || '').trim() || 'Otros', descripcion: String(p.desc || '').trim(), precio: +p.precio || 0, stock: stockOf(p) }; }
+// medidas, colores y modelos se agregaron después: si acá nunca se cargaron, no se mandan (así no se borra lo que se puso en el panel)
+const TIENDA_FICHA = ['medidas', 'colores', 'variantes'];
+function tiendaDatos(p) { return { nombre: String(p.nombre).trim(), categoria: String(p.cat || '').trim() || 'Otros', descripcion: String(p.desc || '').trim(), precio: +p.precio || 0, stock: stockOf(p), ...Object.fromEntries(TIENDA_FICHA.map(k => [k, String(p[k] || '').trim()])) }; }
 function tiendaPendiente(todo) {
   const list = store.get('catalog') || [], env = todo ? {} : store.get('tiendaWeb') || {}, items = [], firmas = {}, vivas = new Set();
   for (const p of list.filter(enTienda)) {
     const clave = tiendaClave(p); if (vivas.has(clave)) continue; vivas.add(clave);
     const d = tiendaDatos(p), foto = tiendaFoto(p), ant = env[clave], it = { clave };
     firmas[clave] = { ...d, descripcion: tiendaHash(d.descripcion), foto: tiendaHash(foto) };
-    for (const k of Object.keys(d)) if (!ant || ant[k] !== firmas[clave][k]) it[k] = d[k];
+    for (const k of Object.keys(d)) if (TIENDA_FICHA.includes(k) ? ((ant && ant[k]) || '') !== d[k] : !ant || ant[k] !== firmas[clave][k]) it[k] = d[k];
     if (foto && (!ant || ant.foto !== firmas[clave].foto)) it.foto = foto;
     if (!ant) it.activo = true;
     if (Object.keys(it).length > 1) items.push(it);
@@ -8430,7 +8436,7 @@ function publishTienda() { const t = tiendaCola.then(publicarTiendaYa); tiendaCo
 async function publicarTiendaYa() {
   if (!Array.isArray(store.get('catalog'))) throw new Error('Tu catálogo está vacío: agregá productos primero');
   const { items, firmas, ocultar, visibles } = tiendaPendiente(), errores = [];
-  const anotar = d => { const env = store.get('tiendaWeb') || {}; for (const c of d.hechos) env[c] = firmas[c]; store.set('tiendaWeb', env); errores.push(...d.errores); };
+  const anotar = d => { const env = store.get('tiendaWeb') || {}; for (const c of d.hechos) { const f = { ...firmas[c] }; if (!d.ficha) for (const k of TIENDA_FICHA) f[k] = ((env[c] || {})[k]) || ''; env[c] = f; } store.set('tiendaWeb', env); errores.push(...d.errores); };
   // de a pocos, para que las fotos no hagan un envío enorme
   for (let i = 0; i < items.length; i += 8) {
     const lote = items.slice(i, i + 8), d = await tiendaCall(lote, []); anotar(d);

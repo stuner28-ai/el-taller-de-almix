@@ -129,7 +129,7 @@ function quotePDF(q, n, unit) {
 }
 
 /* ---------- CATÁLOGO ---------- */
-const PROD_FIELDS = [{ k: 'img', label: 'Foto', t: 'img' }, { k: 'nombre', label: 'Nombre', req: true }, { k: 'precio', label: 'Precio', t: 'num', half: true }, { k: 'cat', label: 'Categoría', half: true }, { k: 'desc', label: 'Descripción (medidas, colores, personalización)', t: 'area' }];
+const PROD_FIELDS = [{ k: 'img', label: 'Foto', t: 'img' }, { k: 'nombre', label: 'Nombre', req: true }, { k: 'precio', label: 'Precio', t: 'num', half: true }, { k: 'cat', label: 'Categoría', half: true }, { k: 'desc', label: 'Descripción (qué es, para qué sirve, qué incluye)', t: 'area' }];
 function renderCatalog() {
   const list = store.get('catalog') || [];
   $('#catalog').innerHTML = `

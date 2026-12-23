@@ -1,3 +1,14 @@
 {
-  "rewrites": [{ "source": "/p/:id", "destination": "/api/p?id=:id" }]
+  "regions": ["gru1"],
+  "images": {
+    "sizes": [320, 640, 1080],
+    "qualities": [75],
+    "formats": ["image/webp"],
+    "minimumCacheTTL": 2678400,
+    "remotePatterns": [{ "protocol": "https", "hostname": "rzdqytiepiaekhidtocq.supabase.co", "pathname": "/storage/v1/object/public/tienda/**" }]
+  },
+  "rewrites": [
+    { "source": "/p/:id", "destination": "/api/p?id=:id" },
+    { "source": "/sitemap.xml", "destination": "/api/sitemap" }
+  ]
 }

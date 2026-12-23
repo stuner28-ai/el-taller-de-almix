@@ -185,7 +185,7 @@ html.modo-taller .solo-cliente{display:none!important}
     }
   }
   function fab() {
-    if (/\/tienda\/?$/.test(location.pathname.replace(/index\.html$/, '')) || window.top !== window) return;
+    if (/^\/p\/|\/tienda\/?$/.test(location.pathname.replace(/index\.html$/, '')) || window.top !== window) return;
     let f = document.querySelector('.almix-fab'); if (!f) { f = document.createElement('a'); f.className = 'almix-fab'; f.href = Carrito.url; document.body.append(f); }
     const n = Carrito.count(); f.textContent = '🛒 Carrito (' + n + ')'; f.hidden = !n;
   }
