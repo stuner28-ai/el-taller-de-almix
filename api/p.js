@@ -42,6 +42,7 @@ module.exports = async (req, res) => {
   const migas = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Tienda', item: SITIO + '/tienda/' }, { '@type': 'ListItem', position: 2, name: cat, item: `${SITIO}/tienda/?cat=${encodeURIComponent(cat)}` }, { '@type': 'ListItem', position: 3, name: p.nombre }] };
   const datos = { id: p.id, nombre: p.nombre, categoria: cat, precio: base, escalas, variantes, colores, fotos, stock: p.stock, personalizable: !!p.personalizable };
 
+  const aConvenir = !escalas.length && /llavero|souvenir/i.test(cat + ' ' + p.nombre); // sin precios por cantidad cargados: se conversan
   const stock = p.stock == null ? ['', 'Lo hacemos a pedido'] : p.stock === 0 ? ['sin', 'Sin stock por ahora'] : p.stock <= 3 ? ['poco', p.stock === 1 ? '¡Queda 1!' : `¡Quedan ${p.stock}!`] : ['ok', `${p.stock} en stock`];
   const tarjeta = x => {
     const pr = precios(x), m = Math.min(...pr), f = (x.fotos || [])[0];
@@ -77,6 +78,7 @@ module.exports = async (req, res) => {
         <div><label for="texto">${p.personalizable ? 'Nombre o texto para personalizar' : colores.length ? 'Aclaraciones · opcional' : 'Colores o detalles · opcional'}</label><input id="texto" name="texto" maxlength="160" autocomplete="off" placeholder="${p.personalizable ? 'Ej.: Emma, en letra cursiva' : colores.length ? 'Ej.: es para regalo' : 'Ej.: en azul'}"></div>
         <div class="total-linea"><div><label for="cant">Cantidad</label><div class="cantidad"><button type="button" id="menos" aria-label="Una menos">−</button><input id="cant" type="number" inputmode="numeric" min="1" max="${p.stock > 0 ? p.stock : 999}" value="1"><button type="button" id="mas" aria-label="Una más">+</button></div></div><div aria-live="polite"><strong id="total"></strong></div></div>
         <div class="pista oculto" id="pista"></div>
+        ${aConvenir ? '<div class="pista">¿Llevás varios? El precio por cantidad lo convenimos con vos.</div>' : ''}
         <div class="comprar">
           <button class="primario" id="agregar"${p.stock === 0 ? ' disabled' : ''}>${p.stock === 0 ? 'Sin stock por ahora' : 'Agregar al carrito'}</button>
           <a class="btn wa oculto" id="consultar" target="_blank" rel="noopener">Consultar por WhatsApp</a>
@@ -84,7 +86,7 @@ module.exports = async (req, res) => {
           <button type="button" class="chico" id="compartir">Compartir</button>
         </div>
       </form>
-      <dl class="especif">${p.medidas ? `<dt>Medidas</dt><dd>${esc(p.medidas)}</dd>` : ''}<dt>Entrega</dt><dd data-conf="envios">Retiro en Guernica o envío a coordinar.</dd><dt>Pago</dt><dd data-conf="pagos">Se acuerda al confirmar el pedido.</dd></dl>
+      <dl class="especif">${p.medidas ? `<dt>Medidas</dt><dd>${esc(p.medidas)}</dd>` : ''}<dt>Entrega</dt><dd data-conf="envios">En Guernica. Plazo y envío a convenir.</dd><dt>Pago</dt><dd data-conf="pagos">Se acuerda al confirmar el pedido.</dd></dl>
     </div>
   </article>
   ${rel.length ? `<section class="bloque"><div class="titulo-bloque"><h2>También te puede gustar</h2></div><div class="grilla">${rel.map(tarjeta).join('')}</div></section>` : ''}
