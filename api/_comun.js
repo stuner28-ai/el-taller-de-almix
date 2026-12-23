@@ -45,7 +45,7 @@ ${extra}
     <a class="ocultable" href="/tienda/#envios">Envíos</a>
     <a class="ocultable" href="/tienda/#personalizados">Personalizados</a>
     <a class="ocultable" href="/tienda/#contacto">Contacto</a>
-    <a class="taller-btn" href="/tienda/admin.html?taller=1" rel="nofollow" title="Entrar a Mi taller (solo administradores)" aria-label="Entrar a Mi taller"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Mi taller</span></a>
+    <a class="taller-btn" href="/tienda/admin.html?taller=1" rel="nofollow" title="Entrar a Mi taller (solo administradores)" aria-label="Entrar a Mi taller"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Taller</span></a>
     <button class="carrito-btn" id="abrirCarrito" aria-label="Abrir carrito">Carrito <span class="burbuja" id="cuenta">0</span></button>
   </nav>
 </div></header>`;

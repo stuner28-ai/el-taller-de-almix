@@ -205,9 +205,10 @@ dialog.lateral{margin:0 0 0 auto;height:100vh;max-height:100vh;width:min(460px,1
 .barra-movil{display:none}
 
 @media (max-width:860px){
-  nav.menu a.ocultable,.taller-btn span{display:none}
+  nav.menu a.ocultable{display:none}
   nav.menu{gap:10px}
-  .taller-btn{min-width:44px;justify-content:center}
+  header.top .wrap{gap:8px}
+  .taller-btn{min-width:44px;justify-content:center;gap:5px;white-space:nowrap}
   .portada{grid-template-columns:1fr;padding-top:18px}
   .portada figure{order:-1;aspect-ratio:16/10}
   .portada figure img{object-position:50% 12%}
@@ -228,3 +229,4 @@ dialog.lateral{margin:0 0 0 auto;height:100vh;max-height:100vh;width:min(460px,1
   .fila2{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media (max-width:354px){.taller-btn span{display:none}}
