@@ -33,9 +33,11 @@ async function tiendaCall(items, ocultar) {
   let r; try { r = await fetch(SYNC_DEFAULT.url + '/functions/v1/tienda-sync', { method: 'POST', headers: { apikey: SYNC_DEFAULT.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ secret: ensureSyncCode(), items, ocultar }) }); }
   catch (e) { throw new Error('No pude conectarme con la tienda. Revisá tu internet y probá de nuevo.'); }
   const d = await r.json().catch(() => ({}));
-  if (d.error === 'NO_DUENO') throw new Error('Este dispositivo no está vinculado a tu taller: vinculalo en «Mis dispositivos» para publicar en la tienda.');
+  if (d.error === 'NO_DUENO') throw Object.assign(new Error('Este dispositivo todavía no está unido a tu taller: tocá «Publicar en la tienda» para unirlo.'), { sinUnir: true });
   if (!r.ok || !d.ok) throw new Error('La tienda no respondió bien: ' + (d.error || r.status)); return d;
 }
+/* Une este dispositivo al taller con la cuenta de administrador: el panel pide el código a la base y vuelve a #/vincular/… */
+function unirConCuenta() { toast('Uniendo este dispositivo a tu taller…'); localStorage.setItem('almix-ir', JSON.stringify({ t: Date.now(), h: '#/catalog', boton: true, unir: true })); setTimeout(() => { location.href = 'tienda/admin.html?taller=1'; }, 900); }
 let tiendaCola = Promise.resolve();
 function publishTienda() { const t = tiendaCola.then(publicarTiendaYa); tiendaCola = t.catch(() => { }); return t; }
 async function publicarTiendaYa() {
@@ -72,7 +74,7 @@ renderCatalog = function () {
     ${pub ? `<input readonly value="${esc(tiendaURL())}" style="flex:1;min-width:200px;border:1px solid var(--line);border-radius:8px;padding:6px" onclick="this.select()"><button type="button" class="btn ghost sm" id="tCopy">📋 Copiar</button><button type="button" class="btn ghost sm" id="tQr">QR</button><a class="btn ghost sm" target="_blank" href="${esc(tiendaURL())}">👁 Ver</a><button type="button" class="btn acc sm" id="tPub">↻ Actualizar</button>`
       : '<span class="note" style="margin:0;flex:1">Publicá tu catálogo en tu tienda. Después, cada cambio que hagas acá se actualiza solo.</span><button type="button" class="btn acc sm" id="tPub">🏪 Publicar en la tienda</button>'}
     <small class="note" style="margin:0;flex-basis:100%">${n} producto${n === 1 ? '' : 's'} para mostrar en la tienda${sinP ? ` · ${sinP} sin precio no se muestra${sinP === 1 ? '' : 'n'} (ponele precio, o elegí «aunque no tenga precio» con ✏️)` : ''}${pub ? ` · Se actualiza sola cuando cambiás el catálogo · ${new Date(pub).toLocaleString('es')}` : ''}</small></div>`);
-  $('#tPub').onclick = async () => { $('#tPub').disabled = true; try { const k = await publishTienda(); toast(`Tienda al día ✔ ${k} producto${k === 1 ? '' : 's'} a la vista`); renderCatalog(); } catch (e) { toast(e.message, true); if ($('#tPub')) $('#tPub').disabled = false; } };
+  $('#tPub').onclick = async () => { $('#tPub').disabled = true; try { const k = await publishTienda(); toast(`Tienda al día ✔ ${k} producto${k === 1 ? '' : 's'} a la vista`); renderCatalog(); } catch (e) { if (e.sinUnir) return unirConCuenta(); toast(e.message, true); if ($('#tPub')) $('#tPub').disabled = false; } };
   if ($('#tCopy')) $('#tCopy').onclick = () => navigator.clipboard.writeText(tiendaURL()).then(() => toast('Enlace copiado ✔'));
   if ($('#tQr')) $('#tQr').onclick = () => { const w = window.open('', '_blank'); if (w) w.document.write(`<title>QR tienda</title><div style="text-align:center;font-family:system-ui;margin-top:30px"><h2>${esc(Settings.brand)}</h2><img src="${qrData(tiendaURL(), 8)}" style="width:320px;image-rendering:pixelated"><p>${esc(tiendaURL())}</p></div>`); };
 };

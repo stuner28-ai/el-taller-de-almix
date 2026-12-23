@@ -65,6 +65,32 @@ async function devPull() {
 function safeReload(ms = 900) { setTimeout(function w() { if (document.querySelector('dialog[open]')) return setTimeout(w, 2000); location.reload(); }, ms); }
 const devLink = code => `${location.origin}${location.pathname}#/vincular/${code}`;
 const hasData = () => ['orders', 'catalog', 'almixIds', 'clients'].some(k => (store.get(k) || []).length);
+/* Suma lo de este dispositivo a lo que ya hay en la nube, sin borrar nada de ninguno de los dos: las listas se unen por id y el resto queda
+   como en la nube. Un producto cargado en los dos lados (mismo nombre y precio) queda una sola vez, con el id de la nube y los datos más nuevos. */
+function sumarTaller(nube, aca) {
+  const lista = v => { try { const l = JSON.parse(v); return Array.isArray(l) && l.every(x => x && typeof x === 'object' && (x.id != null || x.code != null)) ? l : null; } catch (e) { return null; } };
+  const nombre = p => String(p.nombre || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const creado = p => parseInt(String(p.id).slice(0, 8), 36) || 0, lleno = p => Object.fromEntries(Object.entries(p).filter(([, v]) => v !== '' && v != null));
+  const local = { ...(nube.local || {}) }, ids = [], mias = { ...aca.local };
+  const cn = lista(local['t3d.catalog']), ca = lista(mias['t3d.catalog']);
+  if (cn && ca) {
+    const usados = new Set(cn.map(p => p.id)), nuevos = [];
+    for (const p of ca) {
+      if (cn.some(x => x.id === p.id)) continue;
+      const i = cn.findIndex(x => usados.has(x.id) && nombre(x) && nombre(x) === nombre(p) && (+x.precio || 0) === (+p.precio || 0));
+      if (i < 0) { nuevos.push(p); continue; }
+      const n = cn[i]; usados.delete(n.id); ids.push([p.id, n.id]);
+      cn[i] = { ...(creado(p) >= creado(n) ? { ...n, ...lleno(p) } : { ...p, ...lleno(n) }), id: n.id }; if (n.origen) cn[i].origen = n.origen;
+    }
+    local['t3d.catalog'] = JSON.stringify([...cn, ...nuevos]); delete mias['t3d.catalog'];
+  }
+  for (let [k, v] of Object.entries(mias)) {
+    for (const [a, b] of ids) v = v.split(JSON.stringify(a)).join(JSON.stringify(b)); // lo que apuntaba al producto repetido
+    if (!(k in local)) local[k] = v; else if (!SYNC_QUIET.test(k) && lista(v) && lista(local[k])) local[k] = mergeVal(local[k], v);
+  }
+  const dn = nube.designs || [], hay = new Set(dn.map(d => d.id));
+  return { ...nube, local, designs: [...dn, ...(aca.designs || []).filter(d => !hay.has(d.id))] };
+}
 /* Vincular este dispositivo a un taller existente */
 async function devJoin(code) {
   code = String(code || '').trim().replace(/^.*#\/vincular\//, '');
@@ -73,11 +99,16 @@ async function devJoin(code) {
   if (mine === code) { if (!multi()) store.set('sync', { ...sync(), ...SYNC_DEFAULT, multi: true, auto: false }); return toast('Este dispositivo ya está vinculado ✔'); }
   if (mine && await syncRpc('almix_is_main', { p_secret: mine }).catch(() => false)) return toast('Este es tu dispositivo principal (el conectado a Almix ID): vincula los otros desde acá con el QR, no al revés.', true);
   const rows = await syncRpc('almix_get', { p_code: code }); if (!rows?.length) return toast('Ese taller todavía no subió datos. En el dispositivo principal abre 📱 Mis dispositivos y toca “Activar”.', true);
-  if (hasData() && !confirm('Este dispositivo ya tiene datos y se van a reemplazar por los de tu taller. Antes se descarga una copia por las dudas. ¿Continuar?')) return;
+  // con el taller principal se suman los datos de los dos; con cualquier otro código se reemplazan, para no subir tus datos a un taller ajeno
+  const sumar = hasData() && await syncRpc('almix_is_main', { p_secret: code }).catch(() => false) === true;
+  if (hasData() && !confirm(sumar ? 'Este dispositivo tiene productos o pedidos que todavía no están en tu taller compartido. Se van a sumar, sin borrar nada. Antes se descarga una copia por las dudas. ¿Los sumamos?' : 'Este dispositivo ya tiene datos y se van a reemplazar por los de tu taller. Antes se descarga una copia por las dudas. ¿Continuar?')) return;
   if (hasData()) { $('#bkExport').click(); await new Promise(r => setTimeout(r, 800)); }
   store.set('sync', { ...SYNC_DEFAULT, code, multi: true, auto: false });
-  dirtyKeys = new Set(); await devApply(rows[0].data); store.set('sync', { ...sync(), last: rows[0].updated_at }); _lsSet.call(localStorage, 't3d.syncDirty', '[]');
-  toast('Dispositivo vinculado: ya tienes tu taller acá ✔'); setTimeout(() => location.reload(), 1000);
+  const junto = sumar ? sumarTaller(rows[0].data, await devSnap()) : rows[0].data;
+  dirtyKeys = new Set(); await devApply(junto); store.set('sync', { ...sync(), last: rows[0].updated_at }); _lsSet.call(localStorage, 't3d.syncDirty', '[]');
+  // si la subida falla queda anotada en syncDirty y se reintenta sola al volver a abrir
+  if (sumar) { dirtyKeys = new Set([...Object.keys(junto.local), 'designs']); _lsSet.call(localStorage, 't3d.syncDirty', JSON.stringify([...dirtyKeys])); await devPush().catch(e => console.warn('sumar', e)); }
+  toast(sumar ? 'Listo: tus productos quedaron sumados a tu taller ✔' : 'Dispositivo vinculado: ya tienes tu taller acá ✔'); setTimeout(() => location.reload(), 1000);
 }
 /* Sube este taller a la nube y lo deja sincronizando */
 async function devActivar() {
@@ -116,7 +147,7 @@ if (!CUSTOMER) {
   const pullReload = () => document.querySelector('dialog[open]') ? Promise.resolve() : devPull().then(ch => { if (ch) { toast('Se trajeron los cambios de tu otro dispositivo ✔'); safeReload(); } }).catch(() => { });
   if (location.hash.startsWith('#/vincular/')) {
     const code = location.hash.slice(11); history.replaceState(null, '', location.pathname + location.search + '#/');
-    setTimeout(() => { if (confirm('¿Vincular este dispositivo con tu taller? Vas a ver acá los mismos pedidos, catálogo y diseños que en tus otros dispositivos.')) devJoin(code).catch(e => toast(e.message, true)); }, 600);
+    setTimeout(() => { if (hasData() || confirm('¿Vincular este dispositivo con tu taller? Vas a ver acá los mismos pedidos, catálogo y diseños que en tus otros dispositivos.')) devJoin(code).catch(e => toast(e.message, true)); }, 600);
   } else if (multi()) setTimeout(pullReload, 1200);
   /* El dispositivo principal sube solo el taller la primera vez, para que los otros administradores entren con su cuenta desde
      tienda/admin.html → «Entrar a Mi taller». Si después se desactiva a mano (multi: false) no se vuelve a activar. */

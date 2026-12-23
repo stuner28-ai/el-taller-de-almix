@@ -41,10 +41,11 @@
     const s = leer('t3d.sync') || {}, conDatos = ['orders', 'catalog', 'almixIds', 'clients'].some(k => (leer('t3d.' + k) || []).length);
     const volver = '../index.html' + (ir.q || '?taller=1') + (ir.h || '#/');
     if (code) {
-      // Vuelve a donde estaba si ya está vinculado, o si tiene datos propios y no pidió vincularse: acá no se reemplaza nada
-      const listo = (s.code === code && s.multi) || (!ir.boton && conDatos);
+      // Si ya está vinculado vuelve a donde estaba; si no, se vincula (el taller pregunta antes y suma los datos de este dispositivo)
+      const listo = s.code === code && (s.multi || !ir.boton);
       location.href = listo ? volver : '../index.html?taller=1#/vincular/' + code; return true;
     }
+    if (ir.unir) { toast('Primero abrí Mi taller en el dispositivo donde lo usás siempre, así se guarda en la nube.'); return false; }
     if (conDatos || confirm('Tus productos todavía no están en la nube: abrí Mi taller primero en el dispositivo donde los cargaste. ¿Entrar igual, con el taller vacío?')) { location.href = volver; return true; }
     return false;
   }
