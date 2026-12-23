@@ -73,6 +73,10 @@ header nav{align-items:center}
 .brand .logo img{width:92%;height:92%;display:block}
 .brand small{display:block;font-weight:600;font-size:11px;color:var(--muted);letter-spacing:.02em}
 header nav{margin-left:auto;display:flex;gap:6px}
+.volver{flex:none;white-space:nowrap;text-decoration:none;font-weight:700;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 12px}.volver b{font-weight:700}.volver:hover{border-color:var(--accent)}.volver.yendo{opacity:.6;pointer-events:none}
+body.trkview .volver{display:none}
+@media (max-width:1100px){.volver span{display:none}.volver b{text-transform:capitalize}}
+@media (max-width:860px){.volver{padding:7px 9px;font-size:13px}}
 .navbtn{border:0;background:transparent;padding:8px 14px;border-radius:10px;font-weight:700;cursor:pointer;color:var(--muted)}
 .navbtn:hover,.navbtn.on{background:#f0f1f6;color:var(--ink)}
 main{min-height:calc(100% - 57px)}
@@ -274,13 +278,14 @@ body.dark .agi{background:#262a3c}@media (max-width:700px){.agd{min-height:60px}
 body.trkview header nav,body.trkview #hubHint{display:none!important}
 @media (max-width:860px){ #imgEd .db{grid-template-columns:1fr!important} }
 @media (max-width:860px){ header nav{justify-content:flex-start} #btnOrder{order:-4} #btn3mf{order:-3} #btnStl{order:-2} #btnSvg{order:-1} }
-@media (max-width:520px){ #brandName{display:none} .brand .logo{flex:none} }
+@media (max-width:520px){ #brandName{display:none} .brand .logo{flex:none} header.top{gap:6px} .volver{padding:7px 7px} header nav{gap:0} header nav .navbtn{padding:7px 5px} }
 @media (max-width:860px){ .hero > div[style]{flex-wrap:wrap;width:100%} .hero > div[style] .btn{flex:1 1 auto;justify-content:center} }
 </style>
 </head>
 <body>
 <header class="top">
   <div class="brand" id="brand"><span class="logo"><img src="icon.svg" width="34" height="34" alt=""></span><div><span id="brandName">El taller de Almix</span><small>Estudio de modelos para imprimir</small></div></div>
+  <a class="volver owner" id="btnTienda" href="tienda/#catalogo" title="Volver al catálogo de la tienda" aria-label="Volver al catálogo de la tienda">← <span>Volver a la </span><b>tienda</b></a>
   <nav>
     <button class="navbtn on" data-go="hub">Herramientas</button>
     <div class="dd owner" id="dd"><button class="navbtn" id="ddBiz">Negocio ▾</button><div class="ddm">
@@ -8499,6 +8504,20 @@ renderCatalog = function () {
 let tiendaT = 0;
 const _saveListT = saveList;
 saveList = function (k, v) { const ok = _saveListT(k, v); if (ok && k === 'catalog' && store.get('tiendaPub') && !CUSTOMER) { clearTimeout(tiendaT); tiendaT = setTimeout(() => publishTienda().catch(e => toast(e.message, true)), 3000); } return ok; };
+// «← Tienda» (arriba): antes de salir manda lo que todavía no pasó a la tienda ni a la nube, así el catálogo se ve al día.
+// Si falla o tarda, sale igual: lo pendiente queda guardado acá y se manda al volver a abrir el taller.
+$('#btnTienda').href = tiendaURL() + '#catalogo';
+$('#btnTienda').addEventListener('click', async e => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const b = $('#btnTienda'), falta = () => { if (CUSTOMER || !store.get('tiendaPub')) return false; const t = tiendaPendiente(); return !!(t.items.length || t.ocultar.length); };
+  const tienda = falta(), nube = typeof dirtyKeys !== 'undefined' && multi() && dirtyKeys.size > 0; if (!tienda && !nube) return;
+  e.preventDefault(); b.classList.add('yendo'); if (tienda) toast('Pasando tus últimos cambios a la tienda…');
+  clearTimeout(tiendaT); let mal = '';
+  const todo = Promise.allSettled([tienda ? publishTienda().catch(x => { mal = x.message; }) : 0, nube ? devPush() : 0]);
+  await Promise.race([todo, new Promise(r => setTimeout(r, 8000))]);
+  if (mal) { toast(mal, true); await new Promise(r => setTimeout(r, 2500)); }
+  b.classList.remove('yendo'); location.href = b.href;
+});
 // al abrir el taller: si quedó algo sin pasar a la tienda, se manda solo
 if (!CUSTOMER && store.get('tiendaPub')) setTimeout(() => { const t = tiendaPendiente(); if (t.items.length || t.ocultar.length) publishTienda().then(() => { toast('Tienda actualizada ✔'); if (location.hash === '#/catalog') renderCatalog(); }).catch(e => toast(e.message, true)); }, 2500);
 

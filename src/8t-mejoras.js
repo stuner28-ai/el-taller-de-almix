@@ -81,6 +81,20 @@ renderCatalog = function () {
 let tiendaT = 0;
 const _saveListT = saveList;
 saveList = function (k, v) { const ok = _saveListT(k, v); if (ok && k === 'catalog' && store.get('tiendaPub') && !CUSTOMER) { clearTimeout(tiendaT); tiendaT = setTimeout(() => publishTienda().catch(e => toast(e.message, true)), 3000); } return ok; };
+// «← Tienda» (arriba): antes de salir manda lo que todavía no pasó a la tienda ni a la nube, así el catálogo se ve al día.
+// Si falla o tarda, sale igual: lo pendiente queda guardado acá y se manda al volver a abrir el taller.
+$('#btnTienda').href = tiendaURL() + '#catalogo';
+$('#btnTienda').addEventListener('click', async e => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const b = $('#btnTienda'), falta = () => { if (CUSTOMER || !store.get('tiendaPub')) return false; const t = tiendaPendiente(); return !!(t.items.length || t.ocultar.length); };
+  const tienda = falta(), nube = typeof dirtyKeys !== 'undefined' && multi() && dirtyKeys.size > 0; if (!tienda && !nube) return;
+  e.preventDefault(); b.classList.add('yendo'); if (tienda) toast('Pasando tus últimos cambios a la tienda…');
+  clearTimeout(tiendaT); let mal = '';
+  const todo = Promise.allSettled([tienda ? publishTienda().catch(x => { mal = x.message; }) : 0, nube ? devPush() : 0]);
+  await Promise.race([todo, new Promise(r => setTimeout(r, 8000))]);
+  if (mal) { toast(mal, true); await new Promise(r => setTimeout(r, 2500)); }
+  b.classList.remove('yendo'); location.href = b.href;
+});
 // al abrir el taller: si quedó algo sin pasar a la tienda, se manda solo
 if (!CUSTOMER && store.get('tiendaPub')) setTimeout(() => { const t = tiendaPendiente(); if (t.items.length || t.ocultar.length) publishTienda().then(() => { toast('Tienda actualizada ✔'); if (location.hash === '#/catalog') renderCatalog(); }).catch(e => toast(e.message, true)); }, 2500);
 
