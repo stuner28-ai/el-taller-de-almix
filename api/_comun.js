@@ -28,7 +28,7 @@ const cabeza = extra => `<!doctype html>
 <meta name="theme-color" content="#fff9ef">
 ${extra}
 <script src="/almix-modo.js"></script>
-<link rel="icon" href="/tienda/img/marca.svg" type="image/svg+xml">
+<link rel="icon" href="/tienda/img/marca.png" type="image/png"><link rel="apple-touch-icon" href="/tienda/img/logo-almix.png">
 <link rel="preconnect" href="${SB}" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -38,7 +38,7 @@ ${extra}
 <body>
 <div class="aviso oculto" id="aviso"></div>
 <header class="top" id="top"><div class="wrap">
-  <a class="logo" href="/tienda/"><img src="/tienda/img/logo.svg" width="150" height="50" alt="Almix, Mi taller 3D"></a>
+  <a class="logo" href="/tienda/"><img src="/tienda/img/logo.webp" width="144" height="50" alt="Almix, Mi taller 3D"></a>
   <nav class="menu" aria-label="Secciones">
     <a class="ocultable" href="/tienda/#catalogo">Catálogo</a>
     <a class="ocultable" href="/tienda/#como-comprar">Cómo comprar</a>

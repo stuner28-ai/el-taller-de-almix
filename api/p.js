@@ -29,7 +29,7 @@ module.exports = async (req, res) => {
   const fotos = (p.fotos || []).filter(Boolean);
   const todos = precios(p), hay = todos.length > 0, min = Math.min(...todos), varios = new Set(todos).size > 1;
   const precioTxt = !hay ? 'Consultá el precio' : (varios ? 'Desde ' : '') + plata(min);
-  const url = `${SITIO}/p/${p.id}`, img = fotos[0] ? absoluta(foto(fotos[0])) : `${SITIO}/tienda/img/og.jpg`;
+  const url = `${SITIO}/p/${p.id}`, img = fotos[0] ? absoluta(foto(fotos[0])) : `${SITIO}/tienda/img/og.jpg?v=2`;
   const titulo = `${p.nombre} · Almix`, desc = [precioTxt, corto(p.descripcion, 140) || 'Impreso en 3D por Almix, en Guernica, Buenos Aires.'].join(' · ');
 
   const ld = { '@context': 'https://schema.org', '@type': 'Product', name: p.nombre, url, category: cat, brand: { '@type': 'Brand', name: 'Almix' }, image: fotos.length ? fotos.map(f => absoluta(foto(f))) : undefined, description: p.descripcion || undefined, color: colores.length ? colores.join(', ') : undefined };
