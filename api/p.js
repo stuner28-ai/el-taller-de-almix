@@ -70,6 +70,7 @@ module.exports = async (req, res) => {
       <h1>${esc(p.nombre)}</h1>
       <div class="precio${hay ? '' : ' consultar'}" id="precio" aria-live="polite">${hay ? (varios ? '<small>desde</small> ' : '') + plata(min) : 'Consultanos el precio'}</div>
       <div class="stock-linea ${stock[0]}">${stock[1]}</div>
+      ${hay ? '<div class="sello-precio chico">Precio de tienda: más bajo que en Mercado Libre</div>' : ''}
       ${p.descripcion ? `<p class="desc">${esc(p.descripcion)}</p>` : ''}
       <form id="compra" class="detalle">
         ${variantes.length ? `<fieldset><legend>Modelo</legend><div class="opciones">${variantes.map((v, i) => `<label><input type="radio" name="variante" value="${esc(v.nombre)}"${i ? '' : ' checked'}><span>${esc(v.nombre)}${v.precio || base ? `<small>${plata(v.precio || base)}</small>` : ''}</span></label>`).join('')}</div></fieldset>` : ''}
