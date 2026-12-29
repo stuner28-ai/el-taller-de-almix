@@ -148,9 +148,16 @@
     let bmp;
     try { bmp = await createImageBitmap(file); }
     catch (e) { bmp = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('No se pudo leer ' + file.name + '. Probá con JPG o PNG.')); i.src = URL.createObjectURL(file); }); }
+    // Las tarjetas del catálogo son cuadradas: una foto alta o ancha se completa hasta el cuadrado estirando
+    // el borde del fondo, así no se recorta el producto ni la marca de agua de la esquina.
     const w = bmp.width, h = bmp.height, s = Math.min(1, max / Math.max(w, h));
-    const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
-    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    const fw = Math.round(w * s), fh = Math.round(h * s), lado = Math.max(fw, fh), cuadrar = Math.abs(fw - fh) > 2;
+    const c = document.createElement('canvas'); c.width = cuadrar ? lado : fw; c.height = cuadrar ? lado : fh;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    const x = (c.width - fw) / 2, y = (c.height - fh) / 2;
+    if (cuadrar && fh > fw) { g.drawImage(bmp, 0, 0, 1, h, 0, 0, Math.ceil(x) + 1, lado); g.drawImage(bmp, w - 1, 0, 1, h, Math.floor(x + fw) - 1, 0, lado - Math.floor(x + fw) + 1, lado); }
+    if (cuadrar && fw > fh) { g.drawImage(bmp, 0, 0, w, 1, 0, 0, lado, Math.ceil(y) + 1); g.drawImage(bmp, 0, h - 1, w, 1, 0, Math.floor(y + fh) - 1, lado, lado - Math.floor(y + fh) + 1); }
+    g.drawImage(bmp, x, y, fw, fh);
     return await new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
   }
   async function subir(files) {
