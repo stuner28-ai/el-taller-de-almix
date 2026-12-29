@@ -43,11 +43,8 @@
     C.add({ nombre: p.nombre, categoria: p.categoria, detalle: det, variante: elegido('variante') || undefined, cant: n, pid: p.id, thumb: A.chica(p.fotos[0], 320), clave: 'prod:' + p.id + '|' + det });
     K.abrir();
   };
-  $('compartir').onclick = async () => {
-    const url = 'https://almix.com.ar/p/' + p.id;
-    if (navigator.share) { try { await navigator.share({ title: p.nombre, url }); } catch (e) { } return; }
-    try { await navigator.clipboard.writeText(url); A.toast('Link copiado'); } catch (e) { prompt('Copiá el link', url); }
-  };
+  $('compartir').onclick = () => window.AlmixCompartir.producto(p);
+  $('fichaPdf').onclick = e => window.AlmixCompartir.ficha(p, e.currentTarget);
   calcular();
   K.listo.then(c => { $(c.whatsapp ? 'consultar' : 'consultarForm').classList.remove('oculto'); calcular(); });
 })();

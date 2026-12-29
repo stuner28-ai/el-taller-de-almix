@@ -81,6 +81,8 @@ section.bloque{padding:46px 0}
 .etq.oferta{background:var(--azul);color:#fff}
 .etq.poco{background:#fff3e6;color:var(--alerta)}
 .etq.sin{background:#efe9e1;color:var(--suave)}
+.tarjeta .compartir-tarjeta{position:absolute;right:8px;bottom:8px;width:36px;height:36px;padding:0;border-radius:50%;background:rgba(255,255,255,.92);border-color:transparent;color:var(--tinta);box-shadow:0 2px 8px rgba(60,30,20,.18)}
+.tarjeta .compartir-tarjeta:hover{background:#fff;border-color:var(--linea)}
 .tarjeta .info{padding:14px 15px 16px;display:flex;flex-direction:column;gap:4px;flex:1}
 .tarjeta .cat{font-size:13px;color:var(--suave)}
 .tarjeta h3{font-family:'DM Sans',system-ui;font-size:16px;font-weight:600;letter-spacing:0;line-height:1.3}

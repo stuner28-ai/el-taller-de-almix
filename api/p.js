@@ -40,7 +40,7 @@ module.exports = async (req, res) => {
     ld.offers = a < z ? { '@type': 'AggregateOffer', lowPrice: a, highPrice: z, offerCount: uno.length, priceCurrency: 'ARS', availability: disp, url } : { '@type': 'Offer', price: a, priceCurrency: 'ARS', availability: disp, url };
   }
   const migas = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Tienda', item: SITIO + '/tienda/' }, { '@type': 'ListItem', position: 2, name: cat, item: `${SITIO}/tienda/?cat=${encodeURIComponent(cat)}` }, { '@type': 'ListItem', position: 3, name: p.nombre }] };
-  const datos = { id: p.id, nombre: p.nombre, categoria: cat, precio: base, escalas, variantes, colores, fotos, stock: p.stock, personalizable: !!p.personalizable };
+  const datos = { id: p.id, nombre: p.nombre, categoria: cat, precio: base, escalas, variantes, colores, fotos, stock: p.stock, personalizable: !!p.personalizable, descripcion: p.descripcion || '' };
 
   const aConvenir = !escalas.length && /llavero|souvenir/i.test(cat + ' ' + p.nombre); // sin precios por cantidad cargados: se conversan
   const stock = p.stock == null ? ['', 'Lo hacemos a pedido'] : p.stock === 0 ? ['sin', 'Sin stock por ahora'] : p.stock <= 3 ? ['poco', p.stock === 1 ? '¡Queda 1!' : `¡Quedan ${p.stock}!`] : ['ok', `${p.stock} en stock`];
@@ -84,6 +84,7 @@ module.exports = async (req, res) => {
           <a class="btn wa oculto" id="consultar" target="_blank" rel="noopener">Consultar por WhatsApp</a>
           <a class="btn oculto" id="consultarForm" href="/tienda/?consulta=${encodeURIComponent(p.nombre)}#personalizados">Consultar por este producto</a>
           <button type="button" class="chico" id="compartir">Compartir</button>
+          <button type="button" class="chico" id="fichaPdf">Ficha PDF</button>
         </div>
       </form>
       <dl class="especif">${p.medidas ? `<dt>Medidas</dt><dd>${esc(p.medidas)}</dd>` : ''}<dt>Entrega</dt><dd data-conf="envios">En Guernica. Plazo y envío a convenir.</dd><dt>Pago</dt><dd data-conf="pagos">Se acuerda al confirmar el pedido.</dd></dl>
@@ -91,5 +92,5 @@ module.exports = async (req, res) => {
   </article>
   ${rel.length ? `<section class="bloque"><div class="titulo-bloque"><h2>También te puede gustar</h2></div><div class="grilla">${rel.map(tarjeta).join('')}</div></section>` : ''}
 </main>
-<script type="application/json" id="datos">${json(datos)}</script>` + pie('<script src="/tienda/producto.js"></script>'));
+<script type="application/json" id="datos">${json(datos)}</script>` + pie('<script src="/tienda/compartir.js"></script><script src="/tienda/producto.js"></script>'));
 };

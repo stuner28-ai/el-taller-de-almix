@@ -95,6 +95,7 @@
   $('filtros').onsubmit = e => e.preventDefault(); $('limpiar').onclick = limpiar;
   $('abrirFiltros').onclick = () => { const cerrado = $('filtros').classList.toggle('oculto'); $('abrirFiltros').setAttribute('aria-expanded', String(!cerrado)); };
   $('verMas').onclick = () => { limite += POR_PAGINA; pintar(); };
+  $('pdfCatalogo').onclick = e => { const c = cats.find(x => x.k === cat); window.AlmixCompartir.catalogo(filtrar(), c ? 'Catálogo · ' + c.nombre : 'Catálogo', e.currentTarget); };
 
   function tarjeta(p) {
     const a = document.createElement('a'); a.className = 'tarjeta'; a.href = A.urlProducto(p.id);
@@ -105,6 +106,10 @@
       : `<div class="precio">${A.varios(p) ? '<small>desde</small> ' : ''}${A.plata(min)}</div>`;
     a.innerHTML = `<div class="foto">${f ? `<img loading="lazy" decoding="async" width="640" height="640" src="${A.esc(A.chica(f, 640))}" alt="${A.esc(p.nombre)}">` : '<span class="sinfoto">Sin foto</span>'}<div class="etiquetas">${etq.join('')}</div></div>
       <div class="info"><h3>${A.esc(p.nombre)}</h3><span class="cat">${A.esc(p.categoria)}</span>${precio}</div>`;
+    const comp = document.createElement('button'); comp.type = 'button'; comp.className = 'compartir-tarjeta'; comp.setAttribute('aria-label', 'Compartir ' + p.nombre); comp.title = 'Compartir';
+    comp.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M18 16.1c-.8 0-1.5.3-2 .8l-7.1-4.2c.1-.2.1-.5.1-.7s0-.5-.1-.7L16 7.2c.5.5 1.2.8 2 .8 1.7 0 3-1.3 3-3s-1.3-3-3-3-3 1.3-3 3c0 .2 0 .5.1.7L8 9.8C7.5 9.3 6.8 9 6 9c-1.7 0-3 1.3-3 3s1.3 3 3 3c.8 0 1.5-.3 2-.8l7.1 4.2c-.1.2-.1.4-.1.6 0 1.6 1.3 2.9 2.9 2.9s2.9-1.3 2.9-2.9-1.2-2.9-2.8-2.9z"/></svg>';
+    comp.onclick = e => { e.preventDefault(); e.stopPropagation(); window.AlmixCompartir.producto(p); };
+    a.querySelector('.foto').append(comp);
     const im = a.querySelector('img'); if (im) A.reparar(im, A.foto(f), () => im.replaceWith(Object.assign(document.createElement('span'), { className: 'sinfoto', textContent: 'Sin foto' })));
     return a;
   }

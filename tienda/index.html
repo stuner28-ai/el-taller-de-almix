@@ -80,6 +80,7 @@
         <label class="sr" for="orden">Ordenar</label>
         <select id="orden"><option value="dest">Destacados primero</option><option value="menor">Menor precio</option><option value="mayor">Mayor precio</option><option value="nuevo">Más nuevos</option><option value="az">Nombre A–Z</option></select>
         <button type="button" id="abrirFiltros" aria-expanded="false" aria-controls="filtros">Filtros</button>
+        <button type="button" id="pdfCatalogo" title="Arma un PDF con los productos que estás viendo y la fecha de hoy">📄 Compartir catálogo</button>
       </div>
       <form class="filtros oculto" id="filtros">
         <div><label for="fDesde">Precio desde ($)</label><input id="fDesde" type="number" min="0" inputmode="numeric" placeholder="0"></div>
@@ -186,6 +187,7 @@
 <script defer src="/_vercel/insights/script.js"></script>
 <script src="comun.js"></script>
 <script src="carrito.js"></script>
+<script src="compartir.js"></script>
 <script src="tienda.js"></script>
 </body>
 </html>
