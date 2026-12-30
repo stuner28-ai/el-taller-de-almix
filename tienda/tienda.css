@@ -235,3 +235,5 @@ dialog.lateral{margin:0 0 0 auto;height:100vh;max-height:100vh;width:min(460px,1
 
 .sello-precio{margin-top:18px;display:inline-block;background:#fff4e8;border:1px solid #f2d3b3;color:var(--tinta);border-radius:14px;padding:10px 14px;font-size:15px;line-height:1.4}
 .sello-precio.chico{margin:6px 0 4px;padding:6px 10px;font-size:13px;border-radius:10px}
+
+.tarjeta .por-cantidad{font-size:12px;color:var(--suave,#7a6a5c);margin-top:2px}

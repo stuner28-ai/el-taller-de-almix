@@ -32,6 +32,8 @@ window.ALMIX = (function () {
     return [...(vs.length ? vs.map(v => v.precio || base) : [base]), ...(usaBase && base ? escalas(p).map(e => e.precio) : [])].filter(n => n > 0);
   }
   const minimo = p => Math.min(...precios(p));
+  // Precio por unidad para mostrar (sin "desde"): el del producto, o el modelo más barato si no tiene
+  const unidad = p => { const b = +p.precio || 0; if (b > 0) return b; const v = variantes(p).map(x => x.precio).filter(n => n > 0); return v.length ? Math.min(...v) : Infinity; };
   const varios = p => new Set(precios(p)).size > 1;
   const soloDigitos = s => String(s || '').replace(/\D/g, '');
   const waLink = (num, texto) => 'https://wa.me/' + soloDigitos(num) + (texto ? '?text=' + encodeURIComponent(texto) : '');
@@ -57,5 +59,5 @@ window.ALMIX = (function () {
   }
   let tt;
   function toast(t) { const el = document.getElementById('toast'), caja = document.querySelector('dialog[open]') || document.body; if (el.parentElement !== caja) caja.append(el); el.textContent = t; el.classList.add('ver'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('ver'), 2600); }
-  return { SB, plata, foto, chica, reparar, escalas, variantes, variante, unitario, precios, minimo, varios, waLink, soloDigitos, esc, norm, urlProducto, stockTxt, faltantes, rest, toast };
+  return { SB, plata, foto, chica, reparar, escalas, variantes, variante, unitario, precios, minimo, unidad, varios, waLink, soloDigitos, esc, norm, urlProducto, stockTxt, faltantes, rest, toast };
 })();

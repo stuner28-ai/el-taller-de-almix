@@ -58,7 +58,7 @@
   }
   function filtrar() {
     const palabras = A.norm($('buscar').value).split(/\s+/).filter(Boolean), desde = +$('fDesde').value || 0, hasta = +$('fHasta').value || Infinity;
-    const st = $('fStockOk').checked, pe = $('fPersoOk').checked, pr = p => { const m = A.minimo(p); return m < Infinity ? m : null; };
+    const st = $('fStockOk').checked, pe = $('fPersoOk').checked, pr = p => { const m = A.unidad(p); return m < Infinity ? m : null; };
     const l = productos.filter(p => {
       if (cat && claveCat(p.categoria) !== cat) return false;
       if (st && !(p.stock > 0) || pe && !p.personalizable) return false;
@@ -99,11 +99,11 @@
 
   function tarjeta(p) {
     const a = document.createElement('a'); a.className = 'tarjeta'; a.href = A.urlProducto(p.id);
-    const st = A.stockTxt(p), min = A.minimo(p), f = (p.fotos || [])[0], etq = [];
+    const st = A.stockTxt(p), min = A.unidad(p), f = (p.fotos || [])[0], etq = [];
     if (st && st[0] !== 'ok') etq.push(`<span class="etq ${st[0]}">${st[1]}</span>`);
     if (p.personalizable) etq.push('<span class="etq">Personalizable</span>');
     const precio = min === Infinity ? '<div class="precio consultar">Consultar precio</div>'
-      : `<div class="precio">${A.varios(p) ? '<small>desde</small> ' : ''}${A.plata(min)}</div>`;
+      : `<div class="precio">${A.plata(min)}</div>${A.escalas(p).length ? '<div class="por-cantidad">Más barato llevando varios</div>' : ''}`;
     a.innerHTML = `<div class="foto">${f ? `<img loading="lazy" decoding="async" width="640" height="640" src="${A.esc(A.chica(f, 640))}" alt="${A.esc(p.nombre)}">` : '<span class="sinfoto">Sin foto</span>'}<div class="etiquetas">${etq.join('')}</div></div>
       <div class="info"><h3>${A.esc(p.nombre)}</h3><span class="cat">${A.esc(p.categoria)}</span>${precio}</div>`;
     const comp = document.createElement('button'); comp.type = 'button'; comp.className = 'compartir-tarjeta'; comp.setAttribute('aria-label', 'Compartir ' + p.nombre); comp.title = 'Compartir';

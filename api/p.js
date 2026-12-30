@@ -1,6 +1,6 @@
 // Ficha de producto: /p/<id>. La arma el servidor para que Google la lea y para que, al compartirla
 // por WhatsApp, Instagram o Facebook, se vean la foto, el nombre y el precio.
-const { SITIO, esc, plata, leer, foto, absoluta, escalas: leerEscalas, variantes: leerVariantes, precios, cabeza, pie } = require('./_comun.js');
+const { SITIO, esc, plata, leer, foto, absoluta, escalas: leerEscalas, variantes: leerVariantes, precios, unidad, cabeza, pie } = require('./_comun.js');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const corto = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…'; };
 const json = o => JSON.stringify(o).replace(/</g, '\\u003c');
@@ -27,8 +27,8 @@ module.exports = async (req, res) => {
   const escalas = leerEscalas(p), variantes = leerVariantes(p);
   const colores = (Array.isArray(p.colores) ? p.colores : []).map(c => String(c).trim()).filter(Boolean);
   const fotos = (p.fotos || []).filter(Boolean);
-  const todos = precios(p), hay = todos.length > 0, min = Math.min(...todos), varios = new Set(todos).size > 1;
-  const precioTxt = !hay ? 'Consultá el precio' : (varios ? 'Desde ' : '') + plata(min);
+  const min = unidad(p), hay = min > 0;
+  const precioTxt = !hay ? 'Consultá el precio' : plata(min);
   const url = `${SITIO}/p/${p.id}`, img = fotos[0] ? absoluta(foto(fotos[0])) : `${SITIO}/tienda/img/og.jpg?v=2`;
   const titulo = `${p.nombre} · Almix`, desc = [precioTxt, corto(p.descripcion, 140) || 'Impreso en 3D por Almix, en Guernica, Buenos Aires.'].join(' · ');
 
@@ -45,8 +45,8 @@ module.exports = async (req, res) => {
   const aConvenir = !escalas.length && /llavero|souvenir/i.test(cat + ' ' + p.nombre); // sin precios por cantidad cargados: se conversan
   const stock = p.stock == null ? ['', 'Lo hacemos a pedido'] : p.stock === 0 ? ['sin', 'Sin stock por ahora'] : p.stock <= 3 ? ['poco', p.stock === 1 ? '¡Queda 1!' : `¡Quedan ${p.stock}!`] : ['ok', `${p.stock} en stock`];
   const tarjeta = x => {
-    const pr = precios(x), m = Math.min(...pr), f = (x.fotos || [])[0];
-    return `<a class="tarjeta" href="/p/${esc(x.id)}"><div class="foto">${f ? `<img loading="lazy" data-foto="${esc(f)}" src="${esc(foto(f))}" alt="${esc(x.nombre)}">` : '<span class="sinfoto">Sin foto</span>'}</div><div class="info"><h3>${esc(x.nombre)}</h3><span class="cat">${esc(x.categoria)}</span>${pr.length ? `<div class="precio">${new Set(pr).size > 1 ? '<small>desde</small> ' : ''}${plata(m)}</div>` : '<div class="precio consultar">Consultar precio</div>'}</div></a>`;
+    const m = unidad(x), f = (x.fotos || [])[0];
+    return `<a class="tarjeta" href="/p/${esc(x.id)}"><div class="foto">${f ? `<img loading="lazy" data-foto="${esc(f)}" src="${esc(foto(f))}" alt="${esc(x.nombre)}">` : '<span class="sinfoto">Sin foto</span>'}</div><div class="info"><h3>${esc(x.nombre)}</h3><span class="cat">${esc(x.categoria)}</span>${m > 0 ? `<div class="precio">${plata(m)}</div>` : '<div class="precio consultar">Consultar precio</div>'}</div></a>`;
   };
 
   res.setHeader('Cache-Control', 'public, s-maxage=20, stale-while-revalidate=40');
@@ -68,7 +68,7 @@ module.exports = async (req, res) => {
     </div>
     <div class="detalle">
       <h1>${esc(p.nombre)}</h1>
-      <div class="precio${hay ? '' : ' consultar'}" id="precio" aria-live="polite">${hay ? (varios ? '<small>desde</small> ' : '') + plata(min) : 'Consultanos el precio'}</div>
+      <div class="precio${hay ? '' : ' consultar'}" id="precio" aria-live="polite">${hay ? plata(min) : 'Consultanos el precio'}</div>
       <div class="stock-linea ${stock[0]}">${stock[1]}</div>
       ${hay ? '<div class="sello-precio chico">Precio de tienda: más bajo que en Mercado Libre</div>' : ''}
       ${p.descripcion ? `<p class="desc">${esc(p.descripcion)}</p>` : ''}

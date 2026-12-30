@@ -15,6 +15,8 @@ const absoluta = u => /^https?:/.test(u) ? u : u.startsWith('//') ? 'https:' + u
 // Igual que en tienda/comun.js
 const escalas = p => (Array.isArray(p.escalas) ? p.escalas : []).map(e => ({ desde: Math.floor(+e.desde), precio: +e.precio })).filter(e => e.desde > 1 && e.precio > 0).sort((a, b) => a.desde - b.desde);
 const variantes = p => (Array.isArray(p.variantes) ? p.variantes : []).map(v => ({ nombre: String((v && v.nombre) || '').trim(), precio: v && +v.precio > 0 ? +v.precio : null })).filter(v => v.nombre);
+// Precio por unidad que se muestra en tarjetas y fichas (sin "desde"): el del producto, o el modelo más barato si no tiene
+function unidad(p) { const b = +p.precio || 0; if (b > 0) return b; const v = variantes(p).map(x => x.precio).filter(n => n > 0); return v.length ? Math.min(...v) : 0; }
 function precios(p) {
   const base = +p.precio || 0, vs = variantes(p), usaBase = !vs.length || vs.some(v => !v.precio);
   return [...(vs.length ? vs.map(v => v.precio || base) : [base]), ...(usaBase && base ? escalas(p).map(e => e.precio) : [])].filter(n => n > 0);
@@ -62,4 +64,4 @@ ${scripts || ''}
 </body>
 </html>`;
 
-module.exports = { SITIO, SB, esc, plata, leer, foto, absoluta, escalas, variantes, precios, cabeza, pie };
+module.exports = { SITIO, SB, esc, plata, leer, foto, absoluta, escalas, variantes, precios, unidad, cabeza, pie };

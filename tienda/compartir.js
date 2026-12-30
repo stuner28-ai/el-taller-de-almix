@@ -10,7 +10,7 @@ window.AlmixCompartir = (function () {
   const fechaTxt = (d = hoy()) => d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const fechaArchivo = (d = hoy()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const urlDe = p => SITIO + '/p/' + p.id;
-  const precioTxt = p => { const m = A.minimo(p); return m === Infinity ? 'Consultar precio' : (A.varios(p) ? 'Desde ' : '') + A.plata(m); };
+  const precioTxt = p => { const m = A.unidad(p); return m === Infinity ? 'Consultar precio' : A.plata(m); };
   // Las fuentes estándar del PDF solo tienen caracteres latinos: el resto (ej. kanji) se quita
   const latino = s => String(s || '').replace(/[^\x20-\x7E\xA0-\xFF\n]/g, '').replace(/\(\s*"?\s*"?\s*\)|\s{2,}/g, ' ').trim();
   const nombreArchivo = s => A.norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'almix';
